@@ -1,0 +1,16 @@
+<span class="sb-badge @CssClass">@Text</span>
+
+@code {
+    /// <summary>Text; for regime badges pass the regime code (TT99, TT200, TT133).</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>regime (default), success or muted.</summary>
+    [Parameter] public string Kind { get; set; } = "regime";
+
+    private string CssClass => Kind switch
+    {
+        "success" => "sb-badge-success",
+        "muted" => "sb-badge-muted",
+        _ => $"sb-badge-{Text}",
+    };
+}

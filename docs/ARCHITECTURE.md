@@ -71,6 +71,36 @@ Kỳ làm việc theo năm tài chính, nhập liệu liên tục trong năm. M�
 
 ## 5. Gói chế độ kế toán _(P3)_
 
-## 6. Shell, tab và DI scope theo tab _(P2)_
+## 6. Shell, tab và DI scope theo tab (P2)
+
+### 6.1 Shell WPF
+
+`ShellWindow` (mockup 02): title bar tự vẽ (`WindowChrome`) gồm logo, menu Tệp / Nghiệp vụ / Báo cáo / Tiện ích / Trợ giúp, ô tìm chức năng (Ctrl+K), nút dữ liệu làm việc (badge chế độ, bấm để đổi dữ liệu), nút năm tài chính, trạng thái kết nối, chữ viết tắt người dùng. Bên trái là sidebar 232px dựng từ **module registry**; giữa là thanh tab MDI (chấm cam = chưa lưu, × hoặc chuột giữa để đóng); dưới cùng là status bar (CSDL · chế độ + phiên bản gói · người dùng).
+
+- **Đổi dữ liệu:** đóng mọi tab (hỏi nếu có tab chưa lưu) rồi quay về màn hình đăng nhập, vẫn đăng nhập, ở bước chọn đơn vị/dữ liệu.
+- **Đổi năm tài chính:** chọn năm từ năm bắt đầu hạch toán đến năm sau năm hiện tại; mở lại dataset với năm đó, đóng các tab và mở lại Tổng quan.
+
+### 6.2 Module registry
+
+`SlineBook.UI.Shell.ModuleDefinition` (id, tiêu đề, icon, nhóm sidebar, nhóm menu, component gốc, quyền cần có, từ khóa tìm kiếm). `IModuleRegistry` lọc theo quyền (quản trị hệ thống thấy hết) và tìm kiếm không phân biệt hoa thường, không dấu ("tien mat" khớp "Tiền mặt"; từ khóa gồm cả số hiệu tài khoản như 111, 331). Các phân hệ chưa làm mở trang "Đang phát triển".
+
+### 6.3 Tab và scope
+
+```
+ShellService (singleton, IShellService)
+  └─ TabRegistry: danh sách tab, tab đang mở, quy tắc đóng (hỏi khi dirty)
+  └─ mỗi tab: BlazorWebView (giữ sống, ẩn/hiện) ─► scope DI của trang
+                 └─ TabRoot(Request, Session) ─► TabContext, IDatasetContext ─► DynamicComponent
+```
+
+Mở lại một key đang có thì chỉ kích hoạt tab đó. Component gọi `TabContext.SetTitle/SetDirty/CloseAsync`; các lời gọi `IShellService` an toàn từ mọi thread (chuyển về UI thread). Chi tiết ở ADR-016.
+
+### 6.4 Phím tắt
+
+`wwwroot/js/sb.js` bắt phím trong WebView: Ctrl+S (lưu), F9 (ghi sổ), Ctrl+N (thêm), Esc, Ctrl+K (bảng tìm chức năng), Ctrl+W (đóng tab). Ctrl+K/Ctrl+W cũng được gắn ở cửa sổ WPF.
+
+### 6.5 Design system
+
+Token màu, bo góc, font ở `SlineBook.UI/wwwroot/css/sb-tokens.css` (Blazor) và `SlineBook.Desktop/Themes/Tokens.xaml` (WPF), cùng giá trị. Component dùng chung: `SbDataGrid` (ảo hóa, sắp xếp, chọn nhiều), `SbTree`, `SbToolbar`, `SbFormField`, `SbBadge`, `SbDialog`, `SbEmptyState`, toast. Trang **Mẫu giao diện** (chỉ bản Debug) trình diễn các component với 10.000 dòng.
 
 ## 7. Phân hệ Danh mục đối tượng _(P4)_

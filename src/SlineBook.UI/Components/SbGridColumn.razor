@@ -1,0 +1,37 @@
+@typeparam TItem
+@* Declares a column of the enclosing SbDataGrid; renders nothing itself. *@
+
+@code {
+    [CascadingParameter] public SbDataGrid<TItem>? Grid { get; set; }
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>Plain value; ignored when <see cref="Template"/> is set.</summary>
+    [Parameter] public Func<TItem, object?>? Value { get; set; }
+
+    /// <summary>Format string for <see cref="Value"/>, e.g. "N0" for money (vi-VN separators).</summary>
+    [Parameter] public string? Format { get; set; }
+
+    [Parameter] public RenderFragment<TItem>? Template { get; set; }
+
+    /// <summary>Key passed to the data provider when the user sorts by this column; null = not sortable.</summary>
+    [Parameter] public string? SortKey { get; set; }
+
+    [Parameter] public string? Width { get; set; }
+
+    [Parameter] public ColumnAlign Align { get; set; }
+
+    protected override void OnInitialized() => Grid?.AddColumn(this);
+
+    internal string? FormatValue(TItem item)
+    {
+        var value = Value?.Invoke(item);
+        return value switch
+        {
+            null => null,
+            IFormattable f when Format is not null => f.ToString(Format, SbFormat.Culture),
+            DateOnly d => d.ToString("dd/MM/yyyy", SbFormat.Culture),
+            _ => Convert.ToString(value, SbFormat.Culture),
+        };
+    }
+}

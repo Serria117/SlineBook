@@ -5,10 +5,13 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 using SlineBook.Application;
 using SlineBook.Desktop.Services;
+using SlineBook.Desktop.Shell;
 using SlineBook.Desktop.ViewModels;
 using SlineBook.Desktop.Views;
 using SlineBook.Infrastructure;
 using SlineBook.Infrastructure.Logging;
+using SlineBook.UI;
+using SlineBook.UI.Shell;
 
 namespace SlineBook.Desktop;
 
@@ -34,6 +37,17 @@ public partial class App : System.Windows.Application
             {
                 services.AddSlineBookApplication();
                 services.AddSlineBookInfrastructure();
+                services.AddWpfBlazorWebView();
+#if DEBUG
+                services.AddBlazorWebViewDeveloperTools();
+                services.AddSlineBookUI(includeDeveloperPages: true);
+#else
+                services.AddSlineBookUI(includeDeveloperPages: false);
+#endif
+                services.AddSingleton<ShellService>();
+                services.AddSingleton<IShellService>(sp => sp.GetRequiredService<ShellService>());
+                services.AddTransient<ShellViewModel>();
+                services.AddTransient<ShellWindow>();
                 services.AddSingleton<IDialogService, DialogService>();
                 services.AddTransient<LoginViewModel>();
                 services.AddTransient<LoginWindow>();
@@ -48,16 +62,23 @@ public partial class App : System.Windows.Application
         Log.Information("SlineBook started");
 
         var start = _host.Services.GetRequiredService<LoginWindow>();
-        start.Closed += (_, _) =>
-        {
-            if (Windows.Count == 0)
-            {
-                Shutdown();
-            }
-        };
+        ShutdownWhenLastWindowCloses(start);
         MainWindow = start;
         start.Show();
     }
+
+    /// <summary>
+    /// The app uses explicit shutdown (the login window closes before the shell opens and vice versa);
+    /// top-level windows call this so the process ends when the last of them closes.
+    /// </summary>
+    public static void ShutdownWhenLastWindowCloses(Window window) =>
+        window.Closed += (_, _) =>
+        {
+            if (Current.Windows.Count == 0)
+            {
+                Current.Shutdown();
+            }
+        };
 
     protected override async void OnExit(ExitEventArgs e)
     {

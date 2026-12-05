@@ -1,0 +1,245 @@
+@typeparam TItem
+@* 
+  Lightweight data grid: sticky header, sortable columns, single/multi selection,
+  row virtualization (Virtualize) with server-side paging through ItemsProvider.
+*@
+
+<CascadingValue Value="this" IsFixed="true">@Columns</CascadingValue>
+
+<div class="sb-grid" style="@(Height is null ? null : $"height:{Height}")">
+    <div class="sb-grid-scroll">
+        <table>
+            <colgroup>
+                @if (MultiSelect)
+                {
+                    <col style="width:36px" />
+                }
+                @foreach (var column in _columns)
+                {
+                    <col style="@(column.Width is null ? null : $"width:{column.Width}")" />
+                }
+            </colgroup>
+            <thead>
+                <tr>
+                    @if (MultiSelect)
+                    {
+                        <th class="sb-grid-check"><input type="checkbox" checked="@AllVisibleSelected" @onchange="ToggleAllVisible" aria-label="Chọn tất cả" /></th>
+                    }
+                    @foreach (var column in _columns)
+                    {
+                        <th class="@(column.SortKey is null ? null : "sortable")" style="text-align:@AlignCss(column.Align)" @onclick="() => SortByAsync(column)">
+                            @column.Title
+                            @if (column.SortKey is not null && column.SortKey == _sortKey)
+                            {
+                                <span class="sb-sort">@(_sortDescending ? "▼" : "▲")</span>
+                            }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                <Virtualize @ref="_virtualize" TItem="TItem" ItemsProvider="ProvideAsync" ItemSize="36" OverscanCount="10" SpacerElement="tr">
+                    <ItemContent>
+                        <tr class="@(IsSelected(context) ? "selected" : null)" @key="KeyOf(context)"
+                            @onclick="() => SelectAsync(context)" @ondblclick="() => OnRowDoubleClick.InvokeAsync(context)">
+                            @if (MultiSelect)
+                            {
+                                <td class="sb-grid-check" @onclick:stopPropagation="true">
+                                    <input type="checkbox" checked="@IsChecked(context)" @onchange="() => ToggleChecked(context)" />
+                                </td>
+                            }
+                            @foreach (var column in _columns)
+                            {
+                                <td style="text-align:@AlignCss(column.Align)" class="@(column.Align == ColumnAlign.Right ? "num" : null)">
+                                    @if (column.Template is not null)
+                                    {
+                                        @column.Template(context)
+                                    }
+                                    else
+                                    {
+                                        @column.FormatValue(context)
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    </ItemContent>
+                    <Placeholder>
+                        <tr><td colspan="@ColumnSpan" class="sb-muted">@UiText.Loading</td></tr>
+                    </Placeholder>
+                </Virtualize>
+            </tbody>
+        </table>
+        @if (_totalCount == 0 && _loadedOnce)
+        {
+            <div class="sb-grid-empty">@(EmptyContent ?? (RenderFragment)(b => b.AddContent(0, UiText.NoData)))</div>
+        }
+    </div>
+    <div class="sb-grid-footer">
+        <span>@_totalCount.ToString("N0", SbFormat.Culture) @UiText.Rows@(MultiSelect && _checked.Count > 0 ? $" · đã chọn {_checked.Count}" : null)</span>
+        @FooterContent
+    </div>
+</div>
+
+@code {
+    private readonly List<SbGridColumn<TItem>> _columns = [];
+    private readonly HashSet<object> _checked = [];
+    private readonly List<TItem> _visible = [];
+    private Virtualize<TItem>? _virtualize;
+    private string? _sortKey;
+    private bool _sortDescending;
+    private int _totalCount;
+    private bool _loadedOnce;
+
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+
+    /// <summary>Server-side data source; called for each visible window of rows.</summary>
+    [Parameter] public Func<GridRequest, ValueTask<GridPage<TItem>>>? ItemsProvider { get; set; }
+
+    /// <summary>In-memory alternative to <see cref="ItemsProvider"/> (sorted by column values).</summary>
+    [Parameter] public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>Row identity for selection; defaults to the item itself.</summary>
+    [Parameter] public Func<TItem, object>? ItemKey { get; set; }
+
+    [Parameter] public TItem? SelectedItem { get; set; }
+
+    [Parameter] public EventCallback<TItem?> SelectedItemChanged { get; set; }
+
+    [Parameter] public bool MultiSelect { get; set; }
+
+    [Parameter] public EventCallback<IReadOnlyCollection<object>> CheckedKeysChanged { get; set; }
+
+    [Parameter] public EventCallback<TItem> OnRowDoubleClick { get; set; }
+
+    [Parameter] public string? DefaultSortKey { get; set; }
+
+    [Parameter] public string? Height { get; set; }
+
+    [Parameter] public RenderFragment? EmptyContent { get; set; }
+
+    [Parameter] public RenderFragment? FooterContent { get; set; }
+
+    public int TotalCount => _totalCount;
+
+    /// <summary>Keys of the checked rows (multi-select).</summary>
+    public IReadOnlyCollection<object> CheckedKeys => _checked;
+
+    private int ColumnSpan => _columns.Count + (MultiSelect ? 1 : 0);
+
+    private bool AllVisibleSelected => _visible.Count > 0 && _visible.All(i => _checked.Contains(KeyOf(i)));
+
+    internal void AddColumn(SbGridColumn<TItem> column)
+    {
+        _columns.Add(column);
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized() => _sortKey = DefaultSortKey;
+
+    /// <summary>Reloads data (after a filter or data change). Keeps the sort order; clears checked rows.</summary>
+    public async Task RefreshAsync()
+    {
+        _checked.Clear();
+        if (_virtualize is not null)
+        {
+            await _virtualize.RefreshDataAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    private async ValueTask<ItemsProviderResult<TItem>> ProvideAsync(ItemsProviderRequest request)
+    {
+        GridPage<TItem> page;
+        if (ItemsProvider is not null)
+        {
+            page = await ItemsProvider(new GridRequest(request.StartIndex, request.Count, _sortKey, _sortDescending, request.CancellationToken));
+        }
+        else
+        {
+            var source = Items ?? [];
+            IEnumerable<TItem> sorted = source;
+            var column = _columns.FirstOrDefault(c => c.SortKey == _sortKey && c.Value is not null);
+            if (column is not null)
+            {
+                sorted = _sortDescending ? source.OrderByDescending(column.Value!) : source.OrderBy(column.Value!);
+            }
+
+            page = new GridPage<TItem>(sorted.Skip(request.StartIndex).Take(request.Count).ToList(), source.Count);
+        }
+
+        if (request.StartIndex == 0)
+        {
+            _visible.Clear();
+        }
+
+        _visible.AddRange(page.Items);
+        var changed = _totalCount != page.TotalCount || !_loadedOnce;
+        _totalCount = page.TotalCount;
+        _loadedOnce = true;
+        if (changed)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+
+        return new ItemsProviderResult<TItem>(page.Items, page.TotalCount);
+    }
+
+    private async Task SortByAsync(SbGridColumn<TItem> column)
+    {
+        if (column.SortKey is null)
+        {
+            return;
+        }
+
+        _sortDescending = _sortKey == column.SortKey && !_sortDescending;
+        _sortKey = column.SortKey;
+        await RefreshAsync();
+    }
+
+    private object KeyOf(TItem item) => ItemKey?.Invoke(item) ?? item!;
+
+    private bool IsSelected(TItem item) => SelectedItem is not null && Equals(KeyOf(SelectedItem), KeyOf(item));
+
+    private bool IsChecked(TItem item) => _checked.Contains(KeyOf(item));
+
+    private Task SelectAsync(TItem item) => SelectedItemChanged.InvokeAsync(item);
+
+    private Task ToggleChecked(TItem item)
+    {
+        var key = KeyOf(item);
+        if (!_checked.Remove(key))
+        {
+            _checked.Add(key);
+        }
+
+        return CheckedKeysChanged.InvokeAsync(_checked);
+    }
+
+    private Task ToggleAllVisible()
+    {
+        if (AllVisibleSelected)
+        {
+            foreach (var item in _visible)
+            {
+                _checked.Remove(KeyOf(item));
+            }
+        }
+        else
+        {
+            foreach (var item in _visible)
+            {
+                _checked.Add(KeyOf(item));
+            }
+        }
+
+        return CheckedKeysChanged.InvokeAsync(_checked);
+    }
+
+    private static string AlignCss(ColumnAlign align) => align switch
+    {
+        ColumnAlign.Right => "right",
+        ColumnAlign.Center => "center",
+        _ => "left",
+    };
+}

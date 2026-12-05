@@ -71,3 +71,21 @@ Ngoài việc Domain không có setter, migration đầu tiên của master tạ
 - **Bối cảnh:** chủ dự án yêu cầu bỏ panel giới thiệu bên trái của mockup 01 và làm màn hình đăng nhập gọn hơn.
 - **Quyết định:** một cửa sổ nhỏ: tên đăng nhập + mật khẩu; sau khi đăng nhập chọn **đơn vị làm việc** (company) rồi chọn **dữ liệu** của đơn vị đó. Nút "Thêm doanh nghiệp" và "Thêm dữ liệu" (chỉ quản trị hệ thống). Thêm dữ liệu luôn phải chọn một doanh nghiệp đã có; doanh nghiệp được tạo riêng (MST không bắt buộc, nhưng không trùng giữa các doanh nghiệp). Cấu hình kết nối PostgreSQL chuyển vào hộp thoại riêng mở từ dòng "Máy chủ dữ liệu".
 - **Hệ quả:** người dùng không phải quản trị chỉ thấy các đơn vị có ít nhất một bộ dữ liệu họ được cấp quyền.
+
+## ADR-016 · Mỗi tab một BlazorWebView, scope DI theo trang (2026-12-05)
+
+- **Bối cảnh:** brief §6.2 yêu cầu mỗi tab có `IServiceScope` riêng (DbContext, `IDatasetContext`, trạng thái form).
+- **Quyết định:** mỗi tab là một `BlazorWebView`, giữ sống trong vùng tab và chỉ ẩn/hiện khi chuyển tab. `BlazorWebView` tự tạo một DI scope cho mỗi trang, nên đó chính là scope của tab; shell truyền `TabRequest` và `DatasetSession` làm tham số của root component `TabRoot`, và `TabRoot` nạp chúng vào `TabContext` và `IDatasetContext` (scoped) trước khi vẽ màn hình. Mọi WebView dùng chung thư mục dữ liệu `%LOCALAPPDATA%\SlineBook\webview` để chỉ khởi động một nhóm tiến trình WebView2.
+- **Hệ quả:** đóng tab là dispose WebView, kéo theo dispose scope và mọi DbContext của tab. Phím tắt trong WebView được `sb.js` chuyển về .NET (`ShortcutService`); Ctrl+K và Ctrl+W do shell xử lý.
+
+## ADR-017 · Desktop nhắm `net10.0-windows10.0.19041.0` (2026-12-05)
+
+WebView2 (qua `Microsoft.AspNetCore.Components.WebView.Wpf` 10) cần `Microsoft.Windows.SDK.NET`, chỉ có khi target framework có phiên bản Windows. Project Desktop dùng `net10.0-windows10.0.19041.0`, `SupportedOSPlatformVersion` 10.0.17763 (Windows 10 1809 trở lên). Các project khác giữ nguyên.
+
+## ADR-018 · RCL tham chiếu `Microsoft.AspNetCore.Components.Web` (2026-12-05)
+
+`SlineBook.UI` chỉ cần Blazor components, không cần cả shared framework ASP.NET Core. Thay `FrameworkReference Microsoft.AspNetCore.App` bằng package `Microsoft.AspNetCore.Components.Web` 10.0.15. Package này vốn đã là phụ thuộc của `Microsoft.AspNetCore.Components.WebView.Wpf` (đã duyệt), nên không thêm thư viện mới vào sản phẩm.
+
+## ADR-019 · Font Inter đóng gói kèm ứng dụng (2026-12-05)
+
+Inter 4.1 (SIL OFL 1.1, tải từ GitHub release chính thức) được nhúng ở hai nơi: file `.woff2` trong `SlineBook.UI/wwwroot/fonts` cho Blazor và file `.ttf` làm WPF resource cho shell. File giấy phép đi kèm cả hai nơi. Font dự phòng: Segoe UI.

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
+using SlineBook.Desktop.Shell;
 using SlineBook.Desktop.ViewModels;
 
 namespace SlineBook.Desktop.Views;
@@ -8,6 +9,7 @@ namespace SlineBook.Desktop.Views;
 public partial class LoginWindow : Window
 {
     private readonly LoginViewModel _viewModel;
+    private (Guid? CompanyId, Guid? DatasetId)? _resume;
 
     public LoginWindow(LoginViewModel viewModel)
     {
@@ -34,18 +36,30 @@ public partial class LoginWindow : Window
         };
         viewModel.DatasetOpened += (_, session) =>
         {
-            var shell = new ShellPlaceholderWindow(session);
+            var shell = App.Services.GetRequiredService<ShellWindow>();
+            App.ShutdownWhenLastWindowCloses(shell);
             System.Windows.Application.Current.MainWindow = shell;
             shell.Show();
+            shell.Open(session);
             Close();
         };
 
         Loaded += async (_, _) =>
         {
             await viewModel.LoadAsync();
-            UserNameBox.Focus();
+            if (_resume is { } resume)
+            {
+                await viewModel.ResumeSignedInAsync(resume.CompanyId, resume.DatasetId);
+            }
+            else
+            {
+                UserNameBox.Focus();
+            }
         };
     }
+
+    /// <summary>Opens at the company/dataset step for the signed-in user (called before <see cref="Window.Show"/>).</summary>
+    public void ResumeSignedIn(Guid? companyId, Guid? datasetId) => _resume = (companyId, datasetId);
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) => _viewModel.Password = PasswordBox.Password;
 

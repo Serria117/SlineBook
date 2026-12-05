@@ -1,0 +1,9 @@
+@* Stroke icon from ModuleIcons (24×24 viewBox). *@
+<svg width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@ModuleIcons.PathOf(Name)" /></svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = ModuleIcons.Home;
+
+    [Parameter] public int Size { get; set; } = 18;
+}

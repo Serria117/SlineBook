@@ -1,0 +1,30 @@
+@* Label + input + hint/error, laid out per the mockups (label above, 34px input). *@
+<div class="sb-field @(string.IsNullOrEmpty(Error) ? null : "has-error") @Class">
+    @if (Label is not null)
+    {
+        <label class="sb-field-label">@Label@if (Required) {<span class="sb-required">*</span>}</label>
+    }
+    @ChildContent
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <span class="sb-field-error">@Error</span>
+    }
+    else if (!string.IsNullOrEmpty(Hint))
+    {
+        <span class="sb-field-hint">@Hint</span>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Label { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

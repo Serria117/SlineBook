@@ -1,0 +1,71 @@
+@typeparam TNode
+@* Simple expandable tree (group trees, chart of accounts). *@
+
+<ul class="sb-tree" role="tree">
+    @foreach (var node in Roots)
+    {
+        @RenderNode(node, 0)
+    }
+</ul>
+
+@code {
+    private readonly HashSet<object> _collapsed = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<TNode> Roots { get; set; } = [];
+
+    [Parameter, EditorRequired] public Func<TNode, IReadOnlyList<TNode>> Children { get; set; } = _ => [];
+
+    [Parameter, EditorRequired] public Func<TNode, string> Text { get; set; } = n => n?.ToString() ?? string.Empty;
+
+    [Parameter] public Func<TNode, int?>? Count { get; set; }
+
+    [Parameter] public Func<TNode, object>? NodeKey { get; set; }
+
+    [Parameter] public TNode? SelectedNode { get; set; }
+
+    [Parameter] public EventCallback<TNode?> SelectedNodeChanged { get; set; }
+
+    /// <summary>Nodes deeper than this start collapsed.</summary>
+    [Parameter] public int ExpandDepth { get; set; } = 1;
+
+    private object KeyOf(TNode node) => NodeKey?.Invoke(node) ?? node!;
+
+    private bool IsSelected(TNode node) => SelectedNode is not null && Equals(KeyOf(SelectedNode), KeyOf(node));
+
+    private bool IsExpanded(TNode node, int depth) =>
+        depth < ExpandDepth ? !_collapsed.Contains(KeyOf(node)) : _collapsed.Contains(KeyOf(node));
+
+    private void Toggle(TNode node)
+    {
+        var key = KeyOf(node);
+        if (!_collapsed.Remove(key))
+        {
+            _collapsed.Add(key);
+        }
+    }
+
+    private RenderFragment RenderNode(TNode node, int depth) => __builder =>
+    {
+        var children = Children(node);
+        var expanded = IsExpanded(node, depth);
+        <li role="treeitem" aria-expanded="@(children.Count > 0 ? expanded : null)">
+            <div class="sb-tree-node @(IsSelected(node) ? "selected" : null)" @onclick="() => SelectedNodeChanged.InvokeAsync(node)">
+                <span class="sb-tree-toggle" @onclick="() => Toggle(node)" @onclick:stopPropagation="true">@(children.Count == 0 ? "" : expanded ? "▾" : "▸")</span>
+                <span>@Text(node)</span>
+                @if (Count?.Invoke(node) is int count)
+                {
+                    <span class="sb-tree-count">@count.ToString("N0", SbFormat.Culture)</span>
+                }
+            </div>
+            @if (children.Count > 0 && expanded)
+            {
+                <ul>
+                    @foreach (var child in children)
+                    {
+                        @RenderNode(child, depth + 1)
+                    }
+                </ul>
+            }
+        </li>
+    };
+}

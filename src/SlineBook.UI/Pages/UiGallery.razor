@@ -1,0 +1,121 @@
+@* Developer page showing every base component; DataGrid uses 10.000 generated rows through a paged provider. *@
+@inject TabContext Tab
+@inject ToastService Toasts
+@inject IShellService Shell
+@implements IDisposable
+@inject ShortcutService Shortcuts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div><h1>@UiText.UiGallery</h1><div class="sb-subtitle">Bộ component cơ bản (SlineBook.UI)</div></div>
+        <SbToolbar>
+            <SbToolbarButton Text="Toast" Icon="list" OnClick="@(() => Toasts.Show("Đã lưu thành công.", ToastKind.Success))" />
+            <SbToolbarButton Text="Toast của shell" OnClick="@(() => Shell.ShowToast("Thông báo từ khung chính."))" />
+            <SbToolbarButton Text="Hộp thoại" OnClick="@(() => _dialogOpen = true)" />
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@(Tab.IsDirty ? "Đánh dấu đã lưu" : "Đánh dấu chưa lưu")" OnClick="@(() => Tab.SetDirty(!Tab.IsDirty))" />
+            <SbToolbarButton Text="Thêm mới" Primary="true" Tooltip="Ctrl+N" />
+        </SbToolbar>
+    </div>
+
+    <div style="display:grid;grid-template-columns:260px 1fr;gap:16px;min-height:0">
+        <div class="sb-card">
+            <h2>Cây nhóm</h2>
+            <SbTree TNode="DemoNode" Roots="_tree" Children="n => n.Children" Text="n => n.Name" Count="n => n.Count"
+                    NodeKey="n => n.Name" @bind-SelectedNode="_selectedNode" />
+        </div>
+        <SbDataGrid TItem="DemoRow" ItemsProvider="LoadRowsAsync" ItemKey="r => r.Id" @bind-SelectedItem="_selectedRow"
+                    MultiSelect="true" DefaultSortKey="code" Height="420px">
+            <Columns>
+                <SbGridColumn TItem="DemoRow" Title="Mã" Value="r => r.Code" SortKey="code" Width="110px" />
+                <SbGridColumn TItem="DemoRow" Title="Tên" Value="r => r.Name" SortKey="name" />
+                <SbGridColumn TItem="DemoRow" Title="Ngày" Value="r => r.Date" SortKey="date" Width="110px" />
+                <SbGridColumn TItem="DemoRow" Title="Số tiền" Value="r => r.Amount" Format="N0" SortKey="amount" Width="150px" Align="ColumnAlign.Right" />
+                <SbGridColumn TItem="DemoRow" Title="Chế độ" Width="90px">
+                    <Template><SbBadge Text="@context.Regime" /></Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    </div>
+
+    <div class="sb-card" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+        <SbFormField Label="Mã đối tượng" Required="true" Hint="Gợi ý tự động, sửa được">
+            <input value="KH00001" />
+        </SbFormField>
+        <SbFormField Label="Mã số thuế" Error="Mã số thuế phải có 10 số, 12 số hoặc dạng 0123456789-001.">
+            <input value="12345" />
+        </SbFormField>
+        <SbFormField Label="Tỉnh/Thành phố">
+            <select><option>— Chọn —</option></select>
+        </SbFormField>
+    </div>
+</div>
+
+<SbDialog @bind-IsOpen="_dialogOpen" Title="Xác nhận" Width="420px">
+    <ChildContent>Đây là hộp thoại mẫu. Nhấn Esc hoặc bấm ra ngoài để đóng.</ChildContent>
+    <Footer>
+        <button class="sb-btn" @onclick="() => _dialogOpen = false">@UiText.Cancel</button>
+        <button class="sb-btn sb-btn-primary" @onclick="() => _dialogOpen = false">@UiText.Ok</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private static readonly string[] Regimes = ["TT99", "TT200", "TT133"];
+    private static readonly List<DemoRow> AllRows = Enumerable.Range(1, 10_000)
+        .Select(i => new DemoRow(i, $"KH{i:00000}", $"Công ty mẫu số {i}", new DateOnly(2026, 1, 1).AddDays(i % 365), i * 1_234_567m % 987_654_321m, Regimes[i % 3]))
+        .ToList();
+
+    private readonly List<DemoNode> _tree =
+    [
+        new("Tất cả khách hàng", 10_000, [new("Khách lẻ", 4_200, []), new("Đại lý", 3_100, [new("Miền Bắc", 1_600, []), new("Miền Nam", 1_500, [])]), new("Chưa phân nhóm", 2_700, [])]),
+    ];
+
+    private DemoRow? _selectedRow;
+    private DemoNode? _selectedNode;
+    private bool _dialogOpen;
+
+    protected override void OnInitialized() => Shortcuts.Pressed += OnShortcut;
+
+    private Task OnShortcut(Shortcut shortcut)
+    {
+        switch (shortcut)
+        {
+            case Shortcut.New:
+                Toasts.Show("Ctrl+N: thêm mới");
+                break;
+            case Shortcut.Save:
+                Tab.SetDirty(false);
+                Toasts.Show("Ctrl+S: đã lưu", ToastKind.Success);
+                break;
+            case Shortcut.Escape when _dialogOpen:
+                _dialogOpen = false;
+                break;
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async ValueTask<GridPage<DemoRow>> LoadRowsAsync(GridRequest request)
+    {
+        await Task.Delay(30, request.CancellationToken); // simulate a server round-trip
+        IEnumerable<DemoRow> rows = request.SortKey switch
+        {
+            "name" => AllRows.OrderBy(r => r.Name, StringComparer.Ordinal),
+            "date" => AllRows.OrderBy(r => r.Date),
+            "amount" => AllRows.OrderBy(r => r.Amount),
+            _ => AllRows,
+        };
+        if (request.SortDescending)
+        {
+            rows = rows.Reverse();
+        }
+
+        return new GridPage<DemoRow>(rows.Skip(request.StartIndex).Take(request.Count).ToList(), AllRows.Count);
+    }
+
+    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+
+    private sealed record DemoRow(int Id, string Code, string Name, DateOnly Date, decimal Amount, string Regime);
+
+    private sealed record DemoNode(string Name, int Count, IReadOnlyList<DemoNode> Children);
+}

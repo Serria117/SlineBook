@@ -1,0 +1,37 @@
+namespace SlineBook.UI.Shell;
+
+public enum ToastKind
+{
+    Info,
+    Success,
+    Warning,
+    Error,
+}
+
+/// <summary>Request to open a screen in a tab.</summary>
+/// <param name="Key">Identity of the tab, e.g. <c>partner:{id}</c>. Opening an existing key activates that tab.</param>
+public sealed record TabRequest(string Key, string Title, Type Component, IReadOnlyDictionary<string, object?>? Parameters = null);
+
+/// <summary>
+/// Blazor → WPF bridge (brief §6.2). Implemented by the Desktop shell as a singleton; methods are safe to call
+/// from any thread. Per-tab operations take the tab key, which components get from <see cref="TabContext"/>.
+/// </summary>
+public interface IShellService
+{
+    void OpenTab(TabRequest request);
+
+    void OpenModule(string moduleId);
+
+    /// <summary>Closes a tab; asks for confirmation first when it has unsaved changes.</summary>
+    Task<bool> CloseTabAsync(string key);
+
+    void SetTitle(string key, string title);
+
+    void SetDirty(string key, bool isDirty);
+
+    void ShowToast(string message, ToastKind kind = ToastKind.Info);
+
+    Task<bool> ConfirmAsync(string message, string? title = null);
+
+    void OpenCommandPalette();
+}

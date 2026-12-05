@@ -1,0 +1,38 @@
+@* "Tổng quan" (mockup 02). Figures appear once voucher modules exist; until then the tiles show placeholders. *@
+@inject Application.Datasets.IDatasetContext Dataset
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.Dashboard</h1>
+            <div class="sb-subtitle">@Subtitle</div>
+        </div>
+    </div>
+
+    <div class="sb-kpis">
+        @foreach (var label in Kpis)
+        {
+            <div class="sb-card">
+                <div class="sb-kpi-label">@label</div>
+                <div class="sb-kpi-value">—</div>
+                <div class="sb-muted" style="font-size:12px;margin-top:4px">@UiText.NoData</div>
+            </div>
+        }
+    </div>
+
+    <div class="sb-card">
+        <h2>Chứng từ gần đây</h2>
+        <SbEmptyState Title="@UiText.NoData" Text="@UiText.NoDataYet" Icon="inv" />
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Kpis =
+    [
+        "Tiền mặt (111)", "Tiền gửi (112)", "Phải thu khách hàng (131)", "Phải trả người bán (331)",
+    ];
+
+    private string Subtitle => Dataset.Session is { } s
+        ? $"{s.Alias} · {s.CompanyName} · năm tài chính {s.FiscalYear.Year}"
+        : string.Empty;
+}

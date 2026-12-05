@@ -42,6 +42,7 @@ public sealed partial class LoginViewModel(
 {
     private ConnectionProfile? _profile;
     private string _dbPassword = string.Empty;
+    private Guid? _preferredDatasetId;
 
     [ObservableProperty]
     private string _connectionSummary = UiText.NoConnection;
@@ -119,6 +120,22 @@ public sealed partial class LoginViewModel(
         }
 
         UpdateConnectionSummary();
+    }
+
+    /// <summary>
+    /// Returns to the company/dataset step for the user already signed in (switching dataset from the shell).
+    /// </summary>
+    public async Task ResumeSignedInAsync(Guid? companyId, Guid? datasetId)
+    {
+        if (session.User is not { } user)
+        {
+            return;
+        }
+
+        UserName = user.UserName;
+        User = user;
+        _preferredDatasetId = datasetId;
+        await LoadCompaniesAsync(companyId);
     }
 
     private void UpdateConnectionSummary() =>
@@ -265,6 +282,8 @@ public sealed partial class LoginViewModel(
             return;
         }
 
+        selectId ??= _preferredDatasetId;
+        _preferredDatasetId = null;
         var result = await listDatasets.HandleAsync(new ListDatasetsQuery(SelectedCompany.Id));
         if (result.IsFailure)
         {

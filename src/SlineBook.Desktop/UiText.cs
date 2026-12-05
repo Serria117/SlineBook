@@ -69,4 +69,35 @@ public static class UiText
 
     public const string ErrorTitle = "Lỗi";
     public const string ConfirmTitle = "Xác nhận";
+
+    // Shell (P2)
+    public const string MenuFile = "Tệp";
+    public const string MenuBusiness = "Nghiệp vụ";
+    public const string MenuReports = "Báo cáo";
+    public const string MenuUtilities = "Tiện ích";
+    public const string MenuHelp = "Trợ giúp";
+    public const string SwitchDataset = "Đổi dữ liệu làm việc…";
+    public const string ChangeFiscalYear = "Đổi năm tài chính…";
+    public const string CloseAllTabs = "Đóng tất cả tab";
+    public const string Exit = "Thoát";
+    public const string About = "Giới thiệu SlineBook";
+    public const string AboutText = "SlineBook – phần mềm kế toán cho doanh nghiệp vừa và nhỏ.\nPhiên bản 0.1 (đợt 1).";
+    public const string SearchPlaceholder = "Tìm chức năng…  (Ctrl+K)";
+    public const string SearchNoResult = "Không tìm thấy chức năng phù hợp.";
+    public const string FiscalYearPrefix = "Năm";
+    public const string Ready = "Sẵn sàng";
+    public const string StatusDatabase = "CSDL";
+    public const string StatusRegime = "Chế độ";
+    public const string StatusUser = "Người dùng";
+    public const string Connected = "Đã kết nối";
+    public const string Minimize = "Thu nhỏ";
+    public const string Maximize = "Phóng to";
+    public const string CloseWindow = "Đóng";
+    public const string CloseTab = "Đóng tab (Ctrl+W)";
+    public const string UnsavedTitle = "Chưa lưu";
+    public const string UnsavedCloseTab = "Tab \"{0}\" có thay đổi chưa lưu. Đóng và bỏ thay đổi?";
+    public const string ConfirmExit = "Thoát SlineBook?";
+    public const string FiscalYearTitle = "Chọn năm tài chính";
+    public const string FiscalYearHint = "Các tab đang mở sẽ được đóng để làm việc với năm mới.";
+    public const string Ok = "Đồng ý";
 }

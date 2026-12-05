@@ -1,0 +1,418 @@
+<Window x:Class="SlineBook.Desktop.Shell.ShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="clr-namespace:SlineBook.Desktop"
+        xmlns:s="clr-namespace:SlineBook.Desktop.Shell"
+        Title="{x:Static d:UiText.AppName}" Width="1360" Height="820" MinWidth="980" MinHeight="600"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource SbWindow}">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
+                  UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+
+  <Window.InputBindings>
+    <KeyBinding Key="K" Modifiers="Control" Command="{Binding ShowPaletteCommand}" />
+    <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveTabCommand}" />
+  </Window.InputBindings>
+
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    <SolidColorBrush x:Key="NavSelectedText" Color="#174A96" />
+    <SolidColorBrush x:Key="ChromeHover" Color="#22395A" />
+
+    <!-- Flat button used in the dark title bar. -->
+    <Style x:Key="ChromeButton" TargetType="Button">
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+      <Setter Property="Foreground" Value="{StaticResource SbTitleBarText}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ChromeHover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Arrow" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="Transparent">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Dark menu bar: top-level items light on dark, drop-downs use the normal light style. -->
+    <Style x:Key="TopMenuItem" TargetType="MenuItem">
+      <Setter Property="Foreground" Value="{StaticResource SbTitleBarText}" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Grid>
+              <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True" />
+              </Border>
+              <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}" Placement="Bottom" AllowsTransparency="True"
+                     Focusable="False" PopupAnimation="None">
+                <Border Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorderStrong}" BorderThickness="1"
+                        Padding="0,4" Margin="0,2,6,6" CornerRadius="4" MinWidth="200">
+                  <Border.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.18" />
+                  </Border.Effect>
+                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True" />
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ChromeHover}" />
+              </Trigger>
+              <Trigger Property="IsSubmenuOpen" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ChromeHover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SubMenuItem" TargetType="MenuItem">
+      <Setter Property="Foreground" Value="{StaticResource SbText}" />
+      <Setter Property="Padding" Value="6,4" />
+    </Style>
+
+    <!-- Sidebar item. -->
+    <Style x:Key="NavButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource SbNavText}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Margin" Value="8,1" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,0">
+              <ContentPresenter VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbBg}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+          <Setter Property="Background" Value="{StaticResource SbAccentSoft}" />
+          <Setter Property="Foreground" Value="{StaticResource NavSelectedText}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <DataTemplate x:Key="ModuleIcon">
+      <Viewbox Width="17" Height="17">
+        <Path Width="24" Height="24" Data="{Binding Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+              StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+      </Viewbox>
+    </DataTemplate>
+
+    <Style x:Key="RegimeBadge" TargetType="Border">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="Background" Value="{StaticResource SbBadgeTT200Bg}" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource SbBadgeTT200Fg}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding RegimeCode}" Value="TT99">
+          <Setter Property="Background" Value="{StaticResource SbBadgeTT99Bg}" />
+          <Setter Property="TextElement.Foreground" Value="{StaticResource SbBadgeTT99Fg}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding RegimeCode}" Value="TT133">
+          <Setter Property="Background" Value="{StaticResource SbBadgeTT133Bg}" />
+          <Setter Property="TextElement.Foreground" Value="{StaticResource SbBadgeTT133Fg}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+
+  <Border x:Name="RootBorder">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="40" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="24" />
+      </Grid.RowDefinitions>
+
+      <!-- Title bar -->
+      <Border Grid.Row="0" Background="{StaticResource SbTitleBar}">
+        <DockPanel LastChildFill="False">
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="12,0,8,0" VerticalAlignment="Center">
+            <Border Width="22" Height="22" CornerRadius="5" Background="{StaticResource SbAccent}">
+              <TextBlock Text="S" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="SLINE" Foreground="White" FontWeight="Bold" FontSize="14" Margin="8,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <Menu x:Name="MainMenu" DockPanel.Dock="Left" Background="Transparent" VerticalAlignment="Center" Margin="4,0" />
+
+          <!-- Window caption buttons -->
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Style="{StaticResource CaptionButton}" Tag="{StaticResource ChromeHover}" ToolTip="{x:Static d:UiText.Minimize}" Click="OnMinimize">
+              <Path Data="M0,0 H10" Stroke="{StaticResource SbTitleBarText}" StrokeThickness="1" />
+            </Button>
+            <Button Style="{StaticResource CaptionButton}" Tag="{StaticResource ChromeHover}" ToolTip="{x:Static d:UiText.Maximize}" Click="OnMaximize">
+              <Rectangle Width="10" Height="10" Stroke="{StaticResource SbTitleBarText}" StrokeThickness="1" />
+            </Button>
+            <Button Style="{StaticResource CaptionButton}" Tag="#C42B1C" ToolTip="{x:Static d:UiText.CloseWindow}" Click="OnCloseWindow">
+              <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{StaticResource SbTitleBarText}" StrokeThickness="1" />
+            </Button>
+          </StackPanel>
+
+          <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="14" Background="{StaticResource SbAccent}" Margin="8,0,10,0"
+                  ToolTip="{Binding UserName}" WindowChrome.IsHitTestVisibleInChrome="True">
+            <TextBlock Text="{Binding UserInitials}" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
+            <Ellipse Width="7" Height="7" Fill="{StaticResource SbOnline}" />
+            <TextBlock Text="{x:Static d:UiText.Connected}" Foreground="{StaticResource SbOnlineText}" FontSize="12" Margin="6,0,0,0" />
+          </StackPanel>
+
+          <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Height="28" Margin="4,0" Click="OnChangeFiscalYear"
+                  ToolTip="{x:Static d:UiText.ChangeFiscalYear}">
+            <TextBlock Text="{Binding FiscalYearText}" FontSize="12" />
+          </Button>
+
+          <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Height="28" Margin="4,0" Click="OnSwitchDataset"
+                  ToolTip="{x:Static d:UiText.SwitchDataset}">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource RegimeBadge}" Margin="0,0,8,0">
+                <TextBlock Text="{Binding RegimeCode}" FontSize="11" FontWeight="SemiBold" />
+              </Border>
+              <TextBlock Text="{Binding DatasetTitle}" FontSize="12" MaxWidth="320" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Text=" ▾" FontSize="11" Foreground="{StaticResource SbTitleBarMuted}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- Ctrl+K search: looks like a text box, opens the command palette. -->
+          <Button DockPanel.Dock="Left" Margin="16,0,0,0" Height="28" Width="300" Click="OnSearchClick"
+                  WindowChrome.IsHitTestVisibleInChrome="True" Cursor="IBeam" Focusable="False">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border Background="{StaticResource SbTitleBarControl}" CornerRadius="5" Padding="10,0">
+                  <DockPanel>
+                    <Viewbox Width="13" Height="13" DockPanel.Dock="Left" Margin="0,0,8,0">
+                      <Path Width="24" Height="24" Data="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5"
+                            Stroke="{StaticResource SbTitleBarMuted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Viewbox>
+                    <TextBlock Text="{x:Static d:UiText.SearchPlaceholder}" Foreground="{StaticResource SbTitleBarMuted}" FontSize="12"
+                               VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </DockPanel>
+      </Border>
+
+      <!-- Body: sidebar + tabs -->
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="232" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,0,1,0">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8">
+            <ItemsControl ItemsSource="{Binding NavGroups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type s:NavGroup}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SbNavGroup}"
+                               Margin="18,12,0,4" Visibility="{Binding HasTitle, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type s:NavItem}">
+                          <Button Style="{StaticResource NavButton}"
+                                  Command="{Binding DataContext.OpenModuleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal">
+                              <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ModuleIcon}" />
+                              <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Column="1">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+
+          <!-- MDI tab strip -->
+          <Border Grid.Row="0" Background="{StaticResource SbTabStrip}" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,0,0,1">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Tabs}" Margin="6,0,0,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type s:TabHeader}">
+                    <Border x:Name="TabBd" Margin="0,5,2,-1" Padding="12,0,4,0" CornerRadius="6,6,0,0" BorderThickness="1,1,1,0"
+                            BorderBrush="Transparent" Background="Transparent" Cursor="Hand" MaxWidth="240"
+                            MouseLeftButtonUp="OnTabClick" MouseDown="OnTabMouseDown" Tag="{Binding}">
+                      <DockPanel>
+                        <Ellipse x:Name="Dirty" DockPanel.Dock="Left" Width="7" Height="7" Fill="{StaticResource SbWarning}" Margin="0,0,6,0"
+                                 Visibility="Collapsed" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Width="20" Height="20" Margin="6,0,0,0" ToolTip="{x:Static d:UiText.CloseTab}"
+                                Focusable="False" Cursor="Hand"
+                                Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Border x:Name="X" CornerRadius="4" Background="Transparent">
+                                <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.3"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="X" Property="Background" Value="{StaticResource SbBorder}" />
+                                </Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                        </Button>
+                        <TextBlock x:Name="TabTitle" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Foreground="{StaticResource SbTextMuted}" />
+                      </DockPanel>
+                    </Border>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding IsActive}" Value="True">
+                        <Setter TargetName="TabBd" Property="Background" Value="{StaticResource SbSurface}" />
+                        <Setter TargetName="TabBd" Property="BorderBrush" Value="{StaticResource SbBorder}" />
+                        <Setter TargetName="TabTitle" Property="Foreground" Value="{StaticResource SbText}" />
+                        <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                        <Setter TargetName="Dirty" Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+
+          <!-- One BlazorWebView per tab is added here by ShellService. -->
+          <Grid x:Name="TabHost" Grid.Row="1" Background="{StaticResource SbBg}" />
+        </Grid>
+      </Grid>
+
+      <!-- Status bar -->
+      <Border x:Name="StatusBar" Grid.Row="2" Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center" TextElement.FontSize="11.5"
+                    TextElement.Foreground="{StaticResource SbTextMuted}">
+          <Ellipse Width="6" Height="6" Fill="{StaticResource SbSuccess}" Margin="0,0,6,0" />
+          <TextBlock Text="{x:Static d:UiText.Ready}" />
+          <TextBlock Text="  ·  " />
+          <TextBlock Text="{Binding StatusDatabase}" />
+          <TextBlock Text="  ·  " />
+          <TextBlock Text="{Binding StatusRegime}" />
+          <TextBlock Text="  ·  " />
+          <TextBlock Text="{Binding StatusUser}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Ctrl+K command palette (a popup, so it draws above the WebViews). -->
+      <Popup x:Name="Palette" Grid.Row="1" IsOpen="{Binding IsPaletteOpen}" StaysOpen="False" Placement="Relative"
+             PlacementTarget="{Binding ElementName=TabHost}" AllowsTransparency="True" Opened="OnPaletteOpened">
+        <Border Width="560" Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorderStrong}" BorderThickness="1"
+                CornerRadius="8" Padding="8" Margin="10">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.25" />
+          </Border.Effect>
+          <StackPanel>
+            <TextBox x:Name="PaletteBox" Text="{Binding PaletteText, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnPaletteKeyDown" />
+            <ListBox x:Name="PaletteList" ItemsSource="{Binding PaletteResults}" SelectedItem="{Binding SelectedPaletteItem}"
+                     MaxHeight="360" Margin="0,6,0,0" BorderThickness="0" MouseUp="OnPaletteListClick"
+                     Visibility="{Binding HasPaletteResults, Converter={StaticResource BoolToVis}}">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type s:NavItem}">
+                  <StackPanel Orientation="Horizontal" Margin="4,5">
+                    <Viewbox Width="16" Height="16">
+                      <Path Width="24" Height="24" Data="{Binding Icon}" Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.8"
+                            StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Viewbox>
+                    <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Module.MenuGroup}" Margin="10,0,0,0" Foreground="{StaticResource SbTextMuted}"
+                               FontSize="11.5" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{x:Static d:UiText.SearchNoResult}" Margin="4,8,0,2">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource SbHint}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasPaletteResults}" Value="False">
+                      <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
+        </Border>
+      </Popup>
+
+      <!-- Shell-level toast (popup above the WebViews), bottom-right of the tab area. -->
+      <Popup x:Name="Toast" AllowsTransparency="True" Placement="Top" PlacementTarget="{Binding ElementName=StatusBar}"
+             StaysOpen="True" IsHitTestVisible="False">
+        <Border x:Name="ToastBorder" Background="{StaticResource SbTitleBar}" CornerRadius="6" Padding="14,10" Margin="0,0,0,12"
+                MaxWidth="420">
+          <TextBlock x:Name="ToastText" Foreground="White" TextWrapping="Wrap" />
+        </Border>
+      </Popup>
+    </Grid>
+  </Border>
+</Window>

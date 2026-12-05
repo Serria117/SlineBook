@@ -9,6 +9,8 @@
   <ItemGroup Label="Desktop / UI">
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Already a dependency of WebView.Wpf; referenced directly by the Razor Class Library. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup Label="Data">

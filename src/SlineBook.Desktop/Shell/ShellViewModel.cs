@@ -1,0 +1,242 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SlineBook.Application.Datasets;
+using SlineBook.Application.Security;
+using SlineBook.UI.Shell;
+
+namespace SlineBook.Desktop.Shell;
+
+/// <summary>A sidebar, menu or command-palette entry for one module.</summary>
+public sealed partial class NavItem(ModuleDefinition module) : ObservableObject
+{
+    public ModuleDefinition Module { get; } = module;
+
+    public string Title => Module.Title;
+
+    public Geometry Icon { get; } = IconGeometry.Of(module.Icon);
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+public sealed record NavGroup(string Title, IReadOnlyList<NavItem> Items)
+{
+    public bool HasTitle => !string.IsNullOrEmpty(Title);
+}
+
+public sealed record MenuGroup(string Title, IReadOnlyList<NavItem> Items);
+
+/// <summary>A tab header of the MDI strip.</summary>
+public sealed record TabHeader(string Key, string Title, bool IsDirty, bool IsActive);
+
+/// <summary>Converts the SVG path data of <see cref="ModuleIcons"/> into frozen WPF geometries.</summary>
+public static class IconGeometry
+{
+    private static readonly Dictionary<string, Geometry> Cache = [];
+
+    public static Geometry Of(string icon)
+    {
+        if (!Cache.TryGetValue(icon, out var geometry))
+        {
+            geometry = Geometry.Parse(ModuleIcons.PathOf(icon));
+            geometry.Freeze();
+            Cache[icon] = geometry;
+        }
+
+        return geometry;
+    }
+}
+
+/// <summary>Data of the shell window: title bar, sidebar, tab strip, status bar and Ctrl+K palette.</summary>
+public sealed partial class ShellViewModel : ObservableObject
+{
+    private readonly ShellService _shell;
+    private readonly IModuleRegistry _modules;
+    private readonly ICurrentSession _currentSession;
+    private List<NavItem> _allItems = [];
+
+    public ShellViewModel(ShellService shell, IModuleRegistry modules, ICurrentSession currentSession)
+    {
+        _shell = shell;
+        _modules = modules;
+        _currentSession = currentSession;
+        _shell.Tabs.Changed += (_, _) => SyncTabs();
+    }
+
+    public ObservableCollection<NavGroup> NavGroups { get; } = [];
+
+    public ObservableCollection<MenuGroup> MenuGroups { get; } = [];
+
+    public ObservableCollection<TabHeader> Tabs { get; } = [];
+
+    public ObservableCollection<NavItem> PaletteResults { get; } = [];
+
+    [ObservableProperty]
+    private DatasetSession? _session;
+
+    [ObservableProperty]
+    private string _paletteText = string.Empty;
+
+    [ObservableProperty]
+    private NavItem? _selectedPaletteItem;
+
+    [ObservableProperty]
+    private bool _isPaletteOpen;
+
+    public string DatasetTitle => Session is null ? string.Empty : $"{Session.Alias} · {Session.CompanyName}";
+
+    public string RegimeCode => Session?.RegimeCode ?? string.Empty;
+
+    public string FiscalYearText => Session is null
+        ? string.Empty
+        : $"{UiText.FiscalYearPrefix} {Session.FiscalYear.Year.ToString(CultureInfo.InvariantCulture)}";
+
+    public string UserName => _currentSession.User?.DisplayName ?? string.Empty;
+
+    public string UserInitials => Initials(_currentSession.User?.DisplayName);
+
+    public string StatusDatabase => Session is null ? string.Empty : $"{UiText.StatusDatabase}: {Session.DatabaseName}";
+
+    public string StatusRegime => Session is null ? string.Empty : $"{UiText.StatusRegime}: {Session.RegimeCode} ({Session.RegimeVersion})";
+
+    public string StatusUser => $"{UiText.StatusUser}: {UserName}";
+
+    public bool HasPaletteResults => PaletteResults.Count > 0;
+
+    public void Initialize(DatasetSession session)
+    {
+        Session = session;
+        _allItems = _modules.Visible(_shell.Permissions).Select(m => new NavItem(m)).ToList();
+
+        NavGroups.Clear();
+        foreach (var group in _allItems.GroupBy(i => i.Module.Group))
+        {
+            NavGroups.Add(new NavGroup(group.Key, group.ToList()));
+        }
+
+        MenuGroups.Clear();
+        foreach (var group in _allItems.GroupBy(i => i.Module.MenuGroup))
+        {
+            MenuGroups.Add(new MenuGroup(group.Key, group.ToList()));
+        }
+
+        SyncTabs();
+    }
+
+    partial void OnSessionChanged(DatasetSession? value)
+    {
+        OnPropertyChanged(nameof(DatasetTitle));
+        OnPropertyChanged(nameof(RegimeCode));
+        OnPropertyChanged(nameof(FiscalYearText));
+        OnPropertyChanged(nameof(StatusDatabase));
+        OnPropertyChanged(nameof(StatusRegime));
+    }
+
+    partial void OnPaletteTextChanged(string value) => RefreshPalette();
+
+    [RelayCommand]
+    private void OpenModule(NavItem? item)
+    {
+        if (item is not null)
+        {
+            _shell.OpenModule(item.Module.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void ActivateTab(TabHeader? tab)
+    {
+        if (tab is not null)
+        {
+            _shell.ActivateTab(tab.Key);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseTabAsync(TabHeader? tab)
+    {
+        if (tab is not null)
+        {
+            await _shell.CloseTabAsync(tab.Key);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseActiveTabAsync()
+    {
+        if (_shell.Tabs.Active is { } active)
+        {
+            await _shell.CloseTabAsync(active.Key);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowPalette()
+    {
+        PaletteText = string.Empty;
+        RefreshPalette();
+        IsPaletteOpen = true;
+    }
+
+    [RelayCommand]
+    private void RunPaletteSelection()
+    {
+        var item = SelectedPaletteItem ?? PaletteResults.FirstOrDefault();
+        IsPaletteOpen = false;
+        OpenModule(item);
+    }
+
+    public void MovePaletteSelection(int delta)
+    {
+        if (PaletteResults.Count == 0)
+        {
+            return;
+        }
+
+        var index = SelectedPaletteItem is null ? -1 : PaletteResults.IndexOf(SelectedPaletteItem);
+        index = Math.Clamp(index + delta, 0, PaletteResults.Count - 1);
+        SelectedPaletteItem = PaletteResults[index];
+    }
+
+    private void RefreshPalette()
+    {
+        var found = _modules.Search(PaletteText, _shell.Permissions, max: 12);
+        PaletteResults.Clear();
+        foreach (var module in found)
+        {
+            PaletteResults.Add(_allItems.FirstOrDefault(i => i.Module.Id == module.Id) ?? new NavItem(module));
+        }
+
+        SelectedPaletteItem = PaletteResults.FirstOrDefault();
+        OnPropertyChanged(nameof(HasPaletteResults));
+    }
+
+    private void SyncTabs()
+    {
+        Tabs.Clear();
+        foreach (var tab in _shell.Tabs.Tabs)
+        {
+            Tabs.Add(new TabHeader(tab.Key, tab.Title, tab.IsDirty, ReferenceEquals(tab, _shell.Tabs.Active)));
+        }
+
+        var activeKey = _shell.Tabs.Active?.Key;
+        foreach (var item in _allItems)
+        {
+            item.IsSelected = item.Module.Id == activeKey;
+        }
+    }
+
+    public static string Initials(string? name)
+    {
+        var parts = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+            _ => string.Concat(char.ToUpperInvariant(parts[^2][0]), char.ToUpperInvariant(parts[^1][0])),
+        };
+    }
+}

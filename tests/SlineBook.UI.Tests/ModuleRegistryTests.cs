@@ -1,0 +1,76 @@
+using SlineBook.UI.Pages;
+using SlineBook.UI.Shell;
+
+namespace SlineBook.UI.Tests;
+
+public class ModuleRegistryTests
+{
+    private static ModuleRegistry Registry() => new(BuiltInModules.All(includeDeveloperPages: false));
+
+    [Theory]
+    [InlineData("tien mat", "cash")]
+    [InlineData("TIỀN MẶT", "cash")]
+    [InlineData("ngan hang", "bank")]
+    [InlineData("gia thanh", "costing")]
+    [InlineData("khau hao", "fixed-assets")]
+    [InlineData("111", "cash")]
+    public void Search_ignores_case_and_vietnamese_diacritics(string text, string expectedId)
+    {
+        Registry().Search(text, permissions: null).Select(m => m.Id).ShouldContain(expectedId);
+    }
+
+    [Fact]
+    public void Search_ranks_title_prefix_first()
+    {
+        Registry().Search("bao", permissions: null)[0].Id.ShouldBe("reports");
+    }
+
+    [Fact]
+    public void Empty_search_lists_visible_modules_in_order()
+    {
+        var result = Registry().Search("  ", permissions: null);
+
+        result[0].Id.ShouldBe("dashboard");
+        result.Count.ShouldBe(Registry().All.Count);
+    }
+
+    [Fact]
+    public void Normalize_removes_diacritics_and_maps_d_stroke()
+    {
+        ModuleRegistry.Normalize("  Đối tượng Kế Toán ").ShouldBe("doi tuong ke toan");
+    }
+
+    [Fact]
+    public void Modules_requiring_a_permission_are_hidden_without_it()
+    {
+        var registry = new ModuleRegistry(
+        [
+            new ModuleDefinition("open", "Mở", "list", string.Empty, typeof(Dashboard)) { Order = 0 },
+            new ModuleDefinition("secret", "Đối tượng", "list", string.Empty, typeof(Dashboard), Permission: "Partner.View") { Order = 1 },
+        ]);
+
+        registry.Visible(new HashSet<string>()).Select(m => m.Id).ShouldBe(["open"]);
+        registry.Visible(new HashSet<string> { "Partner.View" }).Count.ShouldBe(2);
+        registry.Visible(permissions: null).Count.ShouldBe(2);
+        registry.Search("doi tuong", new HashSet<string>()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Duplicate_module_ids_are_rejected()
+    {
+        Should.Throw<InvalidOperationException>(() => new ModuleRegistry(
+        [
+            new ModuleDefinition("a", "A", "list", string.Empty, typeof(Dashboard)),
+            new ModuleDefinition("a", "B", "list", string.Empty, typeof(Dashboard)),
+        ]));
+    }
+
+    [Fact]
+    public void Every_built_in_icon_has_path_data()
+    {
+        foreach (var module in BuiltInModules.All(includeDeveloperPages: true))
+        {
+            ModuleIcons.Paths.ShouldContainKey(module.Icon);
+        }
+    }
+}

@@ -1,0 +1,39 @@
+@* Modal dialog inside a tab. Esc or the backdrop closes it when Dismissible. *@
+@if (IsOpen)
+{
+    <div class="sb-dialog-backdrop" @onclick="BackdropClick" @onkeydown="OnKeyDown" tabindex="-1">
+        <div class="sb-dialog" style="@(Width is null ? null : $"width:{Width}")" role="dialog" aria-label="@Title" @onclick:stopPropagation="true">
+            @if (Title is not null)
+            {
+                <div class="sb-dialog-header">@Title</div>
+            }
+            <div class="sb-dialog-body">@ChildContent</div>
+            @if (Footer is not null)
+            {
+                <div class="sb-dialog-footer">@Footer</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+
+    [Parameter] public string? Width { get; set; }
+
+    [Parameter] public bool Dismissible { get; set; } = true;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    public Task CloseAsync() => IsOpenChanged.InvokeAsync(false);
+
+    private Task BackdropClick() => Dismissible ? CloseAsync() : Task.CompletedTask;
+
+    private Task OnKeyDown(KeyboardEventArgs e) => Dismissible && e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+}

@@ -1,0 +1,66 @@
+@* Root component of every tab's BlazorWebView. BlazorWebView creates one DI scope per page, so this scope is the
+   tab's scope: the shell passes the request and the dataset session as root parameters and they are copied into
+   the scoped TabContext and IDatasetContext here, before any screen is rendered. *@
+@inject TabContext Tab
+@inject SlineBook.Application.Datasets.IDatasetContext DatasetContext
+@inject ShortcutService Shortcuts
+@inject IJSRuntime JS
+@inject Microsoft.Extensions.Logging.ILogger<TabRoot> Logger
+
+<ErrorBoundary @ref="_errorBoundary">
+    <ChildContent>
+        @if (Tab.Component is not null)
+        {
+            <DynamicComponent Type="Tab.Component" Parameters="Parameters" />
+        }
+    </ChildContent>
+    <ErrorContent Context="exception">
+        @{ LogOnce(exception); }
+        <div class="sb-error">@UiText.ScreenError</div>
+    </ErrorContent>
+</ErrorBoundary>
+<SbToastHost />
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+    private Exception? _logged;
+
+    [Parameter, EditorRequired]
+    public TabRequest Request { get; set; } = default!;
+
+    [Parameter]
+    public SlineBook.Application.Datasets.DatasetSession? Session { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Session is not null && !DatasetContext.IsOpen)
+        {
+            DatasetContext.Open(Session);
+        }
+
+        if (Tab.Component is null)
+        {
+            Tab.Initialize(Request);
+        }
+    }
+
+    private IDictionary<string, object> Parameters =>
+        Tab.Parameters.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Shortcuts.AttachAsync(JS);
+        }
+    }
+
+    private void LogOnce(Exception exception)
+    {
+        if (!ReferenceEquals(_logged, exception))
+        {
+            _logged = exception;
+            Logger.LogError(exception, "Unhandled error in tab {TabKey}", Tab.Key);
+        }
+    }
+}

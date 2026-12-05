@@ -30,6 +30,14 @@
   <SolidColorBrush x:Key="SbWarningSoft" Color="{StaticResource SbWarningSoftColor}" />
   <SolidColorBrush x:Key="SbDanger" Color="{StaticResource SbDangerColor}" />
   <SolidColorBrush x:Key="SbTitleBar" Color="{StaticResource SbTitleBarColor}" />
+  <SolidColorBrush x:Key="SbTitleBarControl" Color="#22395A" />
+  <SolidColorBrush x:Key="SbTitleBarText" Color="#E6ECF3" />
+  <SolidColorBrush x:Key="SbTitleBarMuted" Color="#A9B6C6" />
+  <SolidColorBrush x:Key="SbTabStrip" Color="#EAEEF2" />
+  <SolidColorBrush x:Key="SbNavText" Color="#2C3744" />
+  <SolidColorBrush x:Key="SbNavGroup" Color="#6B7684" />
+  <SolidColorBrush x:Key="SbOnline" Color="#3CC47C" />
+  <SolidColorBrush x:Key="SbOnlineText" Color="#A9D8BF" />
 
   <!-- Regime badges -->
   <SolidColorBrush x:Key="SbBadgeTT99Bg" Color="#F0EAFB" />
@@ -41,6 +49,6 @@
 
   <CornerRadius x:Key="SbRadius">6</CornerRadius>
   <CornerRadius x:Key="SbRadiusCard">10</CornerRadius>
-  <!-- Inter is bundled in P2; until then the fallback chain is used. -->
-  <FontFamily x:Key="SbFont">Inter, Segoe UI</FontFamily>
+  <!-- Inter 4.1 (SIL OFL 1.1) is embedded as a WPF resource (Fonts/*.ttf); Segoe UI is the fallback. -->
+  <FontFamily x:Key="SbFont">pack://application:,,,/SlineBook;component/Fonts/#Inter, Segoe UI</FontFamily>
 </ResourceDictionary>

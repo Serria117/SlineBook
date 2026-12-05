@@ -1,0 +1,39 @@
+/* SlineBook design tokens (brief §6.3). Same values as SlineBook.Desktop/Themes/Tokens.xaml. */
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("../fonts/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("../fonts/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/Inter-Bold.woff2") format("woff2"); }
+
+:root {
+  --sb-font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --sb-font-size: 13px;
+  --sb-font-size-lg: 14px;
+  --sb-font-size-sm: 12px;
+
+  --sb-bg: #F4F6F8;
+  --sb-surface: #FFFFFF;
+  --sb-surface-alt: #F7F9FB;
+  --sb-border: #E2E6EB;
+  --sb-border-strong: #CBD2DA;
+  --sb-text: #16202B;
+  --sb-text-muted: #5B6673;
+  --sb-text-faint: #6B7684;
+
+  --sb-accent: #1F5BB8;
+  --sb-accent-hover: #174A96;
+  --sb-accent-soft: #E8F0FB;
+  --sb-success: #1E7A4E;
+  --sb-warning: #9A4A06;
+  --sb-warning-soft: #FDF1E3;
+  --sb-danger: #B42318;
+  --sb-titlebar: #14263F;
+
+  --sb-badge-tt99-bg: #F0EAFB;  --sb-badge-tt99-fg: #5B21B6;
+  --sb-badge-tt200-bg: #E8F0FB; --sb-badge-tt200-fg: #174A96;
+  --sb-badge-tt133-bg: #E3F4F1; --sb-badge-tt133-fg: #0B5E57;
+
+  --sb-radius: 6px;
+  --sb-radius-card: 10px;
+  --sb-input-height: 34px;
+  --sb-row-height: 36px;
+}

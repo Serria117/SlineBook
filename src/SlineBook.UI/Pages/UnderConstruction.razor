@@ -1,0 +1,13 @@
+@* Placeholder screen for modules that are not built yet (brief §1). *@
+<div class="sb-page">
+    <div class="sb-page-header"><h1>@Title</h1></div>
+    <div class="sb-card">
+        <SbEmptyState Title="@UiText.UnderConstruction" Text="@UiText.UnderConstructionDetail" Icon="@Icon" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = UiText.UnderConstruction;
+
+    [Parameter] public string Icon { get; set; } = "list";
+}

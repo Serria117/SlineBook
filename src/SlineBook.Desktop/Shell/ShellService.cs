@@ -1,0 +1,209 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Microsoft.AspNetCore.Components.WebView.Wpf;
+using Microsoft.Extensions.Logging;
+using SlineBook.Application.Datasets;
+using SlineBook.Application.Security;
+using SlineBook.UI.Pages;
+using SlineBook.UI.Shell;
+
+namespace SlineBook.Desktop.Shell;
+
+/// <summary>
+/// WPF implementation of <see cref="IShellService"/> (singleton). Each tab is a <see cref="BlazorWebView"/> kept
+/// alive in the shell's tab host and shown or hidden on activation. BlazorWebView creates one DI scope per page,
+/// which is the tab's scope; <see cref="TabRoot"/> receives the request and dataset session as root parameters.
+/// All WebViews share one WebView2 user data folder so only one browser process group is started.
+/// </summary>
+public sealed class ShellService(
+    IServiceProvider services,
+    IModuleRegistry modules,
+    ICurrentSession currentSession,
+    ILogger<ShellService> logger) : IShellService
+{
+    public static readonly string UserDataFolder =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SlineBook", "webview");
+
+    private readonly Dictionary<string, BlazorWebView> _views = [];
+    private Window? _owner;
+    private Panel? _host;
+
+    public TabRegistry Tabs { get; } = new();
+
+    public DatasetSession? Session { get; private set; }
+
+    /// <summary>Permissions used to filter modules; null for system administrators (everything visible).</summary>
+    public IReadOnlySet<string>? Permissions =>
+        currentSession.User?.IsSystemAdmin == true ? null : Session?.Permissions ?? new HashSet<string>();
+
+    /// <summary>Raised on the UI thread when Ctrl+K is pressed (in WPF or inside a tab).</summary>
+    public event EventHandler? CommandPaletteRequested;
+
+    /// <summary>Raised on the UI thread for <see cref="ShowToast"/>.</summary>
+    public event EventHandler<(string Message, ToastKind Kind)>? ToastRequested;
+
+    public void Attach(Window owner, Panel host, DatasetSession session)
+    {
+        _owner = owner;
+        _host = host;
+        Session = session;
+        Tabs.Changed -= OnTabsChanged;
+        Tabs.Changed += OnTabsChanged;
+    }
+
+    /// <summary>Closes every tab (asking about unsaved ones); false when the user keeps a tab open.</summary>
+    public Task<bool> CloseAllTabsAsync() => OnUiAsync(async () =>
+    {
+        foreach (var key in Tabs.Tabs.Select(t => t.Key).ToList())
+        {
+            if (!await CloseTabCoreAsync(key))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    });
+
+    /// <summary>Detaches the shell window after all tabs were closed.</summary>
+    public void Detach()
+    {
+        Tabs.Changed -= OnTabsChanged;
+        _owner = null;
+        _host = null;
+        Session = null;
+    }
+
+    /// <summary>Re-targets the shell to another fiscal year of the same dataset (tabs must be closed first).</summary>
+    public void ReplaceSession(DatasetSession session)
+    {
+        if (Tabs.Tabs.Count > 0)
+        {
+            throw new InvalidOperationException("Close all tabs before replacing the dataset session.");
+        }
+
+        Session = session;
+    }
+
+    public void OpenTab(TabRequest request) => OnUi(() =>
+    {
+        if (_host is null || Session is null)
+        {
+            return;
+        }
+
+        if (Tabs.Find(request.Key) is null)
+        {
+            var view = new BlazorWebView
+            {
+                HostPage = "wwwroot/index.html",
+                Services = services,
+                Visibility = Visibility.Collapsed,
+            };
+            view.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = UserDataFolder;
+            view.RootComponents.Add(new RootComponent
+            {
+                Selector = "#app",
+                ComponentType = typeof(TabRoot),
+                Parameters = new Dictionary<string, object?>
+                {
+                    [nameof(TabRoot.Request)] = request,
+                    [nameof(TabRoot.Session)] = Session,
+                },
+            });
+            _views[request.Key] = view;
+            _host.Children.Add(view);
+            logger.LogDebug("Opened tab {TabKey}", request.Key);
+        }
+
+        Tabs.Open(request);
+        SyncVisibility();
+    });
+
+    public void OpenModule(string moduleId)
+    {
+        var module = modules.Find(moduleId);
+        if (module is null || !modules.Visible(Permissions).Contains(module))
+        {
+            return;
+        }
+
+        OpenTab(new TabRequest(module.Id, module.Title, module.RootComponent, module.Parameters));
+    }
+
+    public void ActivateTab(string key) => OnUi(() => Tabs.Activate(key));
+
+    public Task<bool> CloseTabAsync(string key) => OnUiAsync(() => CloseTabCoreAsync(key));
+
+    public void SetTitle(string key, string title) => OnUi(() => Tabs.SetTitle(key, title));
+
+    public void SetDirty(string key, bool isDirty) => OnUi(() => Tabs.SetDirty(key, isDirty));
+
+    public void ShowToast(string message, ToastKind kind = ToastKind.Info) =>
+        OnUi(() => ToastRequested?.Invoke(this, (message, kind)));
+
+    public Task<bool> ConfirmAsync(string message, string? title = null) =>
+        OnUiAsync(() => Task.FromResult(Confirm(message, title ?? UiText.ConfirmTitle)));
+
+    public void OpenCommandPalette() => OnUi(() => CommandPaletteRequested?.Invoke(this, EventArgs.Empty));
+
+    private async Task<bool> CloseTabCoreAsync(string key)
+    {
+        var closed = await Tabs.CloseAsync(key, tab => Task.FromResult(
+            Confirm(string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.UnsavedCloseTab, tab.Title), UiText.UnsavedTitle)));
+        if (closed && _views.Remove(key, out var view))
+        {
+            // The close may come from inside this WebView (Ctrl+W via JS interop): dispose after the call returns.
+            view.Visibility = Visibility.Collapsed;
+            var host = _host;
+            _ = Dispatcher.InvokeAsync(
+                async () =>
+                {
+                    host?.Children.Remove(view);
+                    await view.DisposeAsync();
+                },
+                DispatcherPriority.Background);
+        }
+
+        return closed;
+    }
+
+    private bool Confirm(string message, string title) =>
+        _owner is null
+            ? MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes
+            : MessageBox.Show(_owner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+    private void OnTabsChanged(object? sender, EventArgs e) => SyncVisibility();
+
+    private void SyncVisibility()
+    {
+        foreach (var (key, view) in _views)
+        {
+            var active = Tabs.Active?.Key == key;
+            view.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (active)
+            {
+                view.Focus();
+            }
+        }
+    }
+
+    private static Dispatcher Dispatcher => System.Windows.Application.Current.Dispatcher;
+
+    private static void OnUi(Action action)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.Invoke(action);
+        }
+    }
+
+    private static Task<T> OnUiAsync<T>(Func<Task<T>> action) =>
+        Dispatcher.CheckAccess() ? action() : Dispatcher.InvokeAsync(action).Task.Unwrap();
+}

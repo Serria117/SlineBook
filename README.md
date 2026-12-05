@@ -56,13 +56,15 @@ Dùng công cụ `dotnet-ef` cục bộ (`dotnet tool restore`) hoặc menu `scr
 2. Nhập tên đăng nhập, mật khẩu, bấm **Đăng nhập**. Nếu máy chủ chưa có `sline_master`, ứng dụng hỏi để tạo, rồi mở hộp thoại tạo tài khoản quản trị.
 3. Bấm **+** cạnh "Đơn vị làm việc" để thêm doanh nghiệp.
 4. Chọn đơn vị, bấm **+** cạnh "Dữ liệu" để thêm dữ liệu (đặt tên, chọn chế độ, ngày bắt đầu hạch toán).
-5. Chọn dữ liệu và bấm **Vào làm việc**.
+5. Chọn dữ liệu và bấm **Vào làm việc**. Cửa sổ chính mở tab **Tổng quan**; chọn chức năng ở sidebar, menu hoặc Ctrl+K. Bấm tên dữ liệu trên title bar để đổi dữ liệu, bấm "Năm …" để đổi năm tài chính.
+
+Bản Debug có thêm trang **Mẫu giao diện** và DevTools của WebView (F12).
 
 ## Cấu trúc thư mục
 
 ```
 src/      mã nguồn (Domain, Regimes, Application, Infrastructure, UI, Desktop)
-tests/    test cho Domain, Application, Infrastructure
+tests/    test cho Domain, Application, Infrastructure, UI
 docs/     brief, kiến trúc, ADR, mockup giao diện, file danh mục tài khoản
 ```
 

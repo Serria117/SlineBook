@@ -1,0 +1,19 @@
+<div class="sb-empty">
+    <SbIcon Name="@Icon" Size="40" />
+    <div class="sb-empty-title">@Title</div>
+    @if (Text is not null)
+    {
+        <div>@Text</div>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = UiText.NoData;
+
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public string Icon { get; set; } = "list";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
