@@ -113,7 +113,7 @@ public sealed partial class CreateDatasetViewModel(
 
     public bool IsStep2 => Step == 2;
 
-    /// <summary>TT99: periodic inventory is not offered (accounts 611/631 abolished in the v2 workbook; DECISION NEEDED in PolicyRules).</summary>
+    /// <summary>TT99: periodic inventory is not offered (611/631 abolished; confirmed by the owner, ADR-023).</summary>
     public IReadOnlyList<PolicyOption<InventorySystem>> InventorySystems =>
         PolicyTexts.InventorySystems.Where(o => PolicyRules.IsInventorySystemAllowed(SelectedRegime?.Code ?? string.Empty, o.Value)).ToList();
 

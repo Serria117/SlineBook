@@ -41,6 +41,9 @@ Work is delivered in phases P0–P5 (brief §8). At the end of each phase: build
 all tests green, commit and push to `main`, short report to the owner (done / remaining / decisions needed).
 The current phase and history are in the git log and in DECISIONS.md.
 
+As of 2026-12-05, P0–P5 of the initial brief are delivered: login and datasets, the shell, regime packages and
+chart of accounts, business settings, and the partner catalog. Vouchers and reports are the next modules.
+
 ## 4. Global rules
 
 These apply to every task unless the owner says otherwise in that task.

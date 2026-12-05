@@ -1,10 +1,12 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Persistence;
+using SlineBook.Application.Security;
+using SlineBook.Domain.Security;
 using SlineBook.Domain.Partners;
 
 namespace SlineBook.Infrastructure.Tests;
@@ -39,17 +41,19 @@ public sealed class PartnerCatalogTests
 
         public string Database => session.DatabaseName;
 
+        public DatasetSession Session => session;
+
         /// <summary>A new tab scope (like a new tab of the shell) with the dataset opened.</summary>
-        public AsyncServiceScope Scope()
+        public AsyncServiceScope Scope(DatasetSession? asSession = null)
         {
             var scope = Pg.Services.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<IDatasetContext>().Open(session);
+            scope.ServiceProvider.GetRequiredService<IDatasetContext>().Open(asSession ?? session);
             return scope;
         }
 
-        public async Task<TResult> RunAsync<TCommand, TResult>(TCommand command)
+        public async Task<TResult> RunAsync<TCommand, TResult>(TCommand command, DatasetSession? asSession = null)
         {
-            await using var scope = Scope();
+            await using var scope = Scope(asSession);
             var services = scope.ServiceProvider;
             var handler = services.GetService<ICommandHandler<TCommand, TResult>>();
             return handler is not null
@@ -125,6 +129,58 @@ public sealed class PartnerCatalogTests
 
         (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(second with { ConfirmDuplicateTaxCode = true })).IsSuccess.ShouldBeTrue();
         (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(NewCustomer("Sai", taxCode: "12345"))).Error!.Code.ShouldBe("partner.tax_code_format");
+
+        // The check digit is not part of validation (ADR-028): a well-formed code with a wrong check digit is saved.
+        SlineBook.Domain.TaxCodes.TaxCodeChecksum.IsValid(SlineBook.Domain.TaxCodes.TaxCode.Parse("0100109107")).ShouldBeFalse();
+        (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(NewCustomer("Sai số kiểm tra", taxCode: "0100109107"))).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Handlers_check_permissions_not_only_the_screens()
+    {
+        await using var ctx = await CreateAsync();
+        var existing = (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(NewCustomer("Có sẵn"))).Value;
+
+        ctx.Pg.Get<ICurrentSession>().SignIn(new SignedInUser(Guid.NewGuid(), "xem", "Chỉ xem", IsSystemAdmin: false));
+        var viewer = ctx.Session with { Permissions = new HashSet<string> { Permissions.PartnerView } };
+        static void Forbidden(Error? error) => error!.Code.ShouldBe("auth.forbidden");
+
+        var filter = new PartnerFilter(PartnerRoleType.Customer);
+        (await ctx.RunAsync<ListPartnersQuery, Result<PagedResult<PartnerListItemDto>>>(new ListPartnersQuery(filter), viewer)).Value.TotalCount.ShouldBe(1);
+        Forbidden((await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(NewCustomer("Mới"), viewer)).Error);
+        Forbidden((await ctx.RunAsync<SetPartnersActiveCommand, Result<int>>(new SetPartnersActiveCommand([existing.Id], false), viewer)).Error);
+        Forbidden((await ctx.RunAsync<DeletePartnerCommand, Result>(new DeletePartnerCommand(existing.Id), viewer)).Error);
+        Forbidden((await ctx.RunAsync<ExportPartnersQuery, Result<byte[]>>(new ExportPartnersQuery(filter), viewer)).Error);
+        Forbidden((await ctx.RunAsync<ImportPartnersCommand, Result<ImportPartnersResult>>(new ImportPartnersCommand(PartnerRoleType.Customer, [], true), viewer)).Error);
+        Forbidden((await ctx.RunAsync<SavePartnerGroupCommand, Result<PartnerGroupDto>>(
+            new SavePartnerGroupCommand(null, PartnerRoleType.Customer, "N1", "Nhóm", null, new GroupDefaults()), viewer)).Error);
+        Forbidden((await ctx.RunAsync<UpdateCodeSequenceCommand, Result<CodeSequenceDto>>(new UpdateCodeSequenceCommand("partner.customer", "KH", 5, 1), viewer)).Error);
+
+        // The same user with the create permission can save.
+        var creator = viewer with { Permissions = new HashSet<string> { Permissions.PartnerView, Permissions.PartnerCreate } };
+        (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(NewCustomer("Mới"), creator)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Receivable_account_must_be_active_in_the_dataset_chart()
+    {
+        await using var ctx = await CreateAsync();
+        var withAccount = (string account) => new SavePartnerCommand(null, null, true, PartnerKind.Organization, new PartnerInfo("TK"),
+            [new PartnerRoleSettings(PartnerRoleType.Customer, AccountCode: account)]);
+
+        (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(withAccount("999"))).Error!.Code.ShouldBe("partner.account_invalid");
+        (await ctx.RunAsync<SavePartnerCommand, Result<SavedPartner>>(withAccount("131"))).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Form_lookups_come_from_the_owner_catalogs()
+    {
+        await using var ctx = await CreateAsync();
+
+        var lookups = (await ctx.RunAsync<GetPartnerLookupsQuery, Result<PartnerLookups>>(new GetPartnerLookupsQuery())).Value;
+        lookups.Provinces.Count.ShouldBe(34);
+        lookups.Banks.Count.ShouldBe(50);
+        (await ctx.RunAsync<ListWardsQuery, Result<IReadOnlyList<LookupItem>>>(new ListWardsQuery("01"))).Value.Count.ShouldBe(126);
     }
 
     [Fact]

@@ -38,8 +38,17 @@ dotnet run --project src/SlineBook.Desktop
 ## Chạy test
 
 ```powershell
-dotnet test
+dotnet test --solution SlineBook.sln
 ```
+
+Trước khi commit, chạy như cuối mỗi phase (build coi cảnh báo là lỗi):
+
+```powershell
+dotnet build SlineBook.sln -c Release -warnaserror
+dotnet test --solution SlineBook.sln -c Release --no-build
+```
+
+Nếu app đang mở và khóa file trong `bin`, thêm `-p:BaseOutputPath=artifacts/check/` vào cả hai lệnh.
 
 Integration test cần PostgreSQL thật qua biến `SLINEBOOK_TEST_PG` (xem mục trên); nếu không đặt, các test này tự bỏ qua. Mỗi lần chạy, test tạo CSDL tạm `sline_master_test_*` và `sline_c_9*` rồi xóa khi xong.
 

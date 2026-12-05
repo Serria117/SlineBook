@@ -154,3 +154,32 @@ Giá trị hiệu lực = giá trị riêng ?? mặc định của nhóm ?? mặ
 ### 7.3 Màn hình
 
 Khách hàng, Nhà cung cấp, Nhân viên dùng chung `PartnerList` (lọc theo vai trò): cây nhóm kèm số lượng, bộ lọc đã lưu, lưới phân trang phía server, thẻ tóm tắt bên phải (ẩn khi cửa sổ hẹp). Form đối tượng mở trong tab `partner:{id}`. Nhóm KH/NCC có panel sửa và hộp chọn cách áp dụng. Nhập/xuất Excel dùng một mẫu cột; nhập có chạy thử, báo lỗi từng dòng và file báo cáo lỗi; còn lỗi thì không ghi dòng nào. Các tab nghe `PartnerEvents` để tự tải lại khi danh mục đổi ở tab khác.
+
+## 8. Phân quyền
+
+- Quyền theo hành động, lưu ở master (`role`, `role_permission`), nạp vào `DatasetSession.Permissions` khi mở bộ dữ liệu. Danh sách mã ở `SlineBook.Domain.Security.Permissions` (`Partner.View`, `Partner.Create`, `Partner.Update`, `Partner.Deactivate`, `Partner.Delete`, `Partner.Import`, `Partner.Export`, `PartnerGroup.Manage`, `Policy.Change`…).
+- Mỗi handler gọi `Authorizer.Require(...)` trước khi đọc hay ghi; quản trị hệ thống qua mọi kiểm tra. Giao diện chỉ ẩn nút cho gọn, không phải lớp bảo vệ: test `Handlers_check_permissions_not_only_the_screens` gọi thẳng handler bằng người dùng chỉ có `Partner.View`.
+- Sidebar và Ctrl+K chỉ liệt kê phân hệ người dùng có quyền mở.
+
+## 9. Kiểm thử
+
+| Project | Phạm vi |
+|---|---|
+| `SlineBook.Domain.Tests` | Quy tắc thuần: MST (định dạng, số kiểm tra), mã tự sinh, kế thừa nhóm, tài khoản, chính sách, kỳ làm việc, đặt tên CSDL |
+| `SlineBook.Application.Tests` | Kiến trúc (chiều phụ thuộc giữa project), `Authorizer`, validator tạo bộ dữ liệu, gói chế độ |
+| `SlineBook.Infrastructure.Tests` | Integration với PostgreSQL thật: master, provisioning và migration bộ dữ liệu, hệ thống tài khoản, danh mục đối tượng, nhập/xuất Excel, danh mục dùng chung |
+| `SlineBook.UI.Tests` | Module registry (quyền, tìm kiếm không dấu), tab registry |
+
+Các test bắt buộc của brief §8 và nơi chúng nằm:
+
+| Yêu cầu | Test |
+|---|---|
+| Sinh mã, kể cả đồng thời | `PartnerCatalogTests.Automatic_codes_are_unique_under_concurrent_saves`, `Typed_codes_are_unique_…`; `PartnerTests` (sequence) |
+| Kế thừa giá trị nhóm | `PartnerTests` (EffectiveRoleSettings); `PartnerCatalogTests.Group_defaults_are_inherited_…` (so với view) |
+| Khóa mã khi có tham chiếu | `PartnerCatalogTests.Referenced_partner_keeps_its_code_and_cannot_be_deleted` |
+| Validator MST | `TaxCodeTests`, `PartnerTests` (checksum); `Duplicate_tax_code_warns_…` (định dạng, trùng, số kiểm tra không chặn) |
+| Áp dụng thay đổi mặc định của nhóm | `PartnerCatalogTests.Group_defaults_are_inherited_and_changes_apply_as_chosen` |
+| Migration và provisioning CSDL doanh nghiệp | `DatasetProvisioningTests`, `MasterDatabaseTests` |
+
+Integration test cần `SLINEBOOK_TEST_PG`; mỗi test tạo CSDL tạm riêng nên chạy song song được, và xóa khi xong.
+
