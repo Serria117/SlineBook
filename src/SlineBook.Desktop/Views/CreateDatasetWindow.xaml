@@ -1,0 +1,74 @@
+<Window x:Class="SlineBook.Desktop.Views.CreateDatasetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="clr-namespace:SlineBook.Desktop"
+        Title="{x:Static d:UiText.CreateDatasetTitle}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource SbWindow}">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+  </Window.Resources>
+  <StackPanel Margin="24">
+    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+      <RadioButton Content="{x:Static d:UiText.CompanyExisting}" IsChecked="{Binding UseExistingCompany}" Margin="0,0,20,0" />
+      <RadioButton Content="{x:Static d:UiText.CompanyNew}" IsChecked="{Binding IsNewCompany}" />
+    </StackPanel>
+
+    <StackPanel Visibility="{Binding UseExistingCompany, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+      <ComboBox ItemsSource="{Binding Companies}" SelectedItem="{Binding SelectedCompany}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding TaxCode, Mode=OneWay}" Foreground="{StaticResource SbTextMuted}" /></TextBlock>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
+
+    <StackPanel Visibility="{Binding IsNewCompany, Converter={StaticResource BoolToVis}}">
+      <TextBlock Text="{x:Static d:UiText.CompanyName}" Style="{StaticResource SbLabel}" />
+      <TextBox Text="{Binding CompanyName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+      <TextBlock Text="{x:Static d:UiText.TaxCode}" Style="{StaticResource SbLabel}" />
+      <TextBox Text="{Binding TaxCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+      <TextBlock Text="{x:Static d:UiText.Address}" Style="{StaticResource SbLabel}" />
+      <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+    </StackPanel>
+
+    <Border Height="1" Background="{StaticResource SbBorder}" Margin="0,4,0,12" />
+
+    <TextBlock Text="{x:Static d:UiText.Alias}" Style="{StaticResource SbLabel}" />
+    <TextBox Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" />
+    <TextBlock Text="{x:Static d:UiText.DbNameHint}" Style="{StaticResource SbHint}" Margin="0,0,0,10" />
+
+    <Grid Margin="0,0,0,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="120" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="{x:Static d:UiText.Regime}" Style="{StaticResource SbLabel}" />
+        <ComboBox ItemsSource="{Binding Regimes}" SelectedItem="{Binding SelectedRegime}" DisplayMemberPath="Name" />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Text="{x:Static d:UiText.StartDate}" Style="{StaticResource SbLabel}" />
+        <DatePicker SelectedDate="{Binding StartDate}" SelectedDateFormat="Short" />
+      </StackPanel>
+      <StackPanel Grid.Column="4">
+        <TextBlock Text="{x:Static d:UiText.FiscalMonth}" Style="{StaticResource SbLabel}" TextWrapping="Wrap" />
+        <ComboBox ItemsSource="{Binding Months}" SelectedItem="{Binding FiscalYearStartMonth}" />
+      </StackPanel>
+    </Grid>
+
+    <CheckBox Content="{x:Static d:UiText.SuggestedAccounts}" IsChecked="{Binding IncludeSuggestedAccounts}"
+              Visibility="{Binding SuggestedAccountsAvailable, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10" />
+
+    <TextBlock Text="{Binding Error}" Foreground="{StaticResource SbDanger}" TextWrapping="Wrap" Margin="0,0,0,10" />
+    <TextBlock Text="{x:Static d:UiText.Creating}" Style="{StaticResource SbHint}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Style="{StaticResource SbButton}" Content="{x:Static d:UiText.Cancel}" IsCancel="True" Margin="0,0,8,0" />
+      <Button Style="{StaticResource SbPrimaryButton}" Content="{x:Static d:UiText.Create}" Command="{Binding CreateCommand}" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

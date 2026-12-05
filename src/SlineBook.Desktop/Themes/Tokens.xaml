@@ -1,0 +1,46 @@
+<!-- Design tokens (brief §6.3). Same values as SlineBook.UI/wwwroot/css/sb-tokens.css (added in P2). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Color x:Key="SbBgColor">#F4F6F8</Color>
+  <Color x:Key="SbSurfaceColor">#FFFFFF</Color>
+  <Color x:Key="SbBorderColor">#E2E6EB</Color>
+  <Color x:Key="SbBorderStrongColor">#CBD2DA</Color>
+  <Color x:Key="SbTextColor">#16202B</Color>
+  <Color x:Key="SbTextMutedColor">#5B6673</Color>
+  <Color x:Key="SbAccentColor">#1F5BB8</Color>
+  <Color x:Key="SbAccentHoverColor">#174A96</Color>
+  <Color x:Key="SbAccentSoftColor">#E8F0FB</Color>
+  <Color x:Key="SbSuccessColor">#1E7A4E</Color>
+  <Color x:Key="SbWarningColor">#9A4A06</Color>
+  <Color x:Key="SbWarningSoftColor">#FDF1E3</Color>
+  <Color x:Key="SbDangerColor">#B42318</Color>
+  <Color x:Key="SbTitleBarColor">#14263F</Color>
+
+  <SolidColorBrush x:Key="SbBg" Color="{StaticResource SbBgColor}" />
+  <SolidColorBrush x:Key="SbSurface" Color="{StaticResource SbSurfaceColor}" />
+  <SolidColorBrush x:Key="SbBorder" Color="{StaticResource SbBorderColor}" />
+  <SolidColorBrush x:Key="SbBorderStrong" Color="{StaticResource SbBorderStrongColor}" />
+  <SolidColorBrush x:Key="SbText" Color="{StaticResource SbTextColor}" />
+  <SolidColorBrush x:Key="SbTextMuted" Color="{StaticResource SbTextMutedColor}" />
+  <SolidColorBrush x:Key="SbAccent" Color="{StaticResource SbAccentColor}" />
+  <SolidColorBrush x:Key="SbAccentHover" Color="{StaticResource SbAccentHoverColor}" />
+  <SolidColorBrush x:Key="SbAccentSoft" Color="{StaticResource SbAccentSoftColor}" />
+  <SolidColorBrush x:Key="SbSuccess" Color="{StaticResource SbSuccessColor}" />
+  <SolidColorBrush x:Key="SbWarning" Color="{StaticResource SbWarningColor}" />
+  <SolidColorBrush x:Key="SbWarningSoft" Color="{StaticResource SbWarningSoftColor}" />
+  <SolidColorBrush x:Key="SbDanger" Color="{StaticResource SbDangerColor}" />
+  <SolidColorBrush x:Key="SbTitleBar" Color="{StaticResource SbTitleBarColor}" />
+
+  <!-- Regime badges -->
+  <SolidColorBrush x:Key="SbBadgeTT99Bg" Color="#F0EAFB" />
+  <SolidColorBrush x:Key="SbBadgeTT99Fg" Color="#5B21B6" />
+  <SolidColorBrush x:Key="SbBadgeTT200Bg" Color="#E8F0FB" />
+  <SolidColorBrush x:Key="SbBadgeTT200Fg" Color="#174A96" />
+  <SolidColorBrush x:Key="SbBadgeTT133Bg" Color="#E3F4F1" />
+  <SolidColorBrush x:Key="SbBadgeTT133Fg" Color="#0B5E57" />
+
+  <CornerRadius x:Key="SbRadius">6</CornerRadius>
+  <CornerRadius x:Key="SbRadiusCard">10</CornerRadius>
+  <!-- Inter is bundled in P2; until then the fallback chain is used. -->
+  <FontFamily x:Key="SbFont">Inter, Segoe UI</FontFamily>
+</ResourceDictionary>

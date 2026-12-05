@@ -1,0 +1,117 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="Tokens.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <Style TargetType="Window" x:Key="SbWindow">
+    <Setter Property="FontFamily" Value="{StaticResource SbFont}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{StaticResource SbText}" />
+    <Setter Property="Background" Value="{StaticResource SbBg}" />
+  </Style>
+
+  <Style TargetType="TextBlock" x:Key="SbLabel">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource SbTextMuted}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+
+  <Style TargetType="TextBlock" x:Key="SbHint">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource SbTextMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style x:Key="SbInputBase" TargetType="Control">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="BorderBrush" Value="{StaticResource SbBorderStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{StaticResource SbSurface}" />
+  </Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource SbInputBase}" />
+  <Style TargetType="PasswordBox" BasedOn="{StaticResource SbInputBase}" />
+  <Style TargetType="ComboBox">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style TargetType="DatePicker">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style x:Key="SbButton" TargetType="Button">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Foreground" Value="{StaticResource SbText}" />
+    <Setter Property="Background" Value="{StaticResource SbSurface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SbBorderStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" CornerRadius="{StaticResource SbRadius}" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource SbAccentSoft}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="SbPrimaryButton" TargetType="Button" BasedOn="{StaticResource SbButton}">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Background" Value="{StaticResource SbAccent}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SbAccent}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource SbAccentHover}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- Segmented choice (connection kind) -->
+  <Style x:Key="SbSegment" TargetType="RadioButton">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bd" CornerRadius="{StaticResource SbRadius}" BorderThickness="1"
+                  BorderBrush="{StaticResource SbBorderStrong}" Background="{StaticResource SbSurface}" Padding="10,8" Margin="0,0,8,0">
+            <ContentPresenter />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource SbAccent}" />
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbAccentSoft}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SbCard" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource SbSurface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SbBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource SbRadiusCard}" />
+    <Setter Property="Padding" Value="20" />
+  </Style>
+</ResourceDictionary>

@@ -1,30 +1,79 @@
 using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Serilog;
+using SlineBook.Application;
+using SlineBook.Desktop.Services;
+using SlineBook.Desktop.ViewModels;
+using SlineBook.Desktop.Views;
+using SlineBook.Infrastructure;
+using SlineBook.Infrastructure.Logging;
 
 namespace SlineBook.Desktop;
 
 /// <summary>
-/// Application entry point. The composition root (Generic Host, DI, Serilog) is added in P1;
-/// for P0 the app only opens a placeholder window so the WPF project builds and runs.
+/// Composition root: Generic Host with Serilog, Application and Infrastructure services, windows and view models.
+/// Startup flow (brief §6.1): connection &amp; login window → choose dataset → shell.
 /// </summary>
 public partial class App : System.Windows.Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    private IHost? _host;
+
+    public static IServiceProvider Services => ((App)Current)._host!.Services;
+
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var window = new Window
-        {
-            Title = "SlineBook",
-            Width = 960,
-            Height = 600,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-            Content = new System.Windows.Controls.TextBlock
+        Log.Logger = SlineBookLogging.CreateLogger();
+        DispatcherUnhandledException += OnUnhandledException;
+
+        _host = Host.CreateDefaultBuilder(e.Args)
+            .UseSerilog()
+            .ConfigureServices(services =>
             {
-                Text = "SlineBook – khung giải pháp (P0)",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                FontSize = 16,
-            },
+                services.AddSlineBookApplication();
+                services.AddSlineBookInfrastructure();
+                services.AddSingleton<IDialogService, DialogService>();
+                services.AddTransient<StartViewModel>();
+                services.AddTransient<StartWindow>();
+                services.AddTransient<FirstAdminViewModel>();
+                services.AddTransient<CreateDatasetViewModel>();
+            })
+            .Build();
+
+        await _host.StartAsync();
+        Log.Information("SlineBook started");
+
+        var start = _host.Services.GetRequiredService<StartWindow>();
+        start.Closed += (_, _) =>
+        {
+            if (Windows.Count == 0)
+            {
+                Shutdown();
+            }
         };
-        window.Show();
+        MainWindow = start;
+        start.Show();
+    }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        if (_host is not null)
+        {
+            await _host.StopAsync(TimeSpan.FromSeconds(5));
+            _host.Dispose();
+        }
+
+        Log.Information("SlineBook stopped");
+        await Log.CloseAndFlushAsync();
+        base.OnExit(e);
+    }
+
+    private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error(e.Exception, "Unhandled UI exception");
+        MessageBox.Show(e.Exception.Message, UiText.ErrorTitle, MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
     }
 }

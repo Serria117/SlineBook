@@ -1,0 +1,45 @@
+using System.Runtime.Versioning;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SlineBook.Application.Connections;
+using SlineBook.Application.Persistence;
+using SlineBook.Application.Security;
+using SlineBook.Infrastructure.Connections;
+using SlineBook.Infrastructure.Persistence;
+using SlineBook.Infrastructure.Persistence.DatasetDb;
+using SlineBook.Infrastructure.Persistence.Master;
+using SlineBook.Infrastructure.Security;
+
+namespace SlineBook.Infrastructure;
+
+public static class DependencyInjection
+{
+    [SupportedOSPlatform("windows")]
+    public static IServiceCollection AddSlineBookInfrastructure(this IServiceCollection services)
+    {
+        services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+        services.AddSingleton<IConnectionProfileStore>(sp => new ConnectionProfileStore(sp.GetRequiredService<ISecretProtector>()));
+        return services.AddSlineBookInfrastructureCore();
+    }
+
+    /// <summary>Everything except the Windows-only secret store (used directly by integration tests).</summary>
+    public static IServiceCollection AddSlineBookInfrastructureCore(this IServiceCollection services)
+    {
+        services.AddSingleton<ServerConnection>();
+        services.AddSingleton<IServerConnection>(sp => sp.GetRequiredService<ServerConnection>());
+        services.AddSingleton<IConnectionTester, ConnectionTester>();
+        services.AddSingleton<IPasswordHashService, PasswordHashService>();
+        services.AddSingleton<AuditInterceptor>();
+
+        services.AddSingleton<MasterDbContextFactory>();
+        services.AddSingleton<IMasterDbContextFactory>(sp => sp.GetRequiredService<MasterDbContextFactory>());
+        services.AddSingleton<IMasterDatabaseManager, MasterDatabaseManager>();
+
+        services.AddSingleton<CompanyDbContextProvider>();
+        services.AddSingleton<IDatasetDatabaseManager, DatasetDatabaseManager>();
+        services.AddSingleton<IDatasetSeeder, DatasetSeeder>();
+        services.AddScoped<IDbContextFactory<CompanyDbContext>, CompanyDbContextFactory>();
+
+        return services;
+    }
+}

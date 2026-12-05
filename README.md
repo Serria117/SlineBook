@@ -10,6 +10,22 @@ Phần mềm kế toán desktop đa doanh nghiệp cho doanh nghiệp vừa và 
 - .NET 10 SDK (phiên bản được ghim trong `global.json`).
 - PostgreSQL 15 trở lên, có một tài khoản được quyền `CREATEDB`.
 
+## Menu lệnh cho dev
+
+```powershell
+pwsh -File scripts/dev.ps1
+```
+
+Menu gồm: build, chạy app, test nhanh/đầy đủ, thêm/liệt kê/xóa migration, xuất script SQL, publish bản Windows x64, clean, mở thư mục log, thiết lập PostgreSQL. Có thể gọi thẳng một lệnh, ví dụ `pwsh -File scripts/dev.ps1 test-all`.
+
+## Thiết lập PostgreSQL cho dev/test (một lần)
+
+```powershell
+pwsh -File scripts/setup-dev-postgres.ps1
+```
+
+Script tạo role `sline_admin` (LOGIN, CREATEDB) với mật khẩu ngẫu nhiên và lưu chuỗi kết nối vào biến `SLINEBOOK_TEST_PG` (mức User). psql sẽ hỏi mật khẩu của `postgres`.
+
 ## Build và chạy
 
 ```powershell
@@ -23,12 +39,23 @@ dotnet run --project src/SlineBook.Desktop
 dotnet test
 ```
 
-Integration test cần PostgreSQL thật. Đặt biến môi trường `SLINEBOOK_TEST_PG` bằng chuỗi kết nối Npgsql của một tài khoản có quyền `CREATEDB`; nếu không đặt, các test này tự bỏ qua.
+Integration test cần PostgreSQL thật qua biến `SLINEBOOK_TEST_PG` (xem mục trên); nếu không đặt, các test này tự bỏ qua. Mỗi lần chạy, test tạo CSDL tạm `sline_master_test_*` và `sline_c_9*` rồi xóa khi xong.
 
-```powershell
-$env:SLINEBOOK_TEST_PG = "Host=localhost;Username=sline_test;Password=<mật khẩu>"
-dotnet test
-```
+## Migration
+
+Dùng công cụ `dotnet-ef` cục bộ (`dotnet tool restore`) hoặc menu `scripts/dev.ps1`. Hai bộ migration riêng:
+
+- `MasterDbContext` → `src/SlineBook.Infrastructure/Persistence/Master/Migrations`
+- `CompanyDbContext` → `src/SlineBook.Infrastructure/Persistence/DatasetDb/Migrations`
+
+Ứng dụng tự phát hiện migration đang chờ khi đăng nhập (master) hoặc mở bộ dữ liệu, và hỏi trước khi nâng cấp.
+
+## Lần chạy đầu
+
+1. Chọn kiểu kết nối, nhập tài khoản PostgreSQL, bấm **Kiểm tra kết nối**.
+2. Bấm **Đăng nhập**: nếu máy chủ chưa có `sline_master`, ứng dụng hỏi để tạo, rồi mở hộp thoại tạo tài khoản quản trị.
+3. **Tạo dữ liệu mới**: chọn/nhập doanh nghiệp, đặt tên dữ liệu (alias), chọn chế độ và ngày bắt đầu hạch toán.
+4. Chọn dữ liệu và bấm **Mở dữ liệu**.
 
 ## Cấu trúc thư mục
 

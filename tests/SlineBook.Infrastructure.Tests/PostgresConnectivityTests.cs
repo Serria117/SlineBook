@@ -7,7 +7,7 @@ public sealed class PostgresConnectivityTests
     [Fact]
     public async Task Can_connect_to_test_server()
     {
-        var connectionString = TestDatabase.RequireConnectionString();
+        var connectionString = TestDatabase.RequireServerConnectionString();
 
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);

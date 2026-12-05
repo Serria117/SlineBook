@@ -488,3 +488,6 @@ appsettings.*.local.json
 *.local.json
 # Source archive of the mockups (extracted copy lives in docs/mockups)
 SlineBook_mockups.zip
+
+# Local build/publish output of scripts/dev.ps1
+artifacts/

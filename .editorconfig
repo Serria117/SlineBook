@@ -399,3 +399,20 @@ dotnet_diagnostic.IDE0161.severity = warning
 dotnet_diagnostic.CA1303.severity = none
 # ConfigureAwait is unnecessary in an app (no library consumers)
 dotnet_diagnostic.CA2007.severity = none
+# Type names such as RolePermission are domain terms
+dotnet_diagnostic.CA1711.severity = none
+# "Error" is the natural name for a failure record
+dotnet_diagnostic.CA1716.severity = none
+# Desktop app: LoggerMessage source generators are not worth the ceremony here
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+
+# EF Core migrations are generated code
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+
+[*.cs]
+# Micro-optimizations not worth the noise in UI code
+dotnet_diagnostic.CA1826.severity = none
+dotnet_diagnostic.CA1863.severity = none

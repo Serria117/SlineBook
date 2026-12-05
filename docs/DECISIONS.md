@@ -43,3 +43,25 @@ Không chọn kỳ theo tháng. Nhập liệu liên tục trong năm tài chính
 ## ADR-009 · Quy trình git (2026-12-05)
 
 Cuối mỗi phase: build sạch, test xanh, commit và push thẳng lên `main`.
+
+## ADR-010 · Handler truy vấn master qua `IMasterDbContext` (2026-12-05)
+
+- **Bối cảnh:** viết một repository cho mỗi bảng master tạo nhiều lớp trung gian mà không thêm giá trị.
+- **Quyết định:** Application tham chiếu EF Core (chỉ phần lõi, không Npgsql) và định nghĩa `IMasterDbContext` gồm các `DbSet`. Handler dùng LINQ trực tiếp, tạo context ngắn hạn qua `IMasterDbContextFactory`. Phần thao tác vật lý (CREATE/DROP DATABASE, migration) nằm sau `IDatasetDatabaseManager`.
+- **Hệ quả:** handler cần CSDL được test bằng integration test PostgreSQL thật; logic thuần (validator, quyền, đặt tên CSDL) có unit test.
+
+## ADR-011 · `IDatasetContext` thay cho `ICompanyContext` (2026-12-05)
+
+Vì một company có nhiều bộ dữ liệu, ngữ cảnh theo tab là bộ dữ liệu: `IDatasetContext` (scoped theo tab) giữ `DatasetSession` gồm dataset, company, chế độ, năm tài chính và quyền của người dùng trên dataset đó.
+
+## ADR-012 · Quyền toàn cục chỉ dành cho quản trị hệ thống (2026-12-05)
+
+Tạo bộ dữ liệu, quản lý người dùng là thao tác toàn cục, chỉ tài khoản quản trị hệ thống được làm. Quyền nghiệp vụ (`Partner.*`…) gán theo vai trò trên từng dataset (`user_dataset_role`); vai trò dựng sẵn: `ACCOUNTANT`, `VIEWER`.
+
+## ADR-013 · Thời gian lưu UTC (2026-12-05)
+
+Cột `timestamptz` chỉ nhận `DateTimeOffset` UTC qua Npgsql, nên `IClock.Now` trả UTC; giao diện đổi sang giờ máy khi hiển thị. Ngày nghiệp vụ (`DateOnly`) lấy theo giờ máy.
+
+## ADR-014 · Alias và tên CSDL bất biến ở cả hai tầng (2026-12-05)
+
+Ngoài việc Domain không có setter, migration đầu tiên của master tạo trigger `trg_dataset_identity_immutable` chặn mọi `UPDATE` đổi `alias`, `alias_key`, `database_name`. Alias duy nhất không phân biệt hoa thường nhờ cột `alias_key` (chữ hoa) có unique index.
