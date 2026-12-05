@@ -38,6 +38,12 @@ public sealed class ShellService(
     public IReadOnlySet<string>? Permissions =>
         currentSession.User?.IsSystemAdmin == true ? null : Session?.Permissions ?? new HashSet<string>();
 
+    /// <summary>Sectors of the open dataset, used to show modules by business sector.</summary>
+    public Domain.Policies.BusinessSector Sectors => Session?.Sectors ?? Domain.Policies.BusinessSector.None;
+
+    /// <summary>Set by the shell window: reloads the dataset session (see <see cref="RefreshDatasetAsync"/>).</summary>
+    public Func<Task>? DatasetRefreshHandler { get; set; }
+
     /// <summary>Raised on the UI thread when Ctrl+K is pressed (in WPF or inside a tab).</summary>
     public event EventHandler? CommandPaletteRequested;
 
@@ -75,6 +81,27 @@ public sealed class ShellService(
         _host = null;
         Session = null;
     }
+
+    /// <summary>Updates the session of the same dataset and fiscal year (e.g. new sectors); open tabs are kept.</summary>
+    public void UpdateSession(DatasetSession session)
+    {
+        if (Session is null || Session.DatasetId != session.DatasetId || Session.FiscalYear != session.FiscalYear)
+        {
+            throw new InvalidOperationException("UpdateSession only refreshes the open dataset and fiscal year.");
+        }
+
+        Session = session;
+    }
+
+    public Task RefreshDatasetAsync() => OnUiAsync(async () =>
+    {
+        if (DatasetRefreshHandler is { } handler)
+        {
+            await handler();
+        }
+
+        return true;
+    });
 
     /// <summary>Re-targets the shell to another fiscal year of the same dataset (tabs must be closed first).</summary>
     public void ReplaceSession(DatasetSession session)
@@ -125,7 +152,7 @@ public sealed class ShellService(
     public void OpenModule(string moduleId)
     {
         var module = modules.Find(moduleId);
-        if (module is null || !modules.Visible(Permissions).Contains(module))
+        if (module is null || !modules.Visible(Permissions, Sectors).Contains(module))
         {
             return;
         }

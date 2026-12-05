@@ -38,7 +38,9 @@ public static class DependencyInjection
         services.AddSingleton<CompanyDbContextProvider>();
         services.AddSingleton<IDatasetDatabaseManager, DatasetDatabaseManager>();
         services.AddSingleton<IDatasetSeeder, DatasetSeeder>();
-        services.AddScoped<IDbContextFactory<CompanyDbContext>, CompanyDbContextFactory>();
+        services.AddScoped<CompanyDbContextFactory>();
+        services.AddScoped<IDbContextFactory<CompanyDbContext>>(sp => sp.GetRequiredService<CompanyDbContextFactory>());
+        services.AddScoped<IDatasetDbContextFactory>(sp => sp.GetRequiredService<CompanyDbContextFactory>());
 
         return services;
     }

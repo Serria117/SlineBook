@@ -1,3 +1,5 @@
+using SlineBook.Domain.Policies;
+
 namespace SlineBook.UI.Shell;
 
 /// <summary>
@@ -25,4 +27,12 @@ public sealed record ModuleDefinition(
 
     /// <summary>Menu bar entry the module belongs to (Nghiệp vụ, Báo cáo, Tiện ích…).</summary>
     public string MenuGroup { get; init; } = Group;
+
+    /// <summary>
+    /// The module is shown when the dataset has at least one of these business sectors; <c>None</c> = always
+    /// (business-settings analysis 2026-12-05: Kho hidden for service-only businesses, Giá thành for trade/service).
+    /// </summary>
+    public BusinessSector Sectors { get; init; } = BusinessSector.None;
+
+    public bool AppliesTo(BusinessSector datasetSectors) => Sectors == BusinessSector.None || (Sectors & datasetSectors) != 0;
 }

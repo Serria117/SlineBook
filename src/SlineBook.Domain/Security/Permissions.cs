@@ -15,6 +15,10 @@ public static class Permissions
     public const string PartnerExport = "Partner.Export";
     public const string PartnerGroupManage = "PartnerGroup.Manage";
 
+    public const string AccountView = "Account.View";
+    public const string AccountManage = "Account.Manage";
+    public const string PolicyChange = "Policy.Change";
+
     public const string DatasetCreate = "Dataset.Create";
     public const string DatasetUpgrade = "Dataset.Upgrade";
     public const string PeriodUnlock = "Period.Unlock";
@@ -24,6 +28,7 @@ public static class Permissions
     [
         PartnerView, PartnerCreate, PartnerUpdate, PartnerDeactivate, PartnerDelete,
         PartnerImport, PartnerExport, PartnerGroupManage,
+        AccountView, AccountManage, PolicyChange,
         DatasetCreate, DatasetUpgrade, PeriodUnlock, UserManage,
     ];
 }

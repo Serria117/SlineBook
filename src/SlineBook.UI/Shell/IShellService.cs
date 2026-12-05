@@ -34,4 +34,10 @@ public interface IShellService
     Task<bool> ConfirmAsync(string message, string? title = null);
 
     void OpenCommandPalette();
+
+    /// <summary>
+    /// Reloads the open dataset's session (e.g. after its business sectors changed) and refreshes the sidebar.
+    /// Open tabs are kept.
+    /// </summary>
+    Task RefreshDatasetAsync();
 }

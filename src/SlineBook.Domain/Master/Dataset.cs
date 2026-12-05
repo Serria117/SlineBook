@@ -61,6 +61,25 @@ public sealed class Dataset : AuditableEntity
 
     public DatasetStatus Status { get; private set; }
 
+    /// <summary>
+    /// Summary of the business sectors (lĩnh vực hoạt động) kept in master for the dataset list and the shell
+    /// menu; the dataset database's <c>business_profile</c> is the source of truth.
+    /// </summary>
+    public Policies.BusinessSector Sectors { get; private set; } = Policies.BusinessSector.Trade;
+
+    /// <summary>Summary of the current VAT method, for display in lists.</summary>
+    public Policies.VatMethod VatMethod { get; private set; } = Policies.VatMethod.Deduction;
+
+    public void SetBusinessSummary(Policies.BusinessSector sectors, Policies.VatMethod vatMethod)
+    {
+        Sectors = sectors;
+        VatMethod = vatMethod;
+    }
+
+    /// <summary>Records that the dataset's chart of accounts was upgraded to a newer package version.</summary>
+    public void SetRegimeVersion(string version) =>
+        RegimeVersion = string.IsNullOrWhiteSpace(version) ? throw new ArgumentException("Version required.", nameof(version)) : version;
+
     public void MarkReady() => Status = DatasetStatus.Ready;
 
     public void Archive() => Status = DatasetStatus.Archived;

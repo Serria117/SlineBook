@@ -45,7 +45,9 @@ public static class UiText
     public const string MasterMissing = "Máy chủ chưa có cơ sở dữ liệu sline_master. Tạo mới ngay bây giờ?";
     public const string MasterUpgradeTitle = "Nâng cấp cơ sở dữ liệu";
     public const string MasterUpgrade = "Cơ sở dữ liệu sline_master cần nâng cấp ({0} bước). Nên sao lưu trước khi nâng cấp. Tiếp tục?";
-    public const string DatasetUpgrade = "Dữ liệu \"{0}\" cần nâng cấp ({1} bước) để dùng với phiên bản này. Nên sao lưu trước khi nâng cấp. Tiếp tục?";
+    public const string DatasetUpgrade = "Dữ liệu \"{0}\" cần nâng cấp để dùng với phiên bản này ({1}). Nên sao lưu trước khi nâng cấp. Tiếp tục?";
+    public const string UpgradeSteps = "{0} bước cấu trúc";
+    public const string UpgradePackage = "gói chế độ {0}";
 
     public const string FirstAdminTitle = "Tạo tài khoản quản trị";
     public const string FirstAdminIntro = "Đây là lần đầu dùng máy chủ này. Tạo tài khoản quản trị hệ thống để đăng nhập.";
@@ -100,4 +102,30 @@ public static class UiText
     public const string FiscalYearTitle = "Chọn năm tài chính";
     public const string FiscalYearHint = "Các tab đang mở sẽ được đóng để làm việc với năm mới.";
     public const string Ok = "Đồng ý";
+
+    // Create dataset – step 2 "Thiết lập nghiệp vụ" (P3)
+    public const string StepGeneral = "1. Thông tin chung";
+    public const string StepBusiness = "2. Thiết lập nghiệp vụ";
+    public const string Next = "Tiếp";
+    public const string Back = "Quay lại";
+    public const string Sectors = "Lĩnh vực hoạt động";
+    public const string SectorTrade = "Thương mại";
+    public const string SectorService = "Dịch vụ";
+    public const string SectorManufacturing = "Sản xuất";
+    public const string SectorConstruction = "Xây lắp";
+    public const string InventorySystem = "Hạch toán hàng tồn kho";
+    public const string InventoryCosting = "Tính giá xuất kho";
+    public const string InventoryCostingScope = "Áp dụng giá xuất kho";
+    public const string VatMethod = "Phương pháp tính thuế GTGT";
+    public const string VatFilingPeriod = "Kỳ kê khai thuế GTGT";
+    public const string AccountingCurrency = "Đồng tiền hạch toán";
+    public const string AccountingCurrencyValue = "VND – Đồng Việt Nam";
+    public const string FxOutflowRate = "Tỷ giá xuất ngoại tệ";
+    public const string Depreciation = "Khấu hao mặc định";
+    public const string CostingPeriod = "Kỳ tính giá thành";
+    public const string CostingMethod = "Phương pháp tính giá thành";
+    public const string Decimals = "Số chữ số thập phân: số lượng · đơn giá · ngoại tệ";
+    public const string PolicyConsistencyHint = "Phương pháp hạch toán tồn kho, giá xuất kho, thuế GTGT và tỷ giá xuất chỉ đổi được từ đầu năm tài chính mới (nguyên tắc nhất quán). Các thiết lập xem và sửa ở Hệ thống › Tùy chọn.";
+    public const string Tt99PeriodicHint = "TT99: theo danh mục tài khoản v2, TK 611/631 bãi bỏ nên chưa có lựa chọn kiểm kê định kỳ.";
+    public const string CreateDataset = "Tạo dữ liệu";
 }

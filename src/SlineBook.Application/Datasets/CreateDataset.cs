@@ -7,6 +7,7 @@ using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Master;
+using SlineBook.Domain.Policies;
 using SlineBook.Domain.TaxCodes;
 using SlineBook.Regimes.Catalog;
 
@@ -22,7 +23,12 @@ public sealed record CreateDatasetCommand(
     string RegimeCode,
     DateOnly AccountingStartDate,
     int FiscalYearStartMonth = 1,
-    bool IncludeSuggestedAccounts = false);
+    bool IncludeSuggestedAccounts = false,
+    InitialPolicies? Policies = null)
+{
+    /// <summary>Business settings chosen in the "Thiết lập nghiệp vụ" step (defaults when not given).</summary>
+    public InitialPolicies EffectivePolicies => Policies ?? new InitialPolicies();
+}
 
 public sealed record CreatedDataset(Guid DatasetId, Guid CompanyId, string DatabaseName);
 
@@ -37,6 +43,13 @@ public sealed class CreateDatasetValidator : AbstractValidator<CreateDatasetComm
         RuleFor(c => c.RegimeCode).Must(code => regimes.Find(code) is not null).WithMessage(AppMessages.RegimeUnknown)
             .When(c => !string.IsNullOrWhiteSpace(c.RegimeCode));
         RuleFor(c => c.FiscalYearStartMonth).InclusiveBetween(1, 12).WithMessage(AppMessages.FiscalMonthInvalid);
+        RuleFor(c => c.EffectivePolicies.Sectors).Must(PolicyRules.IsValidSectorSet).WithMessage(AppMessages.SectorRequired);
+        RuleFor(c => c).Must(c => PolicyRules.IsInventorySystemAllowed(c.RegimeCode ?? string.Empty, c.EffectivePolicies.InventorySystem))
+            .WithMessage(AppMessages.PeriodicInventoryNotAllowedTt99);
+        RuleFor(c => c.EffectivePolicies).Must(p => p.QuantityDecimals is >= 0 and <= 6 && p.UnitPriceDecimals is >= 0 and <= 6 && p.ForeignAmountDecimals is >= 0 and <= 6)
+            .WithMessage(AppMessages.DecimalsInvalid);
+        RuleFor(c => c.EffectivePolicies).Must(p => p.Values().All(v => PolicyCatalog.IsValidValue(v.Kind, v.Value)))
+            .WithMessage(AppMessages.PolicyValueInvalid);
     }
 }
 
@@ -108,6 +121,7 @@ public sealed class CreateDatasetHandler(
                 CreatedAt = clock.Now,
                 CreatedBy = actor,
             };
+            dataset.SetBusinessSummary(command.EffectivePolicies.Sectors, command.EffectivePolicies.VatMethod);
             db.Datasets.Add(dataset);
             db.DatasetRegimeHistory.Add(new DatasetRegimeHistory(dataset.Id, regime.Code, regime.Version, command.AccountingStartDate, null));
 
@@ -130,7 +144,7 @@ public sealed class CreateDatasetHandler(
             await databases.MigrateAsync(dataset.DatabaseName, cancellationToken);
             await seeder.SeedAsync(
                 dataset.DatabaseName,
-                new DatasetSeedOptions(regime.Code, regime.Version, command.AccountingStartDate, command.FiscalYearStartMonth, command.IncludeSuggestedAccounts),
+                new DatasetSeedOptions(regime.Code, regime.Version, command.AccountingStartDate, command.FiscalYearStartMonth, command.IncludeSuggestedAccounts, command.EffectivePolicies),
                 cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

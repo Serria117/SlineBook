@@ -6,6 +6,8 @@ using SlineBook.Application.Security;
 using SlineBook.Domain.Master;
 using SlineBook.Domain.Security;
 using SlineBook.Infrastructure.Connections;
+using SlineBook.Regimes.Catalog;
+using SlineBook.Regimes.Format;
 
 namespace SlineBook.Infrastructure.Persistence.Master;
 
@@ -14,6 +16,7 @@ public sealed class MasterDatabaseManager(
     MasterDbContextFactory contextFactory,
     IClock clock,
     ICurrentSession session,
+    IRegimeCatalog regimes,
     ILogger<MasterDatabaseManager> logger) : IMasterDatabaseManager
 {
     private string MaintenanceConnectionString => connection.BuildConnectionString(NpgsqlConnectionStrings.MaintenanceDatabase);
@@ -55,7 +58,24 @@ public sealed class MasterDatabaseManager(
         }
 
         await SeedAsync(db, cancellationToken);
+        await SeedRegimePackagesAsync(db, regimes, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Stores each built-in package version once (brief §5: packages are kept in master).</summary>
+    private static async Task SeedRegimePackagesAsync(MasterDbContext db, IRegimeCatalog regimes, CancellationToken cancellationToken)
+    {
+        var stored = await db.RegimePackages.Select(p => new { p.Code, p.Version }).ToListAsync(cancellationToken);
+        foreach (var regime in regimes.GetAvailable())
+        {
+            if (stored.Any(s => s.Code == regime.Code && s.Version == regime.Version))
+            {
+                continue;
+            }
+
+            var package = regimes.GetPackage(regime.Code)!;
+            db.RegimePackages.Add(new RegimePackageRecord(package.Code, package.Version, package.Name, RegimePackageSerializer.Serialize(package)));
+        }
     }
 
     /// <summary>Built-in roles and ISO 4217 currencies. No legal/regulatory data is invented here.</summary>
@@ -83,6 +103,7 @@ public sealed class MasterDatabaseManager(
 
         viewer.Grant(Permissions.PartnerView);
         viewer.Grant(Permissions.PartnerExport);
+        viewer.Grant(Permissions.AccountView);
 
         var currencies = await db.Currencies.Select(c => c.Code).ToListAsync(cancellationToken);
         foreach (var (code, name, decimals) in new[] { ("VND", "Đồng Việt Nam", 0), ("USD", "Đô la Mỹ", 2), ("EUR", "Euro", 2) })

@@ -1,0 +1,306 @@
+@* "Hệ thống tài khoản": chart of accounts of the open dataset, seeded from its regime package (P3). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Accounts
+@using SlineBook.Application.Common
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Policies
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Accounts
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListAccountsQuery, Result<IReadOnlyList<AccountDto>>> ListAccounts
+@inject ICommandHandler<CreateDetailAccountCommand, Result<AccountDto>> CreateDetail
+@inject ICommandHandler<RenameAccountCommand, Result<AccountDto>> Rename
+@inject ICommandHandler<SetAccountActiveCommand, Result<AccountDto>> SetActive
+@inject IDatasetContext Dataset
+@inject Authorizer Authorizer
+@inject ToastService Toasts
+@inject ShortcutService Shortcuts
+@implements IDisposable
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.ChartOfAccounts</h1>
+            <div class="sb-subtitle">
+                @if (Dataset.Session is { } session)
+                {
+                    <SbBadge Text="@session.RegimeCode" /> <span>@session.RegimeVersion · @_all.Count @UiText.AccountsUnit (@_all.Count(a => a.IsActive) @UiText.InUse)</span>
+                }
+            </div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.AddDetailAccount" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canManage || _selected is null || !_selected.IsActive)" OnClick="OpenAdd" />
+            <SbToolbarButton Text="@UiText.RenameAccount" Disabled="@(!_canManage || _selected?.Origin != AccountOrigin.User)" OnClick="OpenRename" />
+            <SbToolbarButton Text="@(_selected?.IsActive == false ? UiText.Reactivate : UiText.Deactivate)" Disabled="@(!_canManage || _selected is null)" OnClick="ToggleActiveAsync" />
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@UiText.SearchAccounts" value="@_search" @oninput="OnSearchAsync" />
+        <button class="sb-chip @(_category is null ? "active" : null)" @onclick="() => FilterCategoryAsync(null)">@UiText.All</button>
+        @foreach (var category in Enum.GetValues<AccountCategory>())
+        {
+            <button class="sb-chip @(_category == category ? "active" : null)" @onclick="() => FilterCategoryAsync(category)">@PolicyTexts.Category(category)</button>
+        }
+        <label class="sb-check"><input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" /> @UiText.ShowInactive</label>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_all.Count == 0)
+    {
+        <SbEmptyState Title="@UiText.NoAccounts" Text="@UiText.NoAccountsDetail" Icon="sum" />
+    }
+    else
+    {
+        <SbDataGrid @ref="_grid" TItem="AccountDto" Items="_rows" ItemKey="a => a.Id" @bind-SelectedItem="_selected"
+                    OnRowDoubleClick="OnRowDoubleClick" Height="calc(100vh - 190px)">
+            <Columns>
+                <SbGridColumn TItem="AccountDto" Title="@UiText.AccountNumber" Width="150px">
+                    <Template>
+                        <span class="sb-acc-number sb-acc-level-@context.Level" style="padding-left:@((context.Level - 1) * 14)px">@context.Number</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountDto" Title="@UiText.AccountName">
+                    <Template>
+                        <span class="@(context.Level == 1 ? "sb-strong" : null) @(context.IsActive ? null : "sb-inactive")" title="@context.Name">@context.Name</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountDto" Title="@UiText.BalanceNature" Value="a => PolicyTexts.Nature(a.BalanceNature)" Width="130px" />
+                <SbGridColumn TItem="AccountDto" Title="@UiText.Origin" Width="170px">
+                    <Template>
+                        <span class="sb-badge @(context.Origin == AccountOrigin.Regime ? "sb-badge-muted" : "sb-badge-success")">@PolicyTexts.Origin(context.Origin)</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountDto" Title="@UiText.Status" Width="130px">
+                    <Template>@(context.IsActive ? UiText.InUseStatus : UiText.Inactive)</Template>
+                </SbGridColumn>
+            </Columns>
+            <FooterContent>@_rows.Count / @_all.Count @UiText.AccountsUnit</FooterContent>
+        </SbDataGrid>
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_dialogOpen" Title="@(_editing is null ? UiText.AddDetailAccount : UiText.RenameAccount)" Width="480px">
+    <ChildContent>
+        <div class="sb-form-grid">
+            @if (_editing is null && _selected is not null)
+            {
+                <SbFormField Label="@UiText.ParentAccount">
+                    <input readonly value="@($"{_selected.Number} – {_selected.Name}")" />
+                </SbFormField>
+                <SbFormField Label="@UiText.AccountNumber" Required="true" Hint="@string.Format(UiText.DetailNumberHint, _selected.Number)">
+                    <input @bind="_formNumber" @bind:event="oninput" maxlength="20" inputmode="numeric" />
+                </SbFormField>
+            }
+            <SbFormField Label="@UiText.AccountName" Required="true">
+                <input @bind="_formName" @bind:event="oninput" maxlength="255" />
+            </SbFormField>
+            @if (_editing is null)
+            {
+                <SbFormField Label="@UiText.BalanceNature">
+                    <select @bind="_formNature">
+                        @foreach (var nature in Enum.GetValues<BalanceNature>())
+                        {
+                            <option value="@nature">@PolicyTexts.Nature(nature)</option>
+                        }
+                    </select>
+                </SbFormField>
+            }
+            @if (_formError is not null)
+            {
+                <div class="sb-field-error">@_formError</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button class="sb-btn" @onclick="() => _dialogOpen = false">@UiText.Cancel</button>
+        <button class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private SbDataGrid<AccountDto>? _grid;
+    private List<AccountDto> _all = [];
+    private List<AccountDto> _rows = [];
+    private AccountDto? _selected;
+    private AccountDto? _editing;
+    private AccountCategory? _category;
+    private string _search = string.Empty;
+    private bool _showInactive = true;
+    private bool _loading = true;
+    private bool _canManage;
+    private string? _error;
+
+    private bool _dialogOpen;
+    private bool _saving;
+    private string _formNumber = string.Empty;
+    private string _formName = string.Empty;
+    private BalanceNature _formNature;
+    private string? _formError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.AccountManage) is null;
+        Shortcuts.Pressed += OnShortcut;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await ListAccounts.HandleAsync(new ListAccountsQuery());
+        _loading = false;
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _all = result.Value.ToList();
+        _selected = _selected is null ? null : _all.FirstOrDefault(a => a.Id == _selected.Id);
+        await ApplyFilterAsync();
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        var terms = ModuleRegistry.Normalize(_search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _rows = _all
+            .Where(a => _showInactive || a.IsActive)
+            .Where(a => _category is null || a.Category == _category)
+            .Where(a => terms.Length == 0 || terms.All(t => a.Number.StartsWith(t, StringComparison.Ordinal) || ModuleRegistry.Normalize(a.Name).Contains(t, StringComparison.Ordinal)))
+            .ToList();
+        StateHasChanged();
+        if (_grid is not null)
+        {
+            await _grid.RefreshAsync();
+        }
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        return ApplyFilterAsync();
+    }
+
+    private Task FilterCategoryAsync(AccountCategory? category)
+    {
+        _category = category;
+        return ApplyFilterAsync();
+    }
+
+    private Task ToggleInactiveAsync(ChangeEventArgs e)
+    {
+        _showInactive = e.Value is true;
+        return ApplyFilterAsync();
+    }
+
+    private void OpenAdd()
+    {
+        if (!_canManage || _selected is null || !_selected.IsActive)
+        {
+            return;
+        }
+
+        _editing = null;
+        _formNumber = _selected.Number;
+        _formName = string.Empty;
+        _formNature = _selected.BalanceNature;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void OpenRename()
+    {
+        if (!_canManage || _selected?.Origin != AccountOrigin.User)
+        {
+            return;
+        }
+
+        _editing = _selected;
+        _formName = _selected.Name;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void OnRowDoubleClick(AccountDto account)
+    {
+        _selected = account;
+        if (account.Origin == AccountOrigin.User)
+        {
+            OpenRename();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var result = _editing is null
+                ? await CreateDetail.HandleAsync(new CreateDetailAccountCommand(_selected!.Id, _formNumber, _formName, _formNature))
+                : await Rename.HandleAsync(new RenameAccountCommand(_editing.Id, _formName, _editing.RowVersion));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            _dialogOpen = false;
+            _selected = result.Value;
+            Toasts.Show(_editing is null ? string.Format(UiText.AccountAdded, result.Value.Number) : UiText.Saved, ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync()
+    {
+        if (!_canManage || _selected is null)
+        {
+            return;
+        }
+
+        var result = await SetActive.HandleAsync(new SetAccountActiveCommand(_selected.Id, !_selected.IsActive, _selected.RowVersion));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        _selected = result.Value;
+        await LoadAsync();
+    }
+
+    private Task OnShortcut(Shortcut shortcut)
+    {
+        if (shortcut == Shortcut.New && !_dialogOpen)
+        {
+            OpenAdd();
+        }
+        else if (shortcut == Shortcut.Escape && _dialogOpen)
+        {
+            _dialogOpen = false;
+        }
+        else if (shortcut == Shortcut.Save && _dialogOpen)
+        {
+            return InvokeAsync(SaveAsync);
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+}

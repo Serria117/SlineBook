@@ -50,6 +50,14 @@ Dùng công cụ `dotnet-ef` cục bộ (`dotnet tool restore`) hoặc menu `scr
 
 Ứng dụng tự phát hiện migration đang chờ khi đăng nhập (master) hoặc mở bộ dữ liệu, và hỏi trước khi nâng cấp.
 
+## Gói chế độ kế toán
+
+Danh mục tài khoản TT133/TT200/TT99 nằm ở `src/SlineBook.Regimes/Packages/*.json`, sinh từ workbook trong `docs`. Sau khi sửa workbook, chạy lại (tham số cuối là phiên bản gói, tăng lên để bộ dữ liệu cũ được đề nghị nâng cấp):
+
+```
+dotnet run --project tools/SlineBook.DevTool -- import-regimes docs/Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx src/SlineBook.Regimes/Packages 2026.1
+```
+
 ## Lần chạy đầu
 
 1. Bấm **Đổi** cạnh "Máy chủ dữ liệu" để khai báo kết nối PostgreSQL (Máy này / Máy chủ / Qua VPN), kiểm tra rồi **Lưu**.

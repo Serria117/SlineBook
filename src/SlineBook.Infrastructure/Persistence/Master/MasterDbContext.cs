@@ -88,6 +88,8 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options) :
             b.Property(d => d.RegimeCode).HasMaxLength(20).IsRequired();
             b.Property(d => d.RegimeVersion).HasMaxLength(20).IsRequired();
             b.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(d => d.Sectors).HasDefaultValue(Domain.Policies.BusinessSector.Trade).HasSentinel(Domain.Policies.BusinessSector.None);
+            b.Property(d => d.VatMethod).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Domain.Policies.VatMethod.Deduction);
             b.HasOne<Company>().WithMany().HasForeignKey(d => d.CompanyId).OnDelete(DeleteBehavior.Restrict);
         });
 

@@ -346,7 +346,18 @@ public sealed partial class LoginViewModel(
 
             if (info.Value.UpgradeRequired)
             {
-                var question = string.Format(CultureInfo.CurrentCulture, UiText.DatasetUpgrade, item.Alias, info.Value.PendingMigrations.Count);
+                var parts = new List<string>();
+                if (info.Value.PendingMigrations.Count > 0)
+                {
+                    parts.Add(string.Format(CultureInfo.CurrentCulture, UiText.UpgradeSteps, info.Value.PendingMigrations.Count));
+                }
+
+                if (info.Value.NewPackageVersion is { } version)
+                {
+                    parts.Add(string.Format(CultureInfo.CurrentCulture, UiText.UpgradePackage, version));
+                }
+
+                var question = string.Format(CultureInfo.CurrentCulture, UiText.DatasetUpgrade, item.Alias, string.Join(", ", parts));
                 if (!dialogs.Confirm(question, UiText.MasterUpgradeTitle))
                 {
                     return;

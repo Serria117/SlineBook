@@ -38,15 +38,26 @@ public interface IDatasetDatabaseManager
 }
 
 /// <summary>Options chosen by the user when creating a dataset that affect its initial data.</summary>
+/// <param name="IncludeSuggestedAccounts">Also create TT99's "(Doanh nghiệp tự chi tiết)" detail accounts (D10).</param>
 public sealed record DatasetSeedOptions(
     string RegimeCode,
     string RegimeVersion,
     DateOnly AccountingStartDate,
     int FiscalYearStartMonth,
-    bool IncludeSuggestedAccounts);
+    bool IncludeSuggestedAccounts,
+    Domain.Policies.InitialPolicies Policies);
 
-/// <summary>Seeds a freshly migrated dataset database (chart of accounts, sequences…). Implemented fully in P3/P4.</summary>
+/// <summary>Seeds a freshly migrated dataset database: chart of accounts, business profile, accounting policies.</summary>
 public interface IDatasetSeeder
 {
     Task SeedAsync(string databaseName, DatasetSeedOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Brings an existing dataset up to its regime package: creates the chart of accounts, business profile and
+    /// default policies when missing (datasets created before P3), adds accounts introduced by a newer package
+    /// version and updates names of regime accounts. Never deletes or deactivates anything.
+    /// </summary>
+    Task<ChartUpgradeResult> UpgradeAsync(string databaseName, DatasetSeedOptions options, CancellationToken cancellationToken = default);
 }
+
+public sealed record ChartUpgradeResult(int AccountsAdded, int AccountsRenamed, bool ProfileCreated);

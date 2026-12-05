@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SlineBook.Domain.Policies;
 
 namespace SlineBook.UI.Shell;
 
@@ -9,11 +10,14 @@ public interface IModuleRegistry
 
     ModuleDefinition? Find(string id);
 
-    /// <summary>Modules visible to a user holding <paramref name="permissions"/> (null = system admin, sees everything).</summary>
-    IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions);
+    /// <summary>
+    /// Modules visible to a user holding <paramref name="permissions"/> (null = system admin, sees everything) on a
+    /// dataset with <paramref name="sectors"/> (<c>None</c> = do not filter by sector).
+    /// </summary>
+    IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions, BusinessSector sectors = BusinessSector.None);
 
     /// <summary>Ctrl+K search: matches title, group and keywords, ignoring case and Vietnamese diacritics.</summary>
-    IReadOnlyList<ModuleDefinition> Search(string text, IReadOnlySet<string>? permissions, int max = 20);
+    IReadOnlyList<ModuleDefinition> Search(string text, IReadOnlySet<string>? permissions, int max = 20, BusinessSector sectors = BusinessSector.None);
 }
 
 /// <summary>Holds module definitions registered by each feature area at start-up.</summary>
@@ -40,12 +44,15 @@ public sealed class ModuleRegistry : IModuleRegistry
 
     public ModuleDefinition? Find(string id) => _modules.FirstOrDefault(m => m.Id == id);
 
-    public IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions) =>
-        _modules.Where(m => permissions is null || m.Permission is null || permissions.Contains(m.Permission)).ToList();
+    public IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions, BusinessSector sectors = BusinessSector.None) =>
+        _modules
+            .Where(m => permissions is null || m.Permission is null || permissions.Contains(m.Permission))
+            .Where(m => sectors == BusinessSector.None || m.AppliesTo(sectors))
+            .ToList();
 
-    public IReadOnlyList<ModuleDefinition> Search(string text, IReadOnlySet<string>? permissions, int max = 20)
+    public IReadOnlyList<ModuleDefinition> Search(string text, IReadOnlySet<string>? permissions, int max = 20, BusinessSector sectors = BusinessSector.None)
     {
-        var visible = Visible(permissions);
+        var visible = Visible(permissions, sectors);
         var terms = Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (terms.Length == 0)
         {

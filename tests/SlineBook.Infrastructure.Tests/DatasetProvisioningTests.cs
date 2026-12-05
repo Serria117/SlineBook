@@ -154,5 +154,8 @@ public sealed class DatasetProvisioningTests
     {
         public Task SeedAsync(string databaseName, DatasetSeedOptions options, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("seed failed on purpose");
+
+        public Task<ChartUpgradeResult> UpgradeAsync(string databaseName, DatasetSeedOptions options, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("not used");
     }
 }

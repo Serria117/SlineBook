@@ -309,6 +309,12 @@ namespace SlineBook.Infrastructure.Persistence.Master.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<int>("Sectors")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("sectors");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -323,6 +329,14 @@ namespace SlineBook.Infrastructure.Persistence.Master.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("VatMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Deduction")
+                        .HasColumnName("vat_method");
 
                     b.HasKey("Id")
                         .HasName("pk_dataset");

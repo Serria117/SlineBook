@@ -89,3 +89,34 @@ WebView2 (qua `Microsoft.AspNetCore.Components.WebView.Wpf` 10) cần `Microsoft
 ## ADR-019 · Font Inter đóng gói kèm ứng dụng (2026-12-05)
 
 Inter 4.1 (SIL OFL 1.1, tải từ GitHub release chính thức) được nhúng ở hai nơi: file `.woff2` trong `SlineBook.UI/wwwroot/fonts` cho Blazor và file `.ttf` làm WPF resource cho shell. File giấy phép đi kèm cả hai nơi. Font dự phòng: Segoe UI.
+
+## ADR-020 · Gói chế độ là JSON nhúng, sinh từ workbook (2026-12-05)
+
+- **Bối cảnh:** brief yêu cầu dữ liệu chuẩn lấy từ nguồn của chủ dự án, không tự bịa; workbook v2 là nguồn duy nhất cho danh mục tài khoản.
+- **Quyết định:** `RegimeWorkbookImporter` (ClosedXML, chỉ chạy trong DevTool và test) đọc sheet "Danh mục Tổng hợp" và sinh `tt133.json`, `tt200.json`, `tt99.json`; ứng dụng chỉ đọc JSON nhúng trong `SlineBook.Regimes`, không cần Excel lúc chạy. Ghi chú "(Doanh nghiệp tự chi tiết)" thành tài khoản gợi ý; "(Bãi bỏ…)" và "(Gộp vào TK…)" thành bảng chuyển đổi. Gói có phiên bản; seeder nâng cấp bổ sung tài khoản thiếu và cập nhật tên tài khoản chế độ, không đụng tài khoản người dùng mở.
+- **Hệ quả:** sửa danh mục là sửa workbook rồi chạy lại `import-regimes` và tăng phiên bản; test bảo đảm file nhúng khớp workbook.
+
+## ADR-021 · Chính sách kế toán có hiệu lực theo ngày (2026-12-05)
+
+- **Bối cảnh:** phương pháp tính giá xuất kho, thuế GTGT… có thể đổi giữa các năm; số liệu năm cũ phải tính lại đúng theo chính sách cũ.
+- **Quyết định:** bảng `accounting_policy` (loại, giá trị, hiệu lực từ), chỉ thêm dòng, không sửa. Chính sách cần nhất quán trong năm chỉ đổi từ đầu năm tài chính; mọi thay đổi sau ngày khóa sổ. Hồ sơ nghiệp vụ (lĩnh vực, số thập phân) là một dòng `business_profile`.
+- **Hệ quả:** nghiệp vụ luôn hỏi chính sách tại ngày chứng từ, không đọc một giá trị toàn cục.
+
+## ADR-022 · Phạm vi thiết lập nghiệp vụ theo trả lời của chủ dự án (2026-12-05)
+
+Theo trả lời Q1–Q5 cho tài liệu phân tích thiết lập nghiệp vụ:
+
+1. Chỉ bốn phương pháp tính giá xuất kho: bình quân cuối kỳ, bình quân tức thời, nhập trước xuất trước, đích danh.
+2. Cho phép chọn phương pháp riêng cho từng vật tư (phạm vi "theo từng vật tư"); giá trị chung là mặc định.
+3. Đợt 1 chỉ hạch toán bằng VND.
+4. Đúng bốn lĩnh vực: Thương mại, Dịch vụ, Sản xuất, Xây lắp; không có "Khác". Phân hệ hiển thị theo lĩnh vực.
+5. Tỷ lệ % GTGT trực tiếp trên doanh thu là danh mục người dùng tự khai báo theo nhóm ngành nghề và nghiệp vụ (mã, tên, tỷ lệ, hiệu lực); ứng dụng không nạp sẵn tỷ lệ nào.
+
+## ADR-023 · TT99 tạm không cho kiểm kê định kỳ _(DECISION NEEDED)_ (2026-12-05)
+
+Workbook v2 ghi TK 611 và 631 "Bãi bỏ" trong TT99, nên khi tạo bộ dữ liệu TT99 chỉ cho chọn kê khai thường xuyên (`PolicyRules.IsInventorySystemAllowed`, có comment `// DECISION NEEDED`). Cần chủ dự án xác nhận TT99 có còn cho phép phương pháp kiểm kê định kỳ (hạch toán qua TK khác) hay không trước khi làm phân hệ Kho.
+
+## ADR-024 · Đăng ký `IRegimeCatalog` bằng factory (2026-12-05)
+
+`BuiltInRegimeCatalog` có thêm constructor nhận `IEnumerable<RegimePackage>` để test. Container DI của Microsoft chọn constructor nhiều tham số nhất mà nó giải được, và luôn giải được `IEnumerable<T>` (rỗng), nên đăng ký kiểu sẽ cho ra danh mục rỗng. Vì vậy đăng ký bằng factory `_ => new BuiltInRegimeCatalog()`.
+

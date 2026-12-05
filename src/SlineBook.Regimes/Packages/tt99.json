@@ -1,0 +1,2141 @@
+{
+  "format": 1,
+  "code": "TT99",
+  "version": "2026.1",
+  "name": "Thông tư 99/2025/TT-BTC",
+  "shortName": "TT99",
+  "source": "Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx",
+  "accounts": [
+    {
+      "number": "111",
+      "name": "Tiền mặt",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1111",
+      "name": "Tiền Việt Nam",
+      "level": 2,
+      "parent": "111",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1112",
+      "name": "Ngoại tệ",
+      "level": 2,
+      "parent": "111",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1113",
+      "name": "Vàng tiền tệ",
+      "level": 2,
+      "parent": "111",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "112",
+      "name": "Tiền gửi không kỳ hạn",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1121",
+      "name": "Tiền Việt Nam",
+      "level": 2,
+      "parent": "112",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1122",
+      "name": "Ngoại tệ",
+      "level": 2,
+      "parent": "112",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1123",
+      "name": "Vàng tiền tệ",
+      "level": 2,
+      "parent": "112",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "113",
+      "name": "Tiền đang chuyển",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1131",
+      "name": "Tiền Việt Nam",
+      "level": 2,
+      "parent": "113",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1132",
+      "name": "Ngoại tệ",
+      "level": 2,
+      "parent": "113",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "121",
+      "name": "Chứng khoán kinh doanh",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1211",
+      "name": "Cổ phiếu",
+      "level": 2,
+      "parent": "121",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1212",
+      "name": "Trái phiếu",
+      "level": 2,
+      "parent": "121",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1218",
+      "name": "Chứng khoán và công cụ tài chính khác",
+      "level": 2,
+      "parent": "121",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "128",
+      "name": "Đầu tư nắm giữ đến ngày đáo hạn",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1281",
+      "name": "Tiền gửi có kỳ hạn",
+      "level": 2,
+      "parent": "128",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1282",
+      "name": "Trái phiếu",
+      "level": 2,
+      "parent": "128",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1283",
+      "name": "Cho vay",
+      "level": 2,
+      "parent": "128",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1288",
+      "name": "Các khoản đầu tư khác nắm giữ đến ngày đáo hạn",
+      "level": 2,
+      "parent": "128",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "131",
+      "name": "Phải thu của khách hàng",
+      "level": 1,
+      "nature": "Both",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "133",
+      "name": "Thuế GTGT được khấu trừ",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1331",
+      "name": "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",
+      "level": 2,
+      "parent": "133",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1332",
+      "name": "Thuế GTGT được khấu trừ của TSCĐ",
+      "level": 2,
+      "parent": "133",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "136",
+      "name": "Phải thu nội bộ",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1361",
+      "name": "Vốn kinh doanh ở đơn vị trực thuộc",
+      "level": 2,
+      "parent": "136",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1362",
+      "name": "Phải thu nội bộ về chênh lệch tỷ giá",
+      "level": 2,
+      "parent": "136",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1363",
+      "name": "Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá",
+      "level": 2,
+      "parent": "136",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1368",
+      "name": "Phải thu nội bộ khác",
+      "level": 2,
+      "parent": "136",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "138",
+      "name": "Phải thu khác",
+      "level": 1,
+      "nature": "Both",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1381",
+      "name": "Tài sản thiếu chờ xử lý",
+      "level": 2,
+      "parent": "138",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1383",
+      "name": "Thuế TTĐB của hàng nhập khẩu",
+      "level": 2,
+      "parent": "138",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1388",
+      "name": "Phải thu khác",
+      "level": 2,
+      "parent": "138",
+      "nature": "Both",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "141",
+      "name": "Tạm ứng",
+      "level": 1,
+      "nature": "Both",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "151",
+      "name": "Hàng mua đang đi đường",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "152",
+      "name": "Nguyên liệu, vật liệu",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "153",
+      "name": "Công cụ, dụng cụ",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1531",
+      "name": "Công cụ, dụng cụ",
+      "level": 2,
+      "parent": "153",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1532",
+      "name": "Bao bì luân chuyển",
+      "level": 2,
+      "parent": "153",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1533",
+      "name": "Đồ dùng cho thuê",
+      "level": 2,
+      "parent": "153",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1534",
+      "name": "Thiết bị, phụ tùng thay thế",
+      "level": 2,
+      "parent": "153",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "154",
+      "name": "Chi phí sản xuất, kinh doanh dở dang",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "155",
+      "name": "Sản phẩm",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1551",
+      "name": "Thành phẩm nhập kho",
+      "level": 2,
+      "parent": "155",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1557",
+      "name": "Thành phẩm bất động sản",
+      "level": 2,
+      "parent": "155",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "156",
+      "name": "Hàng hóa",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "1561",
+      "name": "Giá mua hàng hóa",
+      "level": 2,
+      "parent": "156",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1562",
+      "name": "Chi phí thu mua hàng hóa",
+      "level": 2,
+      "parent": "156",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "1567",
+      "name": "Hàng hóa bất động sản",
+      "level": 2,
+      "parent": "156",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "157",
+      "name": "Hàng gửi đi bán",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "158",
+      "name": "Nguyên liệu, vật tư tại kho bảo thuế",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "171",
+      "name": "Giao dịch mua, bán lại trái phiếu chính phủ",
+      "level": 1,
+      "nature": "Both",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "211",
+      "name": "Tài sản cố định hữu hình",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2111",
+      "name": "Nhà cửa, vật kiến trúc",
+      "level": 2,
+      "parent": "211",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2112",
+      "name": "Máy móc, thiết bị",
+      "level": 2,
+      "parent": "211",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2113",
+      "name": "Phương tiện vận tải, truyền dẫn",
+      "level": 2,
+      "parent": "211",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2114",
+      "name": "Thiết bị, dụng cụ quản lý",
+      "level": 2,
+      "parent": "211",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2118",
+      "name": "TSCĐ khác",
+      "level": 2,
+      "parent": "211",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "212",
+      "name": "Tài sản cố định thuê tài chính",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2121",
+      "name": "TSCĐ hữu hình thuê tài chính",
+      "level": 2,
+      "parent": "212",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2122",
+      "name": "TSCĐ vô hình thuê tài chính",
+      "level": 2,
+      "parent": "212",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "213",
+      "name": "Tài sản cố định vô hình",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2131",
+      "name": "Quyền sử dụng đất",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2132",
+      "name": "Quyền phát hành",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2133",
+      "name": "Bản quyền, bằng sáng chế",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2134",
+      "name": "Nhãn hiệu, tên thương mại",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2135",
+      "name": "Chương trình phần mềm",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2136",
+      "name": "Giấy phép và giấy phép nhượng quyền",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "2138",
+      "name": "TSCĐ vô hình khác",
+      "level": 2,
+      "parent": "213",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": true
+    },
+    {
+      "number": "214",
+      "name": "Hao mòn tài sản cố định",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2141",
+      "name": "Hao mòn TSCĐ hữu hình",
+      "level": 2,
+      "parent": "214",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2142",
+      "name": "Hao mòn TSCĐ thuê tài chính",
+      "level": 2,
+      "parent": "214",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2143",
+      "name": "Hao mòn TSCĐ vô hình",
+      "level": 2,
+      "parent": "214",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2147",
+      "name": "Hao mòn BĐSĐT",
+      "level": 2,
+      "parent": "214",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "215",
+      "name": "Tài sản sinh học",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2151",
+      "name": "Súc vật nuôi cho sản phẩm định kỳ",
+      "level": 2,
+      "parent": "215",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "21511",
+      "name": "Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành",
+      "level": 3,
+      "parent": "2151",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "21512",
+      "name": "Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành",
+      "level": 3,
+      "parent": "2151",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "215121",
+      "name": "Nguyên giá",
+      "level": 4,
+      "parent": "21512",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "215122",
+      "name": "Giá trị khấu hao lũy kế",
+      "level": 4,
+      "parent": "21512",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2152",
+      "name": "Súc vật nuôi lấy sản phẩm một lần",
+      "level": 2,
+      "parent": "215",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2153",
+      "name": "Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần",
+      "level": 2,
+      "parent": "215",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "217",
+      "name": "Bất động sản đầu tư",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "221",
+      "name": "Đầu tư vào công ty con",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "222",
+      "name": "Đầu tư vào công ty liên doanh, liên kết",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "228",
+      "name": "Đầu tư khác",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2281",
+      "name": "Đầu tư góp vốn vào đơn vị khác",
+      "level": 2,
+      "parent": "228",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2288",
+      "name": "Đầu tư khác",
+      "level": 2,
+      "parent": "228",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "229",
+      "name": "Dự phòng tổn thất tài sản",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2291",
+      "name": "Dự phòng giảm giá chứng khoán kinh doanh",
+      "level": 2,
+      "parent": "229",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2292",
+      "name": "Dự phòng tổn thất đầu tư vào đơn vị khác",
+      "level": 2,
+      "parent": "229",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2293",
+      "name": "Dự phòng phải thu khó đòi",
+      "level": 2,
+      "parent": "229",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2294",
+      "name": "Dự phòng giảm giá hàng tồn kho",
+      "level": 2,
+      "parent": "229",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2295",
+      "name": "Dự phòng tổn thất tài sản sinh học",
+      "level": 2,
+      "parent": "229",
+      "nature": "Credit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "241",
+      "name": "Xây dựng cơ bản dở dang",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2411",
+      "name": "Mua sắm TSCĐ",
+      "level": 2,
+      "parent": "241",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2412",
+      "name": "Xây dựng cơ bản",
+      "level": 2,
+      "parent": "241",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2413",
+      "name": "Sửa chữa, bảo dưỡng định kỳ TSCĐ",
+      "level": 2,
+      "parent": "241",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "2414",
+      "name": "Nâng cấp, cải tạo TSCĐ",
+      "level": 2,
+      "parent": "241",
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "242",
+      "name": "Chi phí chờ phân bổ",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "243",
+      "name": "Tài sản thuế thu nhập hoãn lại",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "244",
+      "name": "Ký quỹ, ký cược",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Asset",
+      "suggested": false
+    },
+    {
+      "number": "331",
+      "name": "Phải trả cho người bán",
+      "level": 1,
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "332",
+      "name": "Phải trả cổ tức, lợi nhuận",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "333",
+      "name": "Thuế và các khoản phải nộp Nhà nước",
+      "level": 1,
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3331",
+      "name": "Thuế giá trị gia tăng phải nộp",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "33311",
+      "name": "Thuế GTGT đầu ra",
+      "level": 3,
+      "parent": "3331",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "33312",
+      "name": "Thuế GTGT hàng nhập khẩu",
+      "level": 3,
+      "parent": "3331",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3332",
+      "name": "Thuế tiêu thụ đặc biệt",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3333",
+      "name": "Thuế xuất, nhập khẩu",
+      "level": 2,
+      "parent": "333",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3334",
+      "name": "Thuế thu nhập doanh nghiệp",
+      "level": 2,
+      "parent": "333",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3335",
+      "name": "Thuế thu nhập cá nhân",
+      "level": 2,
+      "parent": "333",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3336",
+      "name": "Thuế tài nguyên",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3337",
+      "name": "Thuế nhà đất, tiền thuê đất",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3338",
+      "name": "Thuế bảo vệ môi trường và các loại thuế khác",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "33381",
+      "name": "Thuế bảo vệ môi trường",
+      "level": 3,
+      "parent": "3338",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "33382",
+      "name": "Các loại thuế khác",
+      "level": 3,
+      "parent": "3338",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3339",
+      "name": "Phí, lệ phí và các khoản phải nộp khác",
+      "level": 2,
+      "parent": "333",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "334",
+      "name": "Phải trả người lao động",
+      "level": 1,
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3341",
+      "name": "Phải trả công nhân viên",
+      "level": 2,
+      "parent": "334",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": true
+    },
+    {
+      "number": "3348",
+      "name": "Phải trả người lao động khác",
+      "level": 2,
+      "parent": "334",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": true
+    },
+    {
+      "number": "335",
+      "name": "Chi phí phải trả",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "336",
+      "name": "Phải trả nội bộ",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3361",
+      "name": "Phải trả nội bộ về vốn kinh doanh",
+      "level": 2,
+      "parent": "336",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3362",
+      "name": "Phải trả nội bộ về chênh lệch tỷ giá",
+      "level": 2,
+      "parent": "336",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3363",
+      "name": "Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa",
+      "level": 2,
+      "parent": "336",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3368",
+      "name": "Phải trả nội bộ khác",
+      "level": 2,
+      "parent": "336",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "337",
+      "name": "Thanh toán theo tiến độ hợp đồng xây dựng",
+      "level": 1,
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "338",
+      "name": "Phải trả, phải nộp khác",
+      "level": 1,
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3381",
+      "name": "Tài sản thừa chờ giải quyết",
+      "level": 2,
+      "parent": "338",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3382",
+      "name": "Kinh phí công đoàn",
+      "level": 2,
+      "parent": "338",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3383",
+      "name": "Bảo hiểm xã hội",
+      "level": 2,
+      "parent": "338",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3384",
+      "name": "Bảo hiểm y tế",
+      "level": 2,
+      "parent": "338",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3386",
+      "name": "Bảo hiểm thất nghiệp",
+      "level": 2,
+      "parent": "338",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3387",
+      "name": "Doanh thu chờ phân bổ",
+      "level": 2,
+      "parent": "338",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3388",
+      "name": "Phải trả, phải nộp khác",
+      "level": 2,
+      "parent": "338",
+      "nature": "Both",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "341",
+      "name": "Vay và nợ thuê tài chính",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3411",
+      "name": "Các khoản đi vay",
+      "level": 2,
+      "parent": "341",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3412",
+      "name": "Nợ thuê tài chính",
+      "level": 2,
+      "parent": "341",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "343",
+      "name": "Trái phiếu phát hành",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3431",
+      "name": "Trái phiếu thường",
+      "level": 2,
+      "parent": "343",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "34311",
+      "name": "Mệnh giá trái phiếu",
+      "level": 3,
+      "parent": "3431",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": true
+    },
+    {
+      "number": "34312",
+      "name": "Chiết khấu trái phiếu",
+      "level": 3,
+      "parent": "3431",
+      "nature": "Debit",
+      "category": "Liability",
+      "suggested": true
+    },
+    {
+      "number": "34313",
+      "name": "Phụ trội trái phiếu",
+      "level": 3,
+      "parent": "3431",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": true
+    },
+    {
+      "number": "3432",
+      "name": "Trái phiếu chuyển đổi",
+      "level": 2,
+      "parent": "343",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "344",
+      "name": "Nhận ký quỹ, ký cược",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "347",
+      "name": "Thuế thu nhập hoãn lại phải trả",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "352",
+      "name": "Dự phòng phải trả",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3521",
+      "name": "Dự phòng bảo hành sản phẩm, hàng hóa",
+      "level": 2,
+      "parent": "352",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3522",
+      "name": "Dự phòng bảo hành công trình xây dựng",
+      "level": 2,
+      "parent": "352",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3523",
+      "name": "Dự phòng tái cơ cấu doanh nghiệp",
+      "level": 2,
+      "parent": "352",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3525",
+      "name": "Dự phòng phải trả khác",
+      "level": 2,
+      "parent": "352",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "353",
+      "name": "Quỹ khen thưởng, phúc lợi",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3531",
+      "name": "Quỹ khen thưởng",
+      "level": 2,
+      "parent": "353",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3532",
+      "name": "Quỹ phúc lợi",
+      "level": 2,
+      "parent": "353",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3533",
+      "name": "Quỹ phúc lợi đã hình thành TSCĐ",
+      "level": 2,
+      "parent": "353",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3534",
+      "name": "Quỹ thưởng ban quản lý điều hành công ty",
+      "level": 2,
+      "parent": "353",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "356",
+      "name": "Quỹ phát triển khoa học và công nghệ",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3561",
+      "name": "Quỹ phát triển khoa học và công nghệ",
+      "level": 2,
+      "parent": "356",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "3562",
+      "name": "Quỹ phát triển khoa học và công nghệ đã hình thành TSCĐ",
+      "level": 2,
+      "parent": "356",
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "357",
+      "name": "Quỹ bình ổn giá",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Liability",
+      "suggested": false
+    },
+    {
+      "number": "411",
+      "name": "Vốn đầu tư của chủ sở hữu",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4111",
+      "name": "Vốn góp của chủ sở hữu",
+      "level": 2,
+      "parent": "411",
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "41111",
+      "name": "Cổ phiếu phổ thông có quyền biểu quyết",
+      "level": 3,
+      "parent": "4111",
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "41112",
+      "name": "Cổ phiếu ưu đãi",
+      "level": 3,
+      "parent": "4111",
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4112",
+      "name": "Thặng dư vốn cổ phần",
+      "level": 2,
+      "parent": "411",
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4113",
+      "name": "Quyền chọn chuyển đổi trái phiếu",
+      "level": 2,
+      "parent": "411",
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4118",
+      "name": "Vốn khác",
+      "level": 2,
+      "parent": "411",
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "412",
+      "name": "Chênh lệch đánh giá lại tài sản",
+      "level": 1,
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "413",
+      "name": "Chênh lệch tỷ giá hối đoái",
+      "level": 1,
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4131",
+      "name": "Chênh lệch tỷ giá do đánh giá lại các khoản mục tiền tệ có gốc ngoại tệ",
+      "level": 2,
+      "parent": "413",
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": true
+    },
+    {
+      "number": "4132",
+      "name": "Chênh lệch tỷ giá hối đoái trong giai đoạn trước hoạt động",
+      "level": 2,
+      "parent": "413",
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": true
+    },
+    {
+      "number": "414",
+      "name": "Quỹ đầu tư phát triển",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "418",
+      "name": "Các quỹ khác thuộc vốn chủ sở hữu",
+      "level": 1,
+      "nature": "Credit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "419",
+      "name": "Cổ phiếu mua lại của chính mình",
+      "level": 1,
+      "nature": "Debit",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "421",
+      "name": "Lợi nhuận sau thuế chưa phân phối",
+      "level": 1,
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4211",
+      "name": "Lợi nhuận sau thuế chưa phân phối năm trước",
+      "level": 2,
+      "parent": "421",
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "4212",
+      "name": "Lợi nhuận sau thuế chưa phân phối năm nay",
+      "level": 2,
+      "parent": "421",
+      "nature": "Both",
+      "category": "Equity",
+      "suggested": false
+    },
+    {
+      "number": "511",
+      "name": "Doanh thu bán hàng và cung cấp dịch vụ",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "5111",
+      "name": "Doanh thu bán hàng hóa",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5112",
+      "name": "Doanh thu bán các thành phẩm",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5113",
+      "name": "Doanh thu cung cấp dịch vụ",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5114",
+      "name": "Doanh thu trợ cấp, trợ giá",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5117",
+      "name": "Doanh thu kinh doanh bất động sản đầu tư",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5118",
+      "name": "Doanh thu khác",
+      "level": 2,
+      "parent": "511",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "515",
+      "name": "Doanh thu hoạt động tài chính",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "521",
+      "name": "Các khoản giảm trừ doanh thu",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "5211",
+      "name": "Chiết khấu thương mại",
+      "level": 2,
+      "parent": "521",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5212",
+      "name": "Hàng bán bị trả lại",
+      "level": 2,
+      "parent": "521",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "5213",
+      "name": "Giảm giá hàng bán",
+      "level": 2,
+      "parent": "521",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "621",
+      "name": "Chi phí nguyên liệu, vật liệu trực tiếp",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "622",
+      "name": "Chi phí nhân công trực tiếp",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "623",
+      "name": "Chi phí sử dụng máy thi công",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "6231",
+      "name": "Chi phí nhân công",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6232",
+      "name": "Chi phí nguyên, vật liệu",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6233",
+      "name": "Chi phí dụng cụ sản xuất",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6234",
+      "name": "Chi phí khấu hao máy thi công",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6237",
+      "name": "Chi phí dịch vụ mua ngoài",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6238",
+      "name": "Chi phí bằng tiền khác",
+      "level": 2,
+      "parent": "623",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "627",
+      "name": "Chi phí sản xuất chung",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "6271",
+      "name": "Chi phí nhân viên phân xưởng",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6272",
+      "name": "Chi phí nguyên, vật liệu",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6273",
+      "name": "Chi phí dụng cụ sản xuất",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6274",
+      "name": "Chi phí khấu hao TSCĐ",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6277",
+      "name": "Chi phí dịch vụ mua ngoài",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6278",
+      "name": "Chi phí bằng tiền khác",
+      "level": 2,
+      "parent": "627",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "632",
+      "name": "Giá vốn hàng bán",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "635",
+      "name": "Chi phí tài chính",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "641",
+      "name": "Chi phí bán hàng",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "6411",
+      "name": "Chi phí nhân viên",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6412",
+      "name": "Chi phí vật liệu, bao bì",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6413",
+      "name": "Chi phí dụng cụ, đồ dùng",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6414",
+      "name": "Chi phí khấu hao TSCĐ",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6415",
+      "name": "Chi phí bảo hành",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6417",
+      "name": "Chi phí dịch vụ mua ngoài",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6418",
+      "name": "Chi phí bằng tiền khác",
+      "level": 2,
+      "parent": "641",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "642",
+      "name": "Chi phí quản lý doanh nghiệp",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "6421",
+      "name": "Chi phí nhân viên quản lý",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6422",
+      "name": "Chi phí vật liệu quản lý",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6423",
+      "name": "Chi phí đồ dùng văn phòng",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6424",
+      "name": "Chi phí khấu hao TSCĐ",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6425",
+      "name": "Thuế, phí và lệ phí",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6426",
+      "name": "Chi phí dự phòng",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6427",
+      "name": "Chi phí dịch vụ mua ngoài",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "6428",
+      "name": "Chi phí bằng tiền khác",
+      "level": 2,
+      "parent": "642",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": true
+    },
+    {
+      "number": "711",
+      "name": "Thu nhập khác",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "811",
+      "name": "Chi phí khác",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "821",
+      "name": "Chi phí thuế thu nhập doanh nghiệp",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "8211",
+      "name": "Chi phí thuế TNDN hiện hành",
+      "level": 2,
+      "parent": "821",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "82111",
+      "name": "Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế TNDN",
+      "level": 3,
+      "parent": "8211",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "82112",
+      "name": "Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu",
+      "level": 3,
+      "parent": "8211",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "8212",
+      "name": "Chi phí thuế TNDN hoãn lại",
+      "level": 2,
+      "parent": "821",
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    },
+    {
+      "number": "911",
+      "name": "Xác định kết quả kinh doanh",
+      "level": 1,
+      "nature": "None",
+      "category": "IncomeStatement",
+      "suggested": false
+    }
+  ],
+  "mappings": [
+    {
+      "number": "1385",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "1386",
+      "kind": "Redirected",
+      "target": "244",
+      "note": "(Hạch toán ở TK 244)"
+    },
+    {
+      "number": "161",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "1611",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "1612",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "2115",
+      "kind": "Redirected",
+      "target": "215",
+      "note": "(Chuyển sang TK 215)"
+    },
+    {
+      "number": "3385",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "3524",
+      "kind": "Redirected",
+      "target": "3525",
+      "note": "(Chuyển sang TK 3525)"
+    },
+    {
+      "number": "417",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "441",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "4411",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "4412",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "461",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "4611",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "4612",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "466",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "611",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "6111",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "6112",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    },
+    {
+      "number": "631",
+      "kind": "Abolished",
+      "note": "(Bãi bỏ)"
+    }
+  ]
+}

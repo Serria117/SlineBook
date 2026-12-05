@@ -46,7 +46,16 @@ Chiều phụ thuộc được kiểm tra tự động bằng `tests/SlineBook.A
 
 ### 3.2 `sline_c_*` (mỗi bộ dữ liệu một CSDL)
 
-P1 có `schema_info` và `period_lock` (ngày khóa sổ, một dòng). Hệ thống tài khoản thêm ở P3, danh mục đối tượng ở P4.
+P1 có `schema_info` và `period_lock` (ngày khóa sổ, một dòng). P3 thêm:
+
+| Bảng | Nội dung |
+|---|---|
+| `account` | Hệ thống tài khoản: số hiệu (duy nhất), tên, cấp, TK cha, tính chất số dư, nhóm, nguồn gốc (`Regime` theo chế độ, `Suggested` gợi ý chi tiết, `User` do người dùng mở), đang sử dụng |
+| `business_profile` | Một dòng: lĩnh vực hoạt động (cờ bit Thương mại/Dịch vụ/Sản xuất/Xây lắp), đồng tiền hạch toán (VND), số chữ số thập phân của số lượng, đơn giá, nguyên tệ |
+| `accounting_policy` | Chính sách kế toán có hiệu lực theo ngày: (loại, giá trị, hiệu lực từ). Giá trị đang áp dụng tại ngày D là dòng có `effective_from` ≤ D mới nhất |
+| `vat_direct_rate` | Danh mục tỷ lệ % GTGT trực tiếp theo nhóm ngành nghề/nghiệp vụ do người dùng khai báo; không nạp sẵn |
+
+Danh mục đối tượng thêm ở P4.
 
 ### 3.3 Tạo bộ dữ liệu
 
@@ -59,7 +68,7 @@ Tên CSDL: `sline_c_<MST>` (dấu `-` thành `_`), trùng thì thêm `_02`, `_03
 
 ### 3.4 Mở bộ dữ liệu
 
-Kiểm tra migration đang chờ → hỏi xác nhận (khuyên sao lưu) → nâng cấp và ghi `schema_info` → tạo `DatasetSession` cho `IDatasetContext` của tab.
+Kiểm tra migration đang chờ hoặc gói chế độ mới hơn phiên bản ghi trong master → hỏi xác nhận (khuyên sao lưu) → chạy migration, bổ sung tài khoản còn thiếu, cập nhật tên tài khoản theo gói mới (không đụng tài khoản người dùng mở), tạo hồ sơ nghiệp vụ và chính sách nếu chưa có → ghi `schema_info` → tạo `DatasetSession` (có lĩnh vực và tháng bắt đầu năm tài chính) cho `IDatasetContext` của tab. Bộ dữ liệu tạo trước P3 được bổ sung theo đường này khi mở.
 
 ### 3.5 Kết nối
 
@@ -69,7 +78,21 @@ Hồ sơ kết nối lưu ở `%APPDATA%\SlineBook\connections.json`; mật kh�
 
 Kỳ làm việc theo năm tài chính, nhập liệu liên tục trong năm. Mỗi dataset có ngày khóa sổ; chứng từ có ngày ≤ ngày khóa sổ không được thêm/sửa/xóa.
 
-## 5. Gói chế độ kế toán _(P3)_
+## 5. Gói chế độ kế toán và chính sách _(P3)_
+
+### 5.1 Gói chế độ
+
+Mỗi chế độ (TT133, TT200, TT99) là một file JSON nhúng trong `SlineBook.Regimes/Packages` (`RegimePackage`: mã, phiên bản, danh sách tài khoản, bảng chuyển đổi TK bãi bỏ/gộp). File được sinh từ workbook `docs/Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx` bằng lệnh `import-regimes` của DevTool (`RegimeWorkbookImporter`, sheet "Danh mục Tổng hợp"); không sửa tay. Một test so khớp kết quả import với file nhúng. Phiên bản gói (`2026.1`) được ghi vào bảng `regime_package` của master; tăng phiên bản thì bộ dữ liệu được đề nghị nâng cấp khi mở.
+
+Số tài khoản: TT133 123 (49 cấp 1), TT200 237 (76), TT99 156 (71) và 77 tài khoản chi tiết gợi ý (tên lấy theo TT200, không có thì TT133), chỉ nạp khi người dùng chọn.
+
+### 5.2 Hồ sơ nghiệp vụ và chính sách
+
+Bước "Thiết lập nghiệp vụ" khi tạo bộ dữ liệu chọn: lĩnh vực (ít nhất một), phương pháp hạch toán hàng tồn kho (TT99 không cho kiểm kê định kỳ, xem ADR-023), phương pháp tính giá xuất kho (bình quân cuối kỳ, bình quân tức thời, FIFO, đích danh) và phạm vi áp dụng (đồng nhất hoặc theo từng vật tư), phương pháp thuế GTGT và kỳ kê khai, tỷ giá ghi sổ khi xuất ngoại tệ, khấu hao mặc định, kỳ và phương pháp tính giá thành (chỉ khi có Sản xuất/Xây lắp), số chữ số thập phân. Tất cả có hiệu lực từ ngày bắt đầu hạch toán.
+
+Đổi chính sách ở "Hệ thống › Tùy chọn" là thêm một dòng hiệu lực mới, không sửa dòng cũ. Các chính sách cần nhất quán trong năm (tồn kho, giá xuất kho, GTGT, kỳ kê khai, tỷ giá xuất ngoại tệ) chỉ được đổi từ ngày đầu một năm tài chính; mọi thay đổi phải sau ngày khóa sổ. Nghiệp vụ đọc chính sách qua `IAccountingPolicies.GetAsync(kind, date)`.
+
+Sidebar và menu lọc phân hệ theo lĩnh vực: Kho cho Thương mại/Sản xuất/Xây lắp, Giá thành cho Sản xuất/Xây lắp. Lĩnh vực và phương pháp GTGT được chép tóm tắt vào bảng `dataset` của master để màn hình chọn dữ liệu hiển thị không cần mở CSDL.
 
 ## 6. Shell, tab và DI scope theo tab (P2)
 

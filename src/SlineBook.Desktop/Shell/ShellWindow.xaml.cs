@@ -38,6 +38,7 @@ public partial class ShellWindow : Window
         DataContext = viewModel;
 
         _shell.CommandPaletteRequested += OnPaletteRequested;
+        _shell.DatasetRefreshHandler = RefreshDatasetAsync;
         _shell.ToastRequested += OnToastRequested;
         _toastTimer.Tick += (_, _) =>
         {
@@ -50,6 +51,7 @@ public partial class ShellWindow : Window
         {
             _shell.CommandPaletteRequested -= OnPaletteRequested;
             _shell.ToastRequested -= OnToastRequested;
+            _shell.DatasetRefreshHandler = null;
         };
     }
 
@@ -160,6 +162,25 @@ public partial class ShellWindow : Window
         _shell.ReplaceSession(opened.Value);
         _viewModel.Initialize(opened.Value);
         _shell.OpenModule("dashboard");
+    }
+
+    /// <summary>Reloads the session of the open dataset and fiscal year, then rebuilds sidebar and menu (tabs stay open).</summary>
+    private async Task RefreshDatasetAsync()
+    {
+        if (_shell.Session is not { } session)
+        {
+            return;
+        }
+
+        var opened = await _openDataset.HandleAsync(new OpenDatasetQuery(session.DatasetId, session.FiscalYear.Year));
+        if (opened.IsFailure)
+        {
+            return;
+        }
+
+        _shell.UpdateSession(opened.Value);
+        _viewModel.Initialize(opened.Value);
+        BuildMenu();
     }
 
     private async void OnClosing(object? sender, CancelEventArgs e)

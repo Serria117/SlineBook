@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Abstractions;
+using SlineBook.Application.Accounts;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
+using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
 using SlineBook.Regimes.Catalog;
 
@@ -15,7 +17,8 @@ public static class DependencyInjection
     {
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<ICurrentSession, CurrentSession>();
-        services.AddSingleton<IRegimeCatalog, BuiltInRegimeCatalog>();
+        // Factory: DI would otherwise pick the IEnumerable<RegimePackage> constructor with an empty sequence.
+        services.AddSingleton<IRegimeCatalog>(_ => new BuiltInRegimeCatalog());
 
         // Per tab (DI scope).
         services.AddScoped<IDatasetContext, DatasetContext>();
@@ -30,6 +33,18 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>>, CheckDatasetUpgradeHandler>();
         services.AddTransient<ICommandHandler<UpgradeDatasetCommand, Result>, UpgradeDatasetHandler>();
         services.AddTransient<IQueryHandler<OpenDatasetQuery, Result<DatasetSession>>, OpenDatasetHandler>();
+
+        // Chart of accounts and business settings (P3), dataset scope.
+        services.AddTransient<IQueryHandler<ListAccountsQuery, Result<IReadOnlyList<AccountDto>>>, ListAccountsHandler>();
+        services.AddTransient<ICommandHandler<CreateDetailAccountCommand, Result<AccountDto>>, CreateDetailAccountHandler>();
+        services.AddTransient<ICommandHandler<RenameAccountCommand, Result<AccountDto>>, RenameAccountHandler>();
+        services.AddTransient<ICommandHandler<SetAccountActiveCommand, Result<AccountDto>>, SetAccountActiveHandler>();
+        services.AddTransient<IQueryHandler<GetBusinessSettingsQuery, Result<BusinessSettingsDto>>, GetBusinessSettingsHandler>();
+        services.AddTransient<ICommandHandler<ChangePolicyCommand, Result>, ChangePolicyHandler>();
+        services.AddTransient<ICommandHandler<UpdateBusinessProfileCommand, Result>, UpdateBusinessProfileHandler>();
+        services.AddTransient<ICommandHandler<SaveVatDirectRateCommand, Result<Guid>>, SaveVatDirectRateHandler>();
+        services.AddTransient<ICommandHandler<SetVatDirectRateActiveCommand, Result>, SetVatDirectRateActiveHandler>();
+        services.AddScoped<IAccountingPolicies, AccountingPolicies>();
 
         return services;
     }

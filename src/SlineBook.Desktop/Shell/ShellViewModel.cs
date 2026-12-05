@@ -109,7 +109,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public void Initialize(DatasetSession session)
     {
         Session = session;
-        _allItems = _modules.Visible(_shell.Permissions).Select(m => new NavItem(m)).ToList();
+        _allItems = _modules.Visible(_shell.Permissions, session.Sectors).Select(m => new NavItem(m)).ToList();
 
         NavGroups.Clear();
         foreach (var group in _allItems.GroupBy(i => i.Module.Group))
@@ -203,7 +203,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private void RefreshPalette()
     {
-        var found = _modules.Search(PaletteText, _shell.Permissions, max: 12);
+        var found = _modules.Search(PaletteText, _shell.Permissions, max: 12, sectors: _shell.Sectors);
         PaletteResults.Clear();
         foreach (var module in found)
         {

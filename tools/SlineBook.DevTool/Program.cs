@@ -16,6 +16,10 @@ using SlineBook.Infrastructure;
 using SlineBook.Infrastructure.Connections;
 
 // Usage: SlineBook.DevTool setup [path-to-login.json]
+//        SlineBook.DevTool import-regimes <workbook.xlsx> <output-dir> [version]
+//
+// import-regimes: builds TT133/TT200/TT99 package JSON from the owner's v2 workbook
+// (written to src/SlineBook.Regimes/Packages, embedded into the app).
 //
 // Uses SLINEBOOK_TEST_PG (process or Windows User scope) to:
 //   1. create/upgrade sline_master,
@@ -23,9 +27,21 @@ using SlineBook.Infrastructure.Connections;
 //   3. save the PostgreSQL connection as the app's last-used profile (password encrypted with DPAPI),
 //   4. write the admin credentials to login.json (git-ignored) for manual testing.
 // Credentials are never printed to the console.
+if (args.Length >= 3 && args[0] == "import-regimes")
+{
+    var version = args.Length > 3 ? args[3] : SlineBook.Infrastructure.Regimes.RegimePackageFiles.DefaultVersion;
+    var packages = SlineBook.Infrastructure.Regimes.RegimeWorkbookImporter.Import(Path.GetFullPath(args[1]), version);
+    foreach (var file in SlineBook.Infrastructure.Regimes.RegimePackageFiles.Write(packages, Path.GetFullPath(args[2])))
+    {
+        Console.WriteLine($"Wrote {file}");
+    }
+
+    return 0;
+}
+
 if (args.Length == 0 || args[0] != "setup")
 {
-    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path]");
+    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path] | import-regimes <workbook.xlsx> <output-dir> [version]");
     return 1;
 }
 

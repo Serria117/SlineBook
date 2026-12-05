@@ -27,6 +27,18 @@ public static class AppMessages
     public const string RegimeRequired = "Chọn chế độ kế toán.";
     public const string RegimeUnknown = "Chế độ kế toán không có trong danh sách.";
     public const string FiscalMonthInvalid = "Tháng bắt đầu năm tài chính phải từ 1 đến 12.";
+    public const string SectorRequired = "Chọn ít nhất một lĩnh vực hoạt động.";
+    public const string PeriodicInventoryNotAllowedTt99 = "Theo danh mục tài khoản TT99 (TK 611, 631 bãi bỏ), chưa hỗ trợ phương pháp kiểm kê định kỳ cho TT99.";
+    public const string DecimalsInvalid = "Số chữ số thập phân từ 0 đến 6.";
+    public const string PolicyValueInvalid = "Giá trị thiết lập không hợp lệ.";
+    public const string NoDatasetOpen = "Chưa mở dữ liệu làm việc.";
+    public const string AccountNotFound = "Không tìm thấy tài khoản.";
+    public const string AccountNumberTaken = "Số hiệu tài khoản đã tồn tại.";
+    public const string AccountHasActiveChildren = "Tài khoản còn tài khoản chi tiết đang sử dụng.";
+    public const string ConcurrencyConflict = "Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.";
+    public const string PolicyAlreadyEffective = "Đã có thiết lập với ngày hiệu lực này.";
+    public const string VatRateNotFound = "Không tìm thấy nhóm tỷ lệ GTGT.";
+    public const string VatRateCodeTaken = "Đã có nhóm cùng mã và ngày hiệu lực.";
     public const string DatasetNotFound = "Không tìm thấy dữ liệu.";
     public const string DatasetNotReady = "Dữ liệu chưa sẵn sàng để mở.";
 

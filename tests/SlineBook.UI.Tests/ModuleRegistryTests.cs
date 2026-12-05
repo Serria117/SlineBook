@@ -1,3 +1,4 @@
+using SlineBook.Domain.Policies;
 using SlineBook.UI.Pages;
 using SlineBook.UI.Shell;
 
@@ -72,5 +73,22 @@ public class ModuleRegistryTests
         {
             ModuleIcons.Paths.ShouldContainKey(module.Icon);
         }
+    }
+
+    [Fact]
+    public void Modules_follow_the_business_sectors_of_the_dataset()
+    {
+        var service = Registry().Visible(null, BusinessSector.Service).Select(m => m.Id).ToList();
+        service.ShouldNotContain("inventory");
+        service.ShouldNotContain("costing");
+        service.ShouldContain("accounts");
+
+        var trade = Registry().Visible(null, BusinessSector.Trade).Select(m => m.Id).ToList();
+        trade.ShouldContain("inventory");
+        trade.ShouldNotContain("costing");
+
+        Registry().Visible(null, BusinessSector.Construction).Select(m => m.Id).ShouldContain("costing");
+        Registry().Visible(null).Select(m => m.Id).ShouldContain("costing");
+        Registry().Search("gia thanh", null, sectors: BusinessSector.Service).ShouldNotContain(m => m.Id == "costing");
     }
 }

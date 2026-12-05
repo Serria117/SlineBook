@@ -1,0 +1,406 @@
+@* "Hệ thống › Tùy chọn": business profile, accounting policies by effective date, direct-VAT rate groups (P3). *@
+@using System.Globalization
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Policies
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Datasets
+@using SlineBook.Domain.Policies
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetBusinessSettingsQuery, Result<BusinessSettingsDto>> GetSettings
+@inject ICommandHandler<UpdateBusinessProfileCommand, Result> UpdateProfile
+@inject ICommandHandler<ChangePolicyCommand, Result> ChangePolicy
+@inject ICommandHandler<SaveVatDirectRateCommand, Result<Guid>> SaveRate
+@inject ICommandHandler<SetVatDirectRateActiveCommand, Result> SetRateActive
+@inject Authorizer Authorizer
+@inject ToastService Toasts
+@inject IShellService Shell
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.Options</h1>
+            <div class="sb-subtitle">@UiText.OptionsSubtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_settings is null)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else
+    {
+        <section class="sb-card">
+            <h2>@UiText.BusinessProfile</h2>
+            <div class="sb-form-grid sb-form-grid-3">
+                <SbFormField Label="@UiText.Sectors" Required="true" Class="sb-span-3">
+                    <div class="sb-checks">
+                        @foreach (var sector in PolicyTexts.AllSectors)
+                        {
+                            <label class="sb-check">
+                                <input type="checkbox" disabled="@(!_canChange)" checked="@_sectors.HasFlag(sector)" @onchange="e => ToggleSector(sector, e)" />
+                                @PolicyTexts.Sector(sector)
+                            </label>
+                        }
+                    </div>
+                </SbFormField>
+                <SbFormField Label="@UiText.AccountingCurrency" Hint="@UiText.CurrencyHint">
+                    <input readonly value="@_settings.AccountingCurrency" />
+                </SbFormField>
+                <SbFormField Label="@UiText.Regime">
+                    <input readonly value="@_settings.RegimeCode" />
+                </SbFormField>
+                <SbFormField Label="@UiText.AccountingStart">
+                    <input readonly value="@SbFormat.Date(_settings.AccountingStartDate)" />
+                </SbFormField>
+                <SbFormField Label="@UiText.QuantityDecimals">
+                    <select disabled="@(!_canChange)" @bind="_quantityDecimals">@DecimalOptions</select>
+                </SbFormField>
+                <SbFormField Label="@UiText.UnitPriceDecimals">
+                    <select disabled="@(!_canChange)" @bind="_unitPriceDecimals">@DecimalOptions</select>
+                </SbFormField>
+                <SbFormField Label="@UiText.ForeignAmountDecimals">
+                    <select disabled="@(!_canChange)" @bind="_foreignAmountDecimals">@DecimalOptions</select>
+                </SbFormField>
+            </div>
+            @if (_canChange)
+            {
+                <div class="sb-actions"><button class="sb-btn sb-btn-primary" @onclick="SaveProfileAsync">@UiText.Save</button></div>
+            }
+        </section>
+
+        <section class="sb-card">
+            <h2>@UiText.AccountingPolicies</h2>
+            <div class="sb-muted sb-mb">@string.Format(UiText.PoliciesHint, SbFormat.Date(_settings.ReferenceDate))</div>
+            <table class="sb-table">
+                <thead>
+                    <tr><th>@UiText.Setting</th><th>@UiText.CurrentValue</th><th>@UiText.History</th><th style="width:110px"></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var policy in _settings.Policies)
+                    {
+                        <tr class="@(policy.AppliesToSectors ? null : "sb-inactive")">
+                            <td>
+                                @PolicyTexts.Kind(policy.Kind)
+                                @if (policy.RequiresFiscalYearStart)
+                                {
+                                    <span class="sb-muted" title="@UiText.FiscalYearStartOnly"> ⓘ</span>
+                                }
+                            </td>
+                            <td class="sb-strong">
+                                @PolicyTexts.Value(policy.Kind, policy.CurrentValue)
+                                @if (!policy.AppliesToSectors)
+                                {
+                                    <span class="sb-muted"> · @UiText.NotForSectors</span>
+                                }
+                            </td>
+                            <td class="sb-muted">
+                                @foreach (var entry in policy.History)
+                                {
+                                    <div>@SbFormat.Date(entry.EffectiveFrom): @PolicyTexts.Value(entry.Kind, entry.Value)</div>
+                                }
+                            </td>
+                            <td>
+                                @if (_canChange)
+                                {
+                                    <button class="sb-btn" @onclick="() => OpenPolicy(policy)">@UiText.Change</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="sb-card">
+            <div class="sb-section-header">
+                <h2>@UiText.VatDirectRates</h2>
+                @if (_canChange)
+                {
+                    <button class="sb-btn" @onclick="() => OpenRate(null)">@UiText.AddRateGroup</button>
+                }
+            </div>
+            <div class="sb-muted sb-mb">@UiText.VatDirectRatesHint</div>
+            @if (_settings.VatDirectRates.Count == 0)
+            {
+                <SbEmptyState Title="@UiText.NoRateGroups" Text="@UiText.NoRateGroupsDetail" Icon="tax" />
+            }
+            else
+            {
+                <table class="sb-table">
+                    <thead>
+                        <tr><th>@UiText.Code</th><th>@UiText.RateGroupName</th><th class="num">@UiText.RatePercent</th><th>@UiText.EffectiveFrom</th><th>@UiText.EffectiveTo</th><th>@UiText.Status</th><th style="width:170px"></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rate in _settings.VatDirectRates)
+                        {
+                            <tr class="@(rate.IsActive ? null : "sb-inactive")">
+                                <td>@rate.Code</td>
+                                <td>@rate.Name</td>
+                                <td class="num">@rate.RatePercent.ToString("0.##", SbFormat.Culture)%</td>
+                                <td>@SbFormat.Date(rate.EffectiveFrom)</td>
+                                <td>@(rate.EffectiveTo is { } to ? SbFormat.Date(to) : "—")</td>
+                                <td>@(rate.IsActive ? UiText.InUseStatus : UiText.Inactive)</td>
+                                <td>
+                                    @if (_canChange)
+                                    {
+                                        <button class="sb-btn" @onclick="() => OpenRate(rate)">@UiText.Edit</button>
+                                        <button class="sb-btn" @onclick="() => ToggleRateAsync(rate)">@(rate.IsActive ? UiText.Deactivate : UiText.Reactivate)</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_policyOpen" Title="@(_policy is null ? null : PolicyTexts.Kind(_policy.Kind))" Width="480px">
+    <ChildContent>
+        @if (_policy is not null)
+        {
+            <div class="sb-form-grid">
+                <SbFormField Label="@UiText.CurrentValue">
+                    <input readonly value="@PolicyTexts.Value(_policy.Kind, _policy.CurrentValue)" />
+                </SbFormField>
+                <SbFormField Label="@UiText.NewValue" Required="true">
+                    <select @bind="_policyValue">
+                        @foreach (var option in PolicyTexts.Options(_policy.Kind))
+                        {
+                            <option value="@option.Value">@option.Label</option>
+                        }
+                    </select>
+                </SbFormField>
+                <SbFormField Label="@UiText.EffectiveFrom" Required="true" Hint="@(_policy.RequiresFiscalYearStart ? UiText.FiscalYearStartOnly : null)">
+                    <input type="date" @bind="_policyDate" />
+                </SbFormField>
+                <SbFormField Label="@UiText.Note">
+                    <input @bind="_policyNote" maxlength="500" />
+                </SbFormField>
+                @if (_formError is not null)
+                {
+                    <div class="sb-field-error">@_formError</div>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <button class="sb-btn" @onclick="() => _policyOpen = false">@UiText.Cancel</button>
+        <button class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SavePolicyAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+<SbDialog @bind-IsOpen="_rateOpen" Title="@(_rate is null ? UiText.AddRateGroup : UiText.EditRateGroup)" Width="520px">
+    <ChildContent>
+        <div class="sb-form-grid sb-form-grid-2">
+            <SbFormField Label="@UiText.Code" Required="true">
+                <input @bind="_rateCode" maxlength="20" readonly="@(_rate is not null)" />
+            </SbFormField>
+            <SbFormField Label="@UiText.RatePercent" Required="true">
+                <input type="number" step="0.01" min="0" max="100" @bind="_ratePercent" />
+            </SbFormField>
+            <SbFormField Label="@UiText.RateGroupName" Required="true" Class="sb-span-2">
+                <input @bind="_rateName" maxlength="255" />
+            </SbFormField>
+            <SbFormField Label="@UiText.EffectiveFrom" Required="true">
+                <input type="date" @bind="_rateFrom" />
+            </SbFormField>
+            <SbFormField Label="@UiText.EffectiveTo">
+                <input type="date" @bind="_rateTo" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Note" Class="sb-span-2">
+                <input @bind="_rateNote" maxlength="500" />
+            </SbFormField>
+            @if (_formError is not null)
+            {
+                <div class="sb-field-error sb-span-2">@_formError</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button class="sb-btn" @onclick="() => _rateOpen = false">@UiText.Cancel</button>
+        <button class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveRateAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private BusinessSettingsDto? _settings;
+    private string? _error;
+    private bool _canChange;
+    private bool _saving;
+    private string? _formError;
+
+    private BusinessSector _sectors;
+    private int _quantityDecimals;
+    private int _unitPriceDecimals;
+    private int _foreignAmountDecimals;
+
+    private bool _policyOpen;
+    private PolicyStateDto? _policy;
+    private string _policyValue = string.Empty;
+    private DateOnly _policyDate;
+    private string? _policyNote;
+
+    private bool _rateOpen;
+    private VatDirectRateDto? _rate;
+    private string _rateCode = string.Empty;
+    private string _rateName = string.Empty;
+    private decimal _ratePercent;
+    private DateOnly _rateFrom;
+    private DateOnly? _rateTo;
+    private string? _rateNote;
+
+    private static RenderFragment DecimalOptions => builder =>
+    {
+        for (var i = 0; i <= 6; i++)
+        {
+            builder.OpenElement(0, "option");
+            builder.AddAttribute(1, "value", i.ToString(CultureInfo.InvariantCulture));
+            builder.AddContent(2, i);
+            builder.CloseElement();
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canChange = Authorizer.Require(PermissionCodes.PolicyChange) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await GetSettings.HandleAsync(new GetBusinessSettingsQuery());
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _settings = result.Value;
+        _sectors = _settings.Sectors;
+        _quantityDecimals = _settings.QuantityDecimals;
+        _unitPriceDecimals = _settings.UnitPriceDecimals;
+        _foreignAmountDecimals = _settings.ForeignAmountDecimals;
+    }
+
+    private void ToggleSector(BusinessSector sector, ChangeEventArgs e) =>
+        _sectors = e.Value is true ? _sectors | sector : _sectors & ~sector;
+
+    private async Task SaveProfileAsync()
+    {
+        var result = await UpdateProfile.HandleAsync(new UpdateBusinessProfileCommand(_sectors, _quantityDecimals, _unitPriceDecimals, _foreignAmountDecimals));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        Toasts.Show(UiText.Saved, ToastKind.Success);
+        await Shell.RefreshDatasetAsync();
+        await LoadAsync();
+    }
+
+    private void OpenPolicy(PolicyStateDto policy)
+    {
+        _policy = policy;
+        _policyValue = policy.CurrentValue ?? PolicyTexts.Options(policy.Kind)[0].Value;
+        _policyDate = SuggestedDate(policy);
+        _policyNote = null;
+        _formError = null;
+        _policyOpen = true;
+    }
+
+    /// <summary>Start of the next fiscal year for consistency-bound policies, otherwise the day after the lock date or today.</summary>
+    private DateOnly SuggestedDate(PolicyStateDto policy)
+    {
+        var settings = _settings!;
+        var reference = settings.LockDate is { } locked && locked >= settings.ReferenceDate ? locked.AddDays(1) : settings.ReferenceDate;
+        if (reference < settings.AccountingStartDate)
+        {
+            reference = settings.AccountingStartDate;
+        }
+
+        return policy.RequiresFiscalYearStart
+            ? FiscalYear.Containing(reference, settings.FiscalYearStartMonth).End.AddDays(1)
+            : reference;
+    }
+
+    private async Task SavePolicyAsync()
+    {
+        _saving = true;
+        try
+        {
+            var result = await ChangePolicy.HandleAsync(new ChangePolicyCommand(_policy!.Kind, _policyValue, _policyDate, _policyNote));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            _policyOpen = false;
+            Toasts.Show(UiText.Saved, ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void OpenRate(VatDirectRateDto? rate)
+    {
+        _rate = rate;
+        _rateCode = rate?.Code ?? string.Empty;
+        _rateName = rate?.Name ?? string.Empty;
+        _ratePercent = rate?.RatePercent ?? 0;
+        _rateFrom = rate?.EffectiveFrom ?? _settings!.AccountingStartDate;
+        _rateTo = rate?.EffectiveTo;
+        _rateNote = rate?.Note;
+        _formError = null;
+        _rateOpen = true;
+    }
+
+    private async Task SaveRateAsync()
+    {
+        _saving = true;
+        try
+        {
+            var result = await SaveRate.HandleAsync(new SaveVatDirectRateCommand(_rate?.Id, _rateCode, _rateName, _ratePercent, _rateFrom, _rateTo, _rateNote, _rate?.RowVersion ?? 0));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            _rateOpen = false;
+            Toasts.Show(UiText.Saved, ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ToggleRateAsync(VatDirectRateDto rate)
+    {
+        var result = await SetRateActive.HandleAsync(new SetVatDirectRateActiveCommand(rate.Id, !rate.IsActive));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        await LoadAsync();
+    }
+}

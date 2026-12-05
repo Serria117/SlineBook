@@ -5,6 +5,8 @@ using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Master;
+using SlineBook.Domain.Policies;
+using SlineBook.Regimes.Catalog;
 using PermissionCodes = SlineBook.Domain.Security.Permissions;
 
 namespace SlineBook.Application.Datasets;
@@ -12,14 +14,16 @@ namespace SlineBook.Application.Datasets;
 /// <summary>Step 1 of opening a dataset: does its database need an upgrade?</summary>
 public sealed record CheckDatasetUpgradeQuery(Guid DatasetId);
 
-public sealed record DatasetUpgradeInfo(Guid DatasetId, string Alias, string DatabaseName, IReadOnlyList<string> PendingMigrations)
+/// <param name="NewPackageVersion">Newer regime package version available for the dataset, or null.</param>
+public sealed record DatasetUpgradeInfo(Guid DatasetId, string Alias, string DatabaseName, IReadOnlyList<string> PendingMigrations, string? NewPackageVersion = null)
 {
-    public bool UpgradeRequired => PendingMigrations.Count > 0;
+    public bool UpgradeRequired => PendingMigrations.Count > 0 || NewPackageVersion is not null;
 }
 
 public sealed class CheckDatasetUpgradeHandler(
     IMasterDbContextFactory dbFactory,
     IDatasetDatabaseManager databases,
+    IRegimeCatalog regimes,
     ICurrentSession session) : IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>>
 {
     public async Task<Result<DatasetUpgradeInfo>> HandleAsync(CheckDatasetUpgradeQuery query, CancellationToken cancellationToken = default)
@@ -32,7 +36,9 @@ public sealed class CheckDatasetUpgradeHandler(
 
         var dataset = access.Value.Dataset;
         var pending = await databases.GetPendingMigrationsAsync(dataset.DatabaseName, cancellationToken);
-        return Result.Success(new DatasetUpgradeInfo(dataset.Id, dataset.Alias, dataset.DatabaseName, pending));
+        var package = regimes.Find(dataset.RegimeCode);
+        var newVersion = package is not null && PackageVersions.IsNewer(package.Version, dataset.RegimeVersion) ? package.Version : null;
+        return Result.Success(new DatasetUpgradeInfo(dataset.Id, dataset.Alias, dataset.DatabaseName, pending, newVersion));
     }
 }
 
@@ -42,7 +48,10 @@ public sealed record UpgradeDatasetCommand(Guid DatasetId);
 public sealed class UpgradeDatasetHandler(
     IMasterDbContextFactory dbFactory,
     IDatasetDatabaseManager databases,
-    ICurrentSession session) : ICommandHandler<UpgradeDatasetCommand, Result>
+    IDatasetSeeder seeder,
+    IRegimeCatalog regimes,
+    ICurrentSession session,
+    IClock clock) : ICommandHandler<UpgradeDatasetCommand, Result>
 {
     public async Task<Result> HandleAsync(UpgradeDatasetCommand command, CancellationToken cancellationToken = default)
     {
@@ -57,7 +66,33 @@ public sealed class UpgradeDatasetHandler(
             return Result.Failure(new Error("auth.forbidden", AppMessages.Forbidden));
         }
 
-        await databases.MigrateAsync(access.Value.Dataset.DatabaseName, cancellationToken);
+        var dataset = access.Value.Dataset;
+        await databases.MigrateAsync(dataset.DatabaseName, cancellationToken);
+
+        // Datasets created before P3 get their chart of accounts here; newer package versions add accounts.
+        var package = regimes.Find(dataset.RegimeCode);
+        if (package is null)
+        {
+            return Result.Success();
+        }
+
+        var targetVersion = PackageVersions.IsNewer(package.Version, dataset.RegimeVersion) ? package.Version : dataset.RegimeVersion;
+        var policies = new InitialPolicies(Sectors: dataset.Sectors, VatMethod: dataset.VatMethod);
+        await seeder.UpgradeAsync(
+            dataset.DatabaseName,
+            new DatasetSeedOptions(dataset.RegimeCode, package.Version, dataset.AccountingStartDate, dataset.FiscalYearStartMonth, false, policies),
+            cancellationToken);
+
+        if (targetVersion != dataset.RegimeVersion)
+        {
+            await using var db = dbFactory.Create();
+            var saved = await db.Datasets.SingleAsync(d => d.Id == dataset.Id, cancellationToken);
+            saved.SetRegimeVersion(targetVersion);
+            saved.UpdatedAt = clock.Now;
+            saved.UpdatedBy = session.User?.UserName;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         return Result.Success();
     }
 }
@@ -99,7 +134,11 @@ public sealed class OpenDatasetHandler(
             dataset.RegimeVersion,
             dataset.AccountingStartDate,
             fiscalYear,
-            permissions));
+            permissions)
+        {
+            Sectors = dataset.Sectors,
+            FiscalYearStartMonth = dataset.FiscalYearStartMonth,
+        });
     }
 }
 

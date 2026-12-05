@@ -494,3 +494,7 @@ artifacts/
 
 # Temporary test credentials written by tools/SlineBook.DevTool (never commit)
 login.json
+
+# Embedded regime packages (not NuGet packages)
+!src/SlineBook.Regimes/Packages/
+!src/SlineBook.Regimes/Packages/*.json
