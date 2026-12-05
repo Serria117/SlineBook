@@ -16,7 +16,7 @@ Phần mềm kế toán desktop đa doanh nghiệp cho doanh nghiệp vừa và 
 pwsh -File scripts/dev.ps1
 ```
 
-Menu gồm: build, chạy app, test nhanh/đầy đủ, thêm/liệt kê/xóa migration, xuất script SQL, publish bản Windows x64, clean, mở thư mục log, thiết lập PostgreSQL. Có thể gọi thẳng một lệnh, ví dụ `pwsh -File scripts/dev.ps1 test-all`.
+Menu gồm: build, chạy app, chuẩn bị dữ liệu test (`dev-setup`: tạo `sline_master`, tài khoản `admin` với mật khẩu ngẫu nhiên ghi vào `login.json` đã gitignore, và lưu sẵn hồ sơ kết nối), test nhanh/đầy đủ, thêm/liệt kê/xóa migration, xuất script SQL, publish bản Windows x64, clean, mở thư mục log, thiết lập PostgreSQL. Có thể gọi thẳng một lệnh, ví dụ `pwsh -File scripts/dev.ps1 test-all`.
 
 ## Thiết lập PostgreSQL cho dev/test (một lần)
 

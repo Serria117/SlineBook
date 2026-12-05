@@ -136,6 +136,11 @@ $Actions = [ordered]@{
             New-Item -ItemType Directory -Force $logs | Out-Null
             Invoke-Item $logs
         } }
+    'dev-setup' = @{ Label = 'Chuẩn bị dữ liệu test: sline_master + tài khoản admin (ghi login.json)'; Run = {
+            Use-TestDatabase
+            $tool = Join-Path $Root 'tools/SlineBook.DevTool/SlineBook.DevTool.csproj'
+            Invoke-Step 'Dev setup' { dotnet run --project $tool -- setup (Join-Path $Root 'login.json') }
+        } }
     'setup-pg' = @{ Label = 'Thiết lập PostgreSQL cho dev/test (role + SLINEBOOK_TEST_PG)'; Run = {
             & (Join-Path $PSScriptRoot 'setup-dev-postgres.ps1')
         } }

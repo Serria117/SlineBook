@@ -491,3 +491,6 @@ SlineBook_mockups.zip
 
 # Local build/publish output of scripts/dev.ps1
 artifacts/
+
+# Temporary test credentials written by tools/SlineBook.DevTool (never commit)
+login.json
