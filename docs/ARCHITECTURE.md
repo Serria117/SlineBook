@@ -127,3 +127,30 @@ Mở lại một key đang có thì chỉ kích hoạt tab đó. Component gọi
 Token màu, bo góc, font ở `SlineBook.UI/wwwroot/css/sb-tokens.css` (Blazor) và `SlineBook.Desktop/Themes/Tokens.xaml` (WPF), cùng giá trị. Component dùng chung: `SbDataGrid` (ảo hóa, sắp xếp, chọn nhiều), `SbTree`, `SbToolbar`, `SbFormField`, `SbBadge`, `SbDialog`, `SbEmptyState`, toast. Trang **Mẫu giao diện** (chỉ bản Debug) trình diễn các component với 10.000 dòng.
 
 ## 7. Phân hệ Danh mục đối tượng _(P4)_
+
+### 7.1 Dữ liệu (CSDL bộ dữ liệu)
+
+| Bảng | Nội dung |
+|---|---|
+| `partner` | Đối tượng: mã (duy nhất không phân biệt hoa thường qua cột `code_normalized`), loại Tổ chức/Cá nhân, tên, MST, mã ĐVQHNS, địa chỉ, tỉnh, phường/xã, liên lạc, ghi chú, đang theo dõi, `search_text` (không dấu, để tìm kiếm) |
+| `partner_role` | Vai trò Khách hàng / Nhà cung cấp / Nhân viên (duy nhất theo đối tượng + vai trò): nhóm, TK công nợ, hạn nợ, hạn mức, nhân viên phụ trách. `null` = kế thừa từ nhóm |
+| `partner_group` | Nhóm KH hoặc NCC, tối đa 3 cấp, mã duy nhất theo loại; mặc định TK công nợ, hạn nợ, hạn mức |
+| `partner_contact`, `partner_bank_account`, `partner_delivery_address` | Bảng con, thay toàn bộ khi lưu form |
+| `code_sequence` | Mã tự sinh: KH + 5 số, NCC + 4 số, NV + 4 số (sửa ở Tùy chọn) |
+| `saved_filter` | Bộ lọc đã lưu của từng người dùng (JSON) |
+| view `v_partner_role_effective` | Giá trị hiệu lực của từng vai trò cho truy vấn SQL/báo cáo |
+
+Giá trị hiệu lực = giá trị riêng ?? mặc định của nhóm ?? mặc định hệ thống (TK 131 cho khách hàng, 331 cho nhà cung cấp; nhân viên chưa có, xem ADR-028). Cùng quy tắc ở `EffectiveRoleSettings` (C#) và view; test so sánh hai bên.
+
+### 7.2 Quy tắc
+
+- **Sinh mã:** form gợi ý mã kế tiếp theo vai trò được tích đầu tiên. Người dùng không sửa mã thì số được lấy trong transaction lúc lưu (`SELECT … FOR UPDATE` trên `code_sequence`), nên lưu đồng thời không trùng số. Mã gõ tay đúng mẫu tiền tố thì đẩy số tiếp theo qua nó; trùng thì báo kèm mã gợi ý mới.
+- **Khóa mã:** `IPartnerUsageChecker` cộng số tham chiếu từ mọi `IPartnerReferenceSource` đã đăng ký. Mỗi phân hệ chứng từ sau này đăng ký nguồn của mình; P4 chưa có nguồn nào. Có tham chiếu thì không đổi mã, không xóa, chỉ ngừng theo dõi. Gộp đối tượng gọi `ReassignAsync` của từng nguồn rồi ngừng theo dõi đối tượng bị gộp.
+- **MST:** kiểm tra định dạng luôn bật; số kiểm tra (`TaxCodeChecksum`) tắt mặc định (`TaxCodeOptions.ChecksumEnabled`). Trùng MST chỉ cảnh báo, người dùng xác nhận thì vẫn lưu. `ITaxCodeLookupService` mới là bản stub.
+- **TK công nợ** phải có và đang sử dụng trong hệ thống tài khoản của bộ dữ liệu.
+- **Đổi mặc định của nhóm:** "Chỉ áp dụng cho đối tượng mới" chép giá trị cũ vào các đối tượng đang kế thừa trước khi đổi; "Cập nhật cả N đối tượng" chỉ đổi nhóm.
+- **Danh mục dùng chung** (đơn vị hành chính, ngân hàng) ở master, nạp từ CSV chủ dự án cung cấp bằng DevTool (`import-admin-units`, `import-banks`). Khi chưa nạp, form cho nhập mã tỉnh/phường và tên ngân hàng tự do.
+
+### 7.3 Màn hình
+
+Khách hàng, Nhà cung cấp, Nhân viên dùng chung `PartnerList` (lọc theo vai trò): cây nhóm kèm số lượng, bộ lọc đã lưu, lưới phân trang phía server, thẻ tóm tắt bên phải (ẩn khi cửa sổ hẹp). Form đối tượng mở trong tab `partner:{id}`. Nhóm KH/NCC có panel sửa và hộp chọn cách áp dụng. Nhập/xuất Excel dùng một mẫu cột; nhập có chạy thử, báo lỗi từng dòng và file báo cáo lỗi; còn lỗi thì không ghi dòng nào. Các tab nghe `PartnerEvents` để tự tải lại khi danh mục đổi ở tab khác.

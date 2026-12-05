@@ -1,0 +1,70 @@
+@* Summary card of the selected partner (right panel of mockups 06/07). Debt and recent vouchers stay empty until the voucher modules exist. *@
+@using SlineBook.Application.Partners
+@using SlineBook.Domain.Partners
+
+@if (Partner is null)
+{
+    <SbEmptyState Title="@UiText.NoData" Icon="users" />
+}
+else
+{
+    var role = Partner.Roles.FirstOrDefault(r => r.Role == Role) ?? Partner.Roles.FirstOrDefault();
+    var contact = Partner.Contacts.FirstOrDefault();
+    <div class="sb-summary">
+        <div class="sb-muted">@Partner.Code · @PartnerTexts.Kind(Partner.Kind)</div>
+        <div class="sb-summary-title">@Partner.Info.Name</div>
+        <div class="sb-summary-roles">
+            @foreach (var r in Partner.Roles)
+            {
+                <span class="sb-badge sb-badge-muted">@PartnerTexts.Role(r.Role)</span>
+            }
+            @if (!Partner.IsActive)
+            {
+                <span class="sb-badge sb-badge-warning">@UiText.Inactive2</span>
+            }
+            <button class="sb-btn sb-btn-sm" @onclick="OnEdit">@UiText.Edit</button>
+        </div>
+        @if (Partner.Info.TaxCode is not null)
+        {
+            <div>MST @Partner.Info.TaxCode</div>
+        }
+        @if (Partner.Info.Address is not null)
+        {
+            <div class="sb-muted">@Partner.Info.Address</div>
+        }
+        @if (contact is not null)
+        {
+            <div class="sb-muted">@string.Join(" · ", new[] { contact.FullName, contact.Position, contact.Phone }.Where(v => !string.IsNullOrEmpty(v)))</div>
+        }
+        else if (Partner.Info.Phone is not null)
+        {
+            <div class="sb-muted">@Partner.Info.Phone</div>
+        }
+
+        @if (role is not null && role.Role != PartnerRoleType.Employee)
+        {
+            <section class="sb-card sb-summary-card">
+                <div class="sb-kpi-label">@(role.Role == PartnerRoleType.Supplier ? UiText.Payables : UiText.Receivables) · TK @role.Effective.AccountCode</div>
+                <div class="sb-kpi-value sb-muted">—</div>
+                <div class="sb-muted">
+                    @UiText.CreditLimit @(role.Effective.CreditLimit?.ToString("N0", SbFormat.Culture) ?? "—")
+                    · @UiText.PaymentTerm.ToLowerInvariant() @(role.Effective.PaymentTermDays is int d ? $"{d} {UiText.DaysSuffix}" : "—")
+                </div>
+                <div class="sb-muted sb-small">@UiText.NoDataYetDetail</div>
+            </section>
+        }
+
+        <section class="sb-card sb-summary-card">
+            <div class="sb-section-header">@UiText.RecentVouchers</div>
+            <div class="sb-muted">@UiText.NoDataYet</div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public PartnerDetailDto? Partner { get; set; }
+
+    [Parameter] public PartnerRoleType Role { get; set; }
+
+    [Parameter] public EventCallback OnEdit { get; set; }
+}

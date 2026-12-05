@@ -174,6 +174,36 @@ public sealed class ShellService(
     public Task<bool> ConfirmAsync(string message, string? title = null) =>
         OnUiAsync(() => Task.FromResult(Confirm(message, title ?? UiText.ConfirmTitle)));
 
+    public Task<string?> SaveFileAsync(string suggestedName, byte[] content, string filter = "Excel (*.xlsx)|*.xlsx") => OnUiAsync(async () =>
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = suggestedName, Filter = filter, AddExtension = true, OverwritePrompt = true };
+        if (dialog.ShowDialog(_owner) != true)
+        {
+            return null;
+        }
+
+        await File.WriteAllBytesAsync(dialog.FileName, content);
+        return (string?)dialog.FileName;
+    });
+
+    public Task<PickedFile?> PickFileAsync(string filter = "Excel (*.xlsx)|*.xlsx") => OnUiAsync(async () =>
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = filter, CheckFileExists = true, Multiselect = false };
+        if (dialog.ShowDialog(_owner) != true)
+        {
+            return null;
+        }
+
+        // Excel keeps an open workbook locked for writing only, so a shared read works while it is open.
+        await using var stream = new FileStream(dialog.FileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        return (PickedFile?)new PickedFile(Path.GetFileName(dialog.FileName), buffer.ToArray());
+    });
+
+    public void OpenFile(string path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+
     public void OpenCommandPalette() => OnUi(() => CommandPaletteRequested?.Invoke(this, EventArgs.Empty));
 
     private async Task<bool> CloseTabCoreAsync(string key)

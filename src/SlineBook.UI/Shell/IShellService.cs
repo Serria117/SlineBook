@@ -40,4 +40,15 @@ public interface IShellService
     /// Open tabs are kept.
     /// </summary>
     Task RefreshDatasetAsync();
+
+    /// <summary>Asks where to save a file (Windows "Save as" dialog) and writes it; returns the path, or null when cancelled.</summary>
+    Task<string?> SaveFileAsync(string suggestedName, byte[] content, string filter = "Excel (*.xlsx)|*.xlsx");
+
+    /// <summary>Asks for a file to open (Windows "Open" dialog); returns its name and content, or null when cancelled.</summary>
+    Task<PickedFile?> PickFileAsync(string filter = "Excel (*.xlsx)|*.xlsx");
+
+    /// <summary>Opens a saved file with its default application (e.g. an error report in Excel).</summary>
+    void OpenFile(string path);
 }
+
+public sealed record PickedFile(string Name, byte[] Content);

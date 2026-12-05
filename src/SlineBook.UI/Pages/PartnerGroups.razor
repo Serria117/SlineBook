@@ -1,0 +1,391 @@
+@* "Nhóm khách hàng, nhà cung cấp" (mockup 09): tree grid per role type, edit panel, apply-mode choice when defaults change. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Partners
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Partners
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListPartnerGroupsQuery, Result<PartnerGroupTree>> ListGroups
+@inject IQueryHandler<PreviewGroupDefaultsChangeQuery, Result<GroupDefaultsChangePreview>> Preview
+@inject ICommandHandler<SavePartnerGroupCommand, Result<PartnerGroupDto>> SaveGroup
+@inject ICommandHandler<SetPartnerGroupActiveCommand, Result> SetActive
+@inject ICommandHandler<DeletePartnerGroupCommand, Result> DeleteGroup
+@inject IQueryHandler<GetPartnerLookupsQuery, Result<PartnerLookups>> GetLookups
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+@inject ShortcutService Shortcuts
+@inject PartnerEvents Events
+@implements IDisposable
+
+<div class="sb-split">
+    <div class="sb-split-main">
+        <div class="sb-command-bar">
+            <div class="sb-segmented">
+                <button class="@(_role == PartnerRoleType.Customer ? "active" : null)" @onclick="() => SwitchAsync(PartnerRoleType.Customer)">@UiText.CustomerGroups (@_counts.GetValueOrDefault(PartnerRoleType.Customer))</button>
+                <button class="@(_role == PartnerRoleType.Supplier ? "active" : null)" @onclick="() => SwitchAsync(PartnerRoleType.Supplier)">@UiText.SupplierGroups (@_counts.GetValueOrDefault(PartnerRoleType.Supplier))</button>
+            </div>
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@UiText.AddGroup" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canManage)" OnClick="() => StartNew(null)" />
+            <SbToolbarButton Text="@UiText.AddSubgroup" Disabled="@(!_canManage || _selected is null || _selected.Level >= PartnerGroup.MaxLevel)" OnClick="() => StartNew(_selected)" />
+            <SbToolbarButton Text="@(_selected?.IsActive == false ? UiText.ResumeTracking : UiText.StopTracking)" Disabled="@(!_canManage || _selected is null)" OnClick="ToggleActiveAsync" />
+            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(!_canManage || _selected is null)" OnClick="DeleteAsync" />
+            <span class="sb-toolbar-spacer"></span>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </div>
+
+        @if (_rows.Count == 0 && !_loading)
+        {
+            <SbEmptyState Title="@UiText.NoGroups" Text="@UiText.NoGroupsDetail" Icon="folder" />
+        }
+        else
+        {
+            <div class="sb-table-wrap">
+                <table class="sb-table sb-select-table">
+                    <thead>
+                        <tr>
+                            <th style="width:130px">@UiText.GroupCode</th>
+                            <th>@UiText.GroupName</th>
+                            <th style="width:100px" class="num">@UiText.MemberCount</th>
+                            <th style="width:100px">@UiText.DebtAccount</th>
+                            <th style="width:90px" class="num">@UiText.PaymentTerm</th>
+                            <th style="width:140px" class="num">@UiText.CreditLimit</th>
+                            <th style="width:120px">@UiText.Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _rows)
+                        {
+                            <tr class="@(row.Group.Id == _selected?.Id ? "selected" : null)" @onclick="() => Select(row.Group)">
+                                <td><span style="padding-left:@((row.Group.Level - 1) * 16)px">@row.Group.Code</span></td>
+                                <td class="@(row.Group.Level == 1 ? "sb-strong" : null)">@row.Group.Name</td>
+                                <td class="num">@row.Members.ToString("N0", SbFormat.Culture)</td>
+                                <td>@(row.Group.DefaultAccountCode ?? EffectiveRoleSettings.SystemDefaultAccount(_role))</td>
+                                <td class="num">@row.Group.DefaultPaymentTermDays</td>
+                                <td class="num">@row.Group.DefaultCreditLimit?.ToString("N0", SbFormat.Culture)</td>
+                                <td><span class="sb-badge @(row.Group.IsActive ? "sb-badge-success" : "sb-badge-muted")">@(row.Group.IsActive ? UiText.InUseStatus : UiText.Inactive)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="sb-muted sb-small sb-pad">@UiText.GroupLevelsHint</div>
+        }
+    </div>
+
+    <aside class="sb-detail-panel">
+        @if (_form is null)
+        {
+            <div class="sb-muted">@UiText.SelectGroupHint</div>
+        }
+        else
+        {
+            <section class="sb-card">
+                <div class="sb-section-header">@(_form.Id is null ? UiText.NewGroup : $"{UiText.Editing} · {_form.OriginalCode}")</div>
+                <SbFormField Label="@UiText.GroupCode" Required="true">
+                    <input @bind="_form.Code" @bind:event="oninput" maxlength="20" />
+                </SbFormField>
+                <SbFormField Label="@UiText.ParentGroup">
+                    <select @bind="_form.ParentId">
+                        <option value="">@UiText.None</option>
+                        @foreach (var g in _groups.Where(g => g.Id != _form.Id && g.Level < PartnerGroup.MaxLevel && !IsUnder(g, _form.Id)))
+                        {
+                            <option value="@g.Id">@(new string(' ', (g.Level - 1) * 3))@g.Code · @g.Name</option>
+                        }
+                    </select>
+                </SbFormField>
+                <SbFormField Label="@UiText.GroupName" Required="true">
+                    <input @bind="_form.Name" @bind:event="oninput" maxlength="200" />
+                </SbFormField>
+
+                <div class="sb-section-header sb-mt">@UiText.GroupDefaultsFor</div>
+                <SbFormField Label="@(_role == PartnerRoleType.Supplier ? UiText.PayableAccount : UiText.ReceivableAccount)"
+                             Hint="@string.Format(UiText.InheritSystem, EffectiveRoleSettings.SystemDefaultAccount(_role))">
+                    <input list="sb-group-accounts" @bind="_form.AccountCode" @bind:after="PreviewAsync" maxlength="20" placeholder="@EffectiveRoleSettings.SystemDefaultAccount(_role)" />
+                </SbFormField>
+                <div class="sb-form-grid sb-form-grid-2">
+                    <SbFormField Label="@UiText.TermDays">
+                        <input type="number" min="0" max="3650" @bind="_form.PaymentTermDays" @bind:after="PreviewAsync" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.CreditLimit">
+                        <input type="number" min="0" step="1000" @bind="_form.CreditLimit" @bind:after="PreviewAsync" />
+                    </SbFormField>
+                </div>
+
+                @if (_preview is { Changed: true } preview && _form.Id is not null)
+                {
+                    <div class="sb-apply-box">
+                        @foreach (var change in preview.Changes)
+                        {
+                            <div class="sb-strong">@change</div>
+                        }
+                        <label class="sb-check sb-block"><input type="radio" name="apply" checked="@(_applyMode == GroupDefaultsApplyMode.NewPartnersOnly)" @onchange="() => _applyMode = GroupDefaultsApplyMode.NewPartnersOnly" /> @UiText.ApplyNewOnly</label>
+                        <label class="sb-check sb-block"><input type="radio" name="apply" checked="@(_applyMode == GroupDefaultsApplyMode.AllInheriting)" @onchange="() => _applyMode = GroupDefaultsApplyMode.AllInheriting" /> @string.Format(UiText.ApplyAll, preview.Members, preview.Overridden)</label>
+                    </div>
+                }
+
+                @if (_formError is not null)
+                {
+                    <div class="sb-field-error">@_formError</div>
+                }
+                <div class="sb-actions sb-mt">
+                    <button class="sb-btn" @onclick="Cancel">@UiText.Cancel</button>
+                    <button class="sb-btn sb-btn-primary" disabled="@(_saving || !_canManage)" @onclick="SaveAsync">@UiText.SaveGroup</button>
+                </div>
+            </section>
+        }
+    </aside>
+</div>
+
+<datalist id="sb-group-accounts">
+    @foreach (var account in _accounts)
+    {
+        <option value="@account.Code">@account.Name</option>
+    }
+</datalist>
+
+@code {
+    private PartnerRoleType _role = PartnerRoleType.Customer;
+    private List<PartnerGroupDto> _groups = [];
+    private List<Row> _rows = [];
+    private Dictionary<PartnerRoleType, int> _counts = [];
+    private IReadOnlyList<LookupItem> _accounts = [];
+    private PartnerGroupDto? _selected;
+    private GroupForm? _form;
+    private GroupDefaultsChangePreview? _preview;
+    private GroupDefaultsApplyMode _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
+    private string? _formError;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _canManage;
+
+    private sealed record Row(PartnerGroupDto Group, int Members);
+
+    private sealed class GroupForm
+    {
+        public Guid? Id { get; init; }
+
+        public string OriginalCode { get; init; } = string.Empty;
+
+        public string Code { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public Guid? ParentId { get; set; }
+
+        public string? AccountCode { get; set; }
+
+        public int? PaymentTermDays { get; set; }
+
+        public decimal? CreditLimit { get; set; }
+
+        public uint RowVersion { get; init; }
+
+        public GroupDefaults Defaults => new(AccountCode, PaymentTermDays, CreditLimit);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.PartnerGroupManage) is null;
+        Shortcuts.Pressed += OnShortcut;
+        Events.Changed += OnChanged;
+        var lookups = await GetLookups.HandleAsync(new GetPartnerLookupsQuery());
+        _accounts = lookups.IsSuccess ? lookups.Value.Accounts : [];
+        await LoadAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(LoadAsync);
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        foreach (var role in new[] { PartnerRoleType.Customer, PartnerRoleType.Supplier })
+        {
+            var result = await ListGroups.HandleAsync(new ListPartnerGroupsQuery(role, ActivePartnersOnly: false));
+            if (result.IsFailure)
+            {
+                Toasts.Show(result.Error!.Message, ToastKind.Error);
+                continue;
+            }
+
+            _counts[role] = result.Value.Groups.Count;
+            if (role == _role)
+            {
+                _groups = result.Value.Groups.ToList();
+            }
+        }
+
+        _rows = [];
+        void Add(Guid? parent)
+        {
+            foreach (var g in _groups.Where(g => g.ParentId == parent))
+            {
+                _rows.Add(new Row(g, Subtree(g).Sum(x => x.MemberCount)));
+                Add(g.Id);
+            }
+        }
+
+        Add(null);
+        _selected = _selected is null ? null : _groups.FirstOrDefault(g => g.Id == _selected.Id);
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private IEnumerable<PartnerGroupDto> Subtree(PartnerGroupDto group) =>
+        _groups.Where(g => g.ParentId == group.Id).SelectMany(Subtree).Prepend(group);
+
+    private bool IsUnder(PartnerGroupDto candidate, Guid? ancestor)
+    {
+        for (var current = candidate; ancestor is not null && current.ParentId is { } parent; current = _groups.First(g => g.Id == parent))
+        {
+            if (parent == ancestor)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task SwitchAsync(PartnerRoleType role)
+    {
+        _role = role;
+        _selected = null;
+        _form = null;
+        await LoadAsync();
+    }
+
+    private void Select(PartnerGroupDto group)
+    {
+        _selected = group;
+        _form = new GroupForm
+        {
+            Id = group.Id,
+            OriginalCode = group.Code,
+            Code = group.Code,
+            Name = group.Name,
+            ParentId = group.ParentId,
+            AccountCode = group.DefaultAccountCode,
+            PaymentTermDays = group.DefaultPaymentTermDays,
+            CreditLimit = group.DefaultCreditLimit,
+            RowVersion = group.RowVersion,
+        };
+        _preview = null;
+        _formError = null;
+        _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
+    }
+
+    private void StartNew(PartnerGroupDto? parent)
+    {
+        if (!_canManage)
+        {
+            return;
+        }
+
+        _form = new GroupForm
+        {
+            ParentId = parent?.Id,
+            AccountCode = parent?.DefaultAccountCode,
+            PaymentTermDays = parent?.DefaultPaymentTermDays,
+            CreditLimit = parent?.DefaultCreditLimit,
+        };
+        _preview = null;
+        _formError = null;
+    }
+
+    private void Cancel()
+    {
+        _form = null;
+        _preview = null;
+    }
+
+    private async Task PreviewAsync()
+    {
+        if (_form?.Id is not { } id)
+        {
+            return;
+        }
+
+        var result = await Preview.HandleAsync(new PreviewGroupDefaultsChangeQuery(id, _form.Defaults));
+        _preview = result.IsSuccess ? result.Value : null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is null || _saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var result = await SaveGroup.HandleAsync(new SavePartnerGroupCommand(
+                _form.Id, _role, _form.Code, _form.Name, _form.ParentId, _form.Defaults, _applyMode, _form.RowVersion));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(UiText.GroupSaved, result.Value.Code), ToastKind.Success);
+            Events.Raise();
+            await LoadAsync();
+            Select(_groups.FirstOrDefault(g => g.Id == result.Value.Id) ?? result.Value);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        var result = await SetActive.HandleAsync(new SetPartnerGroupActiveCommand(_selected.Id, !_selected.IsActive));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        Events.Raise();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_selected is null || !await Shell.ConfirmAsync(string.Format(UiText.ConfirmDeleteGroup, $"{_selected.Code} – {_selected.Name}")))
+        {
+            return;
+        }
+
+        var result = await DeleteGroup.HandleAsync(new DeletePartnerGroupCommand(_selected.Id));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error, 6000);
+            return;
+        }
+
+        _selected = null;
+        _form = null;
+        Events.Raise();
+    }
+
+    private Task OnShortcut(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.New => InvokeAsync(() => StartNew(null)),
+        Shortcut.Save when _form is not null => InvokeAsync(SaveAsync),
+        Shortcut.Escape when _form is not null => InvokeAsync(Cancel),
+        _ => Task.CompletedTask,
+    };
+
+    public void Dispose()
+    {
+        Shortcuts.Pressed -= OnShortcut;
+        Events.Changed -= OnChanged;
+    }
+}

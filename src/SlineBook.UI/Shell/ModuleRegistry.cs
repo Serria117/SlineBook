@@ -70,23 +70,5 @@ public sealed class ModuleRegistry : IModuleRegistry
     }
 
     /// <summary>Lower-case, without diacritics ("Tiền mặt" → "tien mat", "Đ" → "d").</summary>
-    public static string Normalize(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var decomposed = value.Trim().ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(c);
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
+    public static string Normalize(string? value) => Domain.Common.SearchText.Normalize(value);
 }

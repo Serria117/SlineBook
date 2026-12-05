@@ -4,6 +4,7 @@ using SlineBook.Application.Accounts;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
+using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
 using SlineBook.Regimes.Catalog;
@@ -45,6 +46,36 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SaveVatDirectRateCommand, Result<Guid>>, SaveVatDirectRateHandler>();
         services.AddTransient<ICommandHandler<SetVatDirectRateActiveCommand, Result>, SetVatDirectRateActiveHandler>();
         services.AddScoped<IAccountingPolicies, AccountingPolicies>();
+
+        // Partner catalog (P4). Modules with vouchers register their IPartnerReferenceSource later.
+        services.AddSingleton(new TaxCodeOptions());
+        services.AddSingleton<ITaxCodeLookupService, StubTaxCodeLookupService>();
+        services.AddScoped<IPartnerUsageChecker, PartnerUsageChecker>();
+        services.AddTransient<IQueryHandler<ListPartnersQuery, Result<PagedResult<PartnerListItemDto>>>, ListPartnersHandler>();
+        services.AddTransient<IQueryHandler<GetPartnerQuery, Result<PartnerDetailDto>>, GetPartnerHandler>();
+        services.AddTransient<IQueryHandler<SuggestPartnerCodeQuery, Result<string>>, SuggestPartnerCodeHandler>();
+        services.AddTransient<IQueryHandler<ListPartnerGroupsQuery, Result<PartnerGroupTree>>, ListPartnerGroupsHandler>();
+        services.AddTransient<IQueryHandler<GetPartnerLookupsQuery, Result<PartnerLookups>>, GetPartnerLookupsHandler>();
+        services.AddTransient<IQueryHandler<ListWardsQuery, Result<IReadOnlyList<LookupItem>>>, ListWardsHandler>();
+        services.AddTransient<IQueryHandler<FindTaxCodeDuplicatesQuery, Result<TaxCodeCheckResult>>, FindTaxCodeDuplicatesHandler>();
+        services.AddTransient<IQueryHandler<LookupTaxCodeQuery, Result<TaxCodeInfo?>>, LookupTaxCodeHandler>();
+        services.AddTransient<ICommandHandler<SavePartnerCommand, Result<SavedPartner>>, SavePartnerHandler>();
+        services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
+        services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
+        services.AddTransient<ICommandHandler<MovePartnersToGroupCommand, Result<int>>, MovePartnersToGroupHandler>();
+        services.AddTransient<ICommandHandler<MergePartnersCommand, Result>, MergePartnersHandler>();
+        services.AddTransient<ICommandHandler<SavePartnerGroupCommand, Result<PartnerGroupDto>>, SavePartnerGroupHandler>();
+        services.AddTransient<IQueryHandler<PreviewGroupDefaultsChangeQuery, Result<GroupDefaultsChangePreview>>, PreviewGroupDefaultsChangeHandler>();
+        services.AddTransient<ICommandHandler<SetPartnerGroupActiveCommand, Result>, SetPartnerGroupActiveHandler>();
+        services.AddTransient<ICommandHandler<DeletePartnerGroupCommand, Result>, DeletePartnerGroupHandler>();
+        services.AddTransient<IQueryHandler<ListCodeSequencesQuery, Result<IReadOnlyList<CodeSequenceDto>>>, ListCodeSequencesHandler>();
+        services.AddTransient<ICommandHandler<UpdateCodeSequenceCommand, Result<CodeSequenceDto>>, UpdateCodeSequenceHandler>();
+        services.AddTransient<IQueryHandler<ListSavedFiltersQuery, Result<IReadOnlyList<SavedFilterDto>>>, ListSavedFiltersHandler>();
+        services.AddTransient<ICommandHandler<SaveFilterCommand, Result<SavedFilterDto>>, SaveFilterHandler>();
+        services.AddTransient<ICommandHandler<DeleteSavedFilterCommand, Result>, DeleteSavedFilterHandler>();
+        services.AddTransient<IQueryHandler<ExportPartnersQuery, Result<byte[]>>, ExportPartnersHandler>();
+        services.AddTransient<IQueryHandler<GetPartnerTemplateQuery, Result<byte[]>>, GetPartnerTemplateHandler>();
+        services.AddTransient<ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>>, ImportPartnersHandler>();
 
         return services;
     }

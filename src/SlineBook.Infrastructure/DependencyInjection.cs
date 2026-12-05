@@ -41,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<CompanyDbContextFactory>();
         services.AddScoped<IDbContextFactory<CompanyDbContext>>(sp => sp.GetRequiredService<CompanyDbContextFactory>());
         services.AddScoped<IDatasetDbContextFactory>(sp => sp.GetRequiredService<CompanyDbContextFactory>());
+        services.AddSingleton<Application.Partners.IPartnerExcel, Excel.PartnerExcel>();
+        services.AddSingleton<Catalogs.MasterCatalogImporter>();
 
         return services;
     }

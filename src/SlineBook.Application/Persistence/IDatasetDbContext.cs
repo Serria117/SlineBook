@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Domain.Accounts;
 using SlineBook.Domain.Datasets;
+using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 
 namespace SlineBook.Application.Persistence;
@@ -20,6 +21,25 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
     DbSet<VatDirectRate> VatDirectRates { get; }
 
     DbSet<PeriodLock> PeriodLock { get; }
+
+    DbSet<Partner> Partners { get; }
+
+    DbSet<PartnerRole> PartnerRoles { get; }
+
+    DbSet<PartnerGroup> PartnerGroups { get; }
+
+    DbSet<CodeSequence> CodeSequences { get; }
+
+    DbSet<SavedFilter> SavedFilters { get; }
+
+    /// <summary>Transactions (code numbering, group default changes).</summary>
+    Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
+
+    /// <summary>
+    /// Reads and row-locks (<c>SELECT … FOR UPDATE</c>) the code sequence of an entity type; call inside a transaction.
+    /// Concurrent saves wait for each other, so two partners never get the same automatic number.
+    /// </summary>
+    Task<CodeSequence?> LockCodeSequenceAsync(string entityType, CancellationToken cancellationToken = default);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

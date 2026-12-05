@@ -1,0 +1,795 @@
+@* "Thêm, sửa đối tượng" (mockup 08). Opened as tab "partner:{id}" or "partner:new:{n}". *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Partners
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Partners
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetPartnerQuery, Result<PartnerDetailDto>> GetPartner
+@inject IQueryHandler<GetPartnerLookupsQuery, Result<PartnerLookups>> GetLookups
+@inject IQueryHandler<ListWardsQuery, Result<IReadOnlyList<LookupItem>>> ListWards
+@inject IQueryHandler<SuggestPartnerCodeQuery, Result<string>> SuggestCode
+@inject IQueryHandler<FindTaxCodeDuplicatesQuery, Result<TaxCodeCheckResult>> CheckTaxCode
+@inject IQueryHandler<LookupTaxCodeQuery, Result<TaxCodeInfo?>> LookupTaxCode
+@inject ICommandHandler<SavePartnerCommand, Result<SavedPartner>> SavePartner
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject TabContext Tab
+@inject ToastService Toasts
+@inject ShortcutService Shortcuts
+@inject PartnerEvents Events
+@implements IDisposable
+
+<div class="sb-command-bar">
+    <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(false)" />
+    <SbToolbarButton Text="@UiText.SaveAndNew" Tooltip="Ctrl+N" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(true)" />
+    <SbToolbarButton Text="@UiText.Close" OnClick="CloseAsync" />
+    <span class="sb-toolbar-spacer"></span>
+    @if (_detail is not null)
+    {
+        <span class="sb-muted sb-small">
+            @string.Format(UiText.CreatedInfo, _detail.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture), _detail.CreatedBy)
+            @if (_detail.UpdatedAt is { } updated)
+            {
+                <span> · @string.Format(UiText.UpdatedInfo, updated.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture), _detail.UpdatedBy)</span>
+            }
+        </span>
+    }
+</div>
+
+@if (_loadError is not null)
+{
+    <div class="sb-error">@_loadError</div>
+}
+else if (_lookups is null)
+{
+    <div class="sb-muted sb-page">@UiText.Loading</div>
+}
+else
+{
+    <div class="sb-split" @oninput="MarkDirty" @onchange="MarkDirty">
+        <div class="sb-split-main sb-form-scroll">
+            <div class="sb-form-head">
+                <h1>@(PartnerId is null ? UiText.NewPartner : $"{UiText.EditPartner} · {_code}")</h1>
+                <div class="sb-segmented">
+                    <button class="@(_kind == PartnerKind.Organization ? "active" : null)" @onclick="() => SetKind(PartnerKind.Organization)">@UiText.Organization</button>
+                    <button class="@(_kind == PartnerKind.Individual ? "active" : null)" @onclick="() => SetKind(PartnerKind.Individual)">@UiText.Individual</button>
+                </div>
+                <span class="sb-muted">@UiText.Roles</span>
+                @foreach (var role in Enum.GetValues<PartnerRoleType>())
+                {
+                    <label class="sb-check"><input type="checkbox" checked="@_roles.ContainsKey(role)" @onchange="e => ToggleRoleAsync(role, e.Value is true)" /> @PartnerTexts.Role(role)</label>
+                }
+            </div>
+
+            <section class="sb-card">
+                <div class="sb-section-header">@UiText.GeneralInfo</div>
+                <div class="sb-partner-grid">
+                    <SbFormField Label="@UiText.PartnerCode" Required="true" Hint="@CodeHint" Error="@_errors.GetValueOrDefault("code")">
+                        <input value="@_code" @oninput="OnCodeInput" maxlength="30" readonly="@(_detail?.UsageCount > 0)" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.TaxCode" Error="@_taxError" Class="sb-span-2">
+                        <div class="sb-input-group">
+                            <input @bind="_info.TaxCode" @bind:after="CheckTaxAsync" maxlength="14" inputmode="numeric" />
+                            <button class="sb-btn" title="@(_lookups.TaxLookupAvailable ? null : UiText.TaxLookupUnavailable)" @onclick="LookupAsync">@UiText.LookupTaxCode</button>
+                        </div>
+                    </SbFormField>
+                    <SbFormField Label="@UiText.PartnerName" Required="true" Class="sb-span-2" Error="@_errors.GetValueOrDefault("name")">
+                        <input @bind="_info.Name" @bind:event="oninput" maxlength="400" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.ShortName">
+                        <input @bind="_info.ShortName" maxlength="100" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Address" Class="sb-span-2">
+                        <input @bind="_info.Address" maxlength="500" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.BudgetUnitCode">
+                        <input @bind="_info.BudgetUnitCode" maxlength="20" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Province" Hint="@(_lookups.Provinces.Count == 0 ? UiText.CatalogsNotLoaded : null)">
+                        @if (_lookups.Provinces.Count > 0)
+                        {
+                            <select @bind="_info.ProvinceCode" @bind:after="LoadWardsAsync">
+                                <option value="">@UiText.None</option>
+                                @foreach (var p in _lookups.Provinces)
+                                {
+                                    <option value="@p.Code">@p.Name</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input @bind="_info.ProvinceCode" maxlength="20" />
+                        }
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Ward">
+                        @if (_wards.Count > 0)
+                        {
+                            <select @bind="_info.WardCode">
+                                <option value="">@UiText.None</option>
+                                @foreach (var w in _wards)
+                                {
+                                    <option value="@w.Code">@w.Name</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input @bind="_info.WardCode" maxlength="20" />
+                        }
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Phone">
+                        <input @bind="_info.Phone" maxlength="50" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Email">
+                        <input @bind="_info.Email" maxlength="200" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.InvoiceEmail">
+                        <input @bind="_info.InvoiceEmail" maxlength="200" />
+                    </SbFormField>
+                    <SbFormField Label="@UiText.Website">
+                        <input @bind="_info.Website" maxlength="200" />
+                    </SbFormField>
+                </div>
+            </section>
+
+            <section class="sb-card">
+                <div class="sb-tabs">
+                    <button class="@(_tab == 0 ? "active" : null)" @onclick="() => _tab = 0">@UiText.Contacts (@_contacts.Count)</button>
+                    <button class="@(_tab == 1 ? "active" : null)" @onclick="() => _tab = 1">@UiText.BankAccounts (@_banks.Count)</button>
+                    <button class="@(_tab == 2 ? "active" : null)" @onclick="() => _tab = 2">@UiText.DeliveryAddresses (@_addresses.Count)</button>
+                    <button class="@(_tab == 3 ? "active" : null)" @onclick="() => _tab = 3">@UiText.Note</button>
+                </div>
+                @switch (_tab)
+                {
+                    case 0:
+                        <table class="sb-table sb-edit-table">
+                            <thead><tr><th>@UiText.FullName</th><th>@UiText.Position</th><th>@UiText.Phone</th><th>@UiText.Email</th><th style="width:100px">@UiText.ReceivesInvoice</th><th style="width:40px"></th></tr></thead>
+                            <tbody>
+                                @foreach (var c in _contacts)
+                                {
+                                    <tr>
+                                        <td><input @bind="c.FullName" maxlength="200" /></td>
+                                        <td><input @bind="c.Position" maxlength="100" /></td>
+                                        <td><input @bind="c.Phone" maxlength="50" /></td>
+                                        <td><input @bind="c.Email" maxlength="200" /></td>
+                                        <td class="center"><input type="checkbox" @bind="c.ReceivesInvoice" /></td>
+                                        <td><button class="sb-icon-btn" title="@UiText.Remove" @onclick="() => Remove(_contacts, c)">×</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <button class="sb-link-btn" @onclick="() => _contacts.Add(new ContactRow())">@UiText.AddContact</button>
+                        break;
+                    case 1:
+                        <table class="sb-table sb-edit-table">
+                            <thead><tr><th>@UiText.AccountNumber2</th><th>@UiText.BankName</th><th>@UiText.Branch</th><th>@UiText.AccountHolder</th><th style="width:80px">@UiText.IsDefault</th><th style="width:40px"></th></tr></thead>
+                            <tbody>
+                                @foreach (var b in _banks)
+                                {
+                                    <tr>
+                                        <td><input @bind="b.AccountNumber" maxlength="50" /></td>
+                                        <td>
+                                            @if (_lookups.Banks.Count > 0)
+                                            {
+                                                <select @bind="b.BankCode">
+                                                    <option value="">@UiText.None</option>
+                                                    @foreach (var bank in _lookups.Banks)
+                                                    {
+                                                        <option value="@bank.Code">@bank.Name</option>
+                                                    }
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <input @bind="b.BankName" maxlength="300" />
+                                            }
+                                        </td>
+                                        <td><input @bind="b.Branch" maxlength="200" /></td>
+                                        <td><input @bind="b.AccountHolder" maxlength="200" /></td>
+                                        <td class="center"><input type="radio" name="bank-default" checked="@b.IsDefault" @onchange="() => SetDefault(_banks, b)" /></td>
+                                        <td><button class="sb-icon-btn" title="@UiText.Remove" @onclick="() => Remove(_banks, b)">×</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <button class="sb-link-btn" @onclick="() => _banks.Add(new BankRow { IsDefault = _banks.Count == 0 })">@UiText.AddBankAccount</button>
+                        break;
+                    case 2:
+                        <table class="sb-table sb-edit-table">
+                            <thead><tr><th>@UiText.DeliveryAddresses</th><th>@UiText.Recipient</th><th>@UiText.Phone</th><th style="width:80px">@UiText.IsDefault</th><th style="width:40px"></th></tr></thead>
+                            <tbody>
+                                @foreach (var a in _addresses)
+                                {
+                                    <tr>
+                                        <td><input @bind="a.Address" maxlength="500" /></td>
+                                        <td><input @bind="a.Recipient" maxlength="200" /></td>
+                                        <td><input @bind="a.Phone" maxlength="50" /></td>
+                                        <td class="center"><input type="radio" name="address-default" checked="@a.IsDefault" @onchange="() => SetDefault(_addresses, a)" /></td>
+                                        <td><button class="sb-icon-btn" title="@UiText.Remove" @onclick="() => Remove(_addresses, a)">×</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <button class="sb-link-btn" @onclick="() => _addresses.Add(new AddressRow { IsDefault = _addresses.Count == 0 })">@UiText.AddDeliveryAddress</button>
+                        break;
+                    default:
+                        <textarea class="sb-textarea" rows="6" maxlength="2000" @bind="_info.Note"></textarea>
+                        break;
+                }
+            </section>
+        </div>
+
+        <aside class="sb-detail-panel">
+            @foreach (var (role, settings) in _roles)
+            {
+                var group = GroupOf(role, settings.GroupId);
+                var system = EffectiveRoleSettings.SystemDefaultAccount(role);
+                <section class="sb-card">
+                    <div class="sb-section-header">@PartnerTexts.Role(role) <span class="sb-muted">· @SettingsTitle(role)</span></div>
+                    @if (role != PartnerRoleType.Employee)
+                    {
+                        <SbFormField Label="@(role == PartnerRoleType.Customer ? UiText.CustomerGroups : UiText.SupplierGroups)">
+                            <select value="@settings.GroupId" @onchange="e => settings.GroupId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null">
+                                <option value="">@UiText.Ungrouped</option>
+                                @foreach (var g in GroupsOf(role))
+                                {
+                                    <option value="@g.Id">@(new string(' ', (g.Level - 1) * 3))@g.Code · @g.Name</option>
+                                }
+                            </select>
+                        </SbFormField>
+                    }
+                    <SbFormField Label="@AccountLabel(role)" Hint="@Inherited(group?.DefaultAccountCode ?? system, group)">
+                        <input list="sb-accounts" @bind="settings.AccountCode" placeholder="@(group?.DefaultAccountCode ?? system)" maxlength="20" />
+                    </SbFormField>
+                    @if (role != PartnerRoleType.Employee)
+                    {
+                        <div class="sb-form-grid sb-form-grid-2">
+                            <SbFormField Label="@(role == PartnerRoleType.Supplier ? UiText.PaymentDays : UiText.TermDays)" Hint="@Inherited(group?.DefaultPaymentTermDays?.ToString(SbFormat.Culture), group)">
+                                <input type="number" min="0" max="3650" @bind="settings.PaymentTermDays" placeholder="@group?.DefaultPaymentTermDays" />
+                            </SbFormField>
+                            <SbFormField Label="@UiText.CreditLimit" Hint="@Inherited(group?.DefaultCreditLimit?.ToString("N0", SbFormat.Culture), group)">
+                                <input type="number" min="0" step="1000" @bind="settings.CreditLimit" placeholder="@group?.DefaultCreditLimit?.ToString("0", SbFormat.Culture)" />
+                            </SbFormField>
+                        </div>
+                        <SbFormField Label="@UiText.EmployeeInCharge">
+                            <select value="@settings.EmployeeInChargeId" @onchange="e => settings.EmployeeInChargeId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
+                                <option value="">@UiText.None</option>
+                                @foreach (var employee in _lookups.Employees.Where(x => x.Id != PartnerId))
+                                {
+                                    <option value="@employee.Id">@employee.Code · @employee.Name</option>
+                                }
+                            </select>
+                        </SbFormField>
+                        @if (group is not null)
+                        {
+                            <div class="sb-field-hint">@string.Format(UiText.InheritFrom, group.Name)</div>
+                        }
+                    }
+                </section>
+            }
+
+            <section class="sb-card">
+                <div class="sb-section-header">@UiText.Checks</div>
+                <ul class="sb-checklist">
+                    @foreach (var check in Checks())
+                    {
+                        <li class="@check.Css"><span>@check.Mark</span> @check.Text</li>
+                    }
+                </ul>
+            </section>
+        </aside>
+    </div>
+
+    <datalist id="sb-accounts">
+        @foreach (var account in _lookups.Accounts)
+        {
+            <option value="@account.Code">@account.Name</option>
+        }
+    </datalist>
+}
+
+@code {
+    private static int _newCounter;
+
+    private readonly SortedDictionary<PartnerRoleType, RoleForm> _roles = [];
+
+    // Order in which roles were ticked: the code prefix follows the first one (brief §7.3).
+    private readonly List<PartnerRoleType> _order = [];
+
+    private PartnerLookups? _lookups;
+    private PartnerDetailDto? _detail;
+    private string? _loadError;
+    private string _code = string.Empty;
+    private bool _codeEdited;
+    private PartnerKind _kind = PartnerKind.Organization;
+    private InfoForm _info = new();
+    private List<ContactRow> _contacts = [];
+    private List<BankRow> _banks = [];
+    private List<AddressRow> _addresses = [];
+    private List<LookupItem> _wards = [];
+    private Dictionary<string, string> _errors = [];
+    private string? _taxError;
+    private TaxCodeCheckResult? _taxCheck;
+    private int _tab;
+    private bool _saving;
+    private bool _canSave;
+
+    [Parameter] public Guid? PartnerId { get; set; }
+
+    /// <summary>Role ticked on a new partner (the list it was opened from).</summary>
+    [Parameter] public PartnerRoleType Role { get; set; } = PartnerRoleType.Customer;
+
+    public static void OpenNew(IShellService shell, PartnerRoleType role)
+    {
+        var n = Interlocked.Increment(ref _newCounter);
+        shell.OpenTab(new TabRequest($"partner:new:{n}", $"{UiText.NewPartner} ({PartnerTexts.Role(role).ToLowerInvariant()})", typeof(PartnerForm),
+            new Dictionary<string, object?> { [nameof(Role)] = role }));
+    }
+
+    public static void OpenExisting(IShellService shell, Guid id, string code, string name) =>
+        shell.OpenTab(new TabRequest($"partner:{id}", TitleOf(code, name), typeof(PartnerForm),
+            new Dictionary<string, object?> { [nameof(PartnerId)] = id }));
+
+    private static string TitleOf(string code, string name) => $"{code} – {(name.Length > 24 ? name[..24] + "…" : name)}";
+
+    private sealed class InfoForm
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string? ShortName { get; set; }
+
+        public string? TaxCode { get; set; }
+
+        public string? BudgetUnitCode { get; set; }
+
+        public string? Address { get; set; }
+
+        public string? ProvinceCode { get; set; }
+
+        public string? WardCode { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? Email { get; set; }
+
+        public string? InvoiceEmail { get; set; }
+
+        public string? Website { get; set; }
+
+        public string? Note { get; set; }
+
+        public PartnerInfo ToInfo() => new(Name, ShortName, TaxCode, BudgetUnitCode, Address, ProvinceCode, WardCode, Phone, Email, InvoiceEmail, Website, Note);
+
+        public static InfoForm From(PartnerInfo i) => new()
+        {
+            Name = i.Name,
+            ShortName = i.ShortName,
+            TaxCode = i.TaxCode,
+            BudgetUnitCode = i.BudgetUnitCode,
+            Address = i.Address,
+            ProvinceCode = i.ProvinceCode,
+            WardCode = i.WardCode,
+            Phone = i.Phone,
+            Email = i.Email,
+            InvoiceEmail = i.InvoiceEmail,
+            Website = i.Website,
+            Note = i.Note,
+        };
+    }
+
+    private sealed class RoleForm
+    {
+        public Guid? GroupId { get; set; }
+
+        public string? AccountCode { get; set; }
+
+        public int? PaymentTermDays { get; set; }
+
+        public decimal? CreditLimit { get; set; }
+
+        public Guid? EmployeeInChargeId { get; set; }
+    }
+
+    private sealed class ContactRow
+    {
+        public string FullName { get; set; } = string.Empty;
+
+        public string? Position { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? Email { get; set; }
+
+        public bool ReceivesInvoice { get; set; }
+    }
+
+    private interface IDefaultRow
+    {
+        bool IsDefault { get; set; }
+    }
+
+    private sealed class BankRow : IDefaultRow
+    {
+        public string AccountNumber { get; set; } = string.Empty;
+
+        public string? BankCode { get; set; }
+
+        public string? BankName { get; set; }
+
+        public string? Branch { get; set; }
+
+        public string? AccountHolder { get; set; }
+
+        public bool IsDefault { get; set; }
+    }
+
+    private sealed class AddressRow : IDefaultRow
+    {
+        public string Address { get; set; } = string.Empty;
+
+        public string? Recipient { get; set; }
+
+        public string? Phone { get; set; }
+
+        public bool IsDefault { get; set; }
+    }
+
+    private sealed record Check(string Css, string Mark, string Text);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canSave = Authorizer.Require(PartnerId is null ? PermissionCodes.PartnerCreate : PermissionCodes.PartnerUpdate) is null;
+        Shortcuts.Pressed += OnShortcut;
+        var lookups = await GetLookups.HandleAsync(new GetPartnerLookupsQuery());
+        if (lookups.IsFailure)
+        {
+            _loadError = lookups.Error!.Message;
+            return;
+        }
+
+        _lookups = lookups.Value;
+        if (PartnerId is { } id)
+        {
+            await LoadAsync(id);
+        }
+        else
+        {
+            await ResetNewAsync();
+        }
+    }
+
+    private async Task LoadAsync(Guid id)
+    {
+        var result = await GetPartner.HandleAsync(new GetPartnerQuery(id));
+        if (result.IsFailure)
+        {
+            _loadError = result.Error!.Message;
+            return;
+        }
+
+        var d = result.Value;
+        _detail = d;
+        _code = d.Code;
+        _codeEdited = true;
+        _kind = d.Kind;
+        _info = InfoForm.From(d.Info);
+        _roles.Clear();
+        _order.Clear();
+        foreach (var r in d.Roles)
+        {
+            _roles[r.Role] = new RoleForm
+            {
+                GroupId = r.GroupId,
+                AccountCode = r.AccountCode,
+                PaymentTermDays = r.PaymentTermDays,
+                CreditLimit = r.CreditLimit,
+                EmployeeInChargeId = r.EmployeeInChargeId,
+            };
+            _order.Add(r.Role);
+        }
+
+        _contacts = d.Contacts.Select(c => new ContactRow { FullName = c.FullName, Position = c.Position, Phone = c.Phone, Email = c.Email, ReceivesInvoice = c.ReceivesInvoice }).ToList();
+        _banks = d.BankAccounts.Select(b => new BankRow { AccountNumber = b.AccountNumber, BankCode = b.BankCode, BankName = b.BankName, Branch = b.Branch, AccountHolder = b.AccountHolder, IsDefault = b.IsDefault }).ToList();
+        _addresses = d.DeliveryAddresses.Select(a => new AddressRow { Address = a.Address, Recipient = a.Recipient, Phone = a.Phone, IsDefault = a.IsDefault }).ToList();
+        await LoadWardsAsync();
+        await CheckTaxAsync();
+        Tab.SetTitle(TitleOf(d.Code, d.Info.Name));
+        Tab.SetDirty(false);
+    }
+
+    private async Task ResetNewAsync()
+    {
+        PartnerId = null;
+        _detail = null;
+        _codeEdited = false;
+        _kind = PartnerKind.Organization;
+        _info = new InfoForm();
+        _roles.Clear();
+        _order.Clear();
+        _roles[Role] = new RoleForm();
+        _order.Add(Role);
+        _contacts = [];
+        _banks = [];
+        _addresses = [];
+        _wards = [];
+        _errors = [];
+        _taxError = null;
+        _taxCheck = null;
+        _tab = 0;
+        await SuggestAsync();
+        Tab.SetDirty(false);
+    }
+
+    private PartnerRoleType FirstRole => _order.Count > 0 ? _order[0] : _roles.Keys.FirstOrDefault(Role);
+
+    private async Task SuggestAsync()
+    {
+        if (_codeEdited || PartnerId is not null || _roles.Count == 0)
+        {
+            return;
+        }
+
+        var result = await SuggestCode.HandleAsync(new SuggestPartnerCodeQuery(FirstRole));
+        if (result.IsSuccess)
+        {
+            _code = result.Value;
+        }
+    }
+
+    private async Task ToggleRoleAsync(PartnerRoleType role, bool on)
+    {
+        if (on)
+        {
+            _roles[role] = new RoleForm();
+            _order.Add(role);
+        }
+        else
+        {
+            _roles.Remove(role);
+            _order.Remove(role);
+        }
+
+        await SuggestAsync();
+        MarkDirty();
+    }
+
+    private void SetKind(PartnerKind kind)
+    {
+        _kind = kind;
+        MarkDirty();
+    }
+
+    private void OnCodeInput(ChangeEventArgs e)
+    {
+        _code = e.Value?.ToString() ?? string.Empty;
+        _codeEdited = true;
+    }
+
+    private string? CodeHint =>
+        _detail?.UsageCount > 0 ? string.Format(UiText.CheckCodeLocked, _detail.UsageCount)
+        : PartnerId is null && !_codeEdited ? UiText.CodeAuto
+        : null;
+
+    private async Task LoadWardsAsync()
+    {
+        _wards = [];
+        if (!string.IsNullOrEmpty(_info.ProvinceCode) && _lookups?.Provinces.Count > 0)
+        {
+            var result = await ListWards.HandleAsync(new ListWardsQuery(_info.ProvinceCode));
+            _wards = result.IsSuccess ? result.Value.ToList() : [];
+        }
+    }
+
+    private async Task CheckTaxAsync()
+    {
+        _taxCheck = null;
+        _taxError = null;
+        if (string.IsNullOrWhiteSpace(_info.TaxCode))
+        {
+            return;
+        }
+
+        var result = await CheckTaxCode.HandleAsync(new FindTaxCodeDuplicatesQuery(_info.TaxCode, PartnerId));
+        if (result.IsSuccess)
+        {
+            _taxCheck = result.Value;
+            _taxError = result.Value.FormatError;
+        }
+    }
+
+    private async Task LookupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_info.TaxCode))
+        {
+            return;
+        }
+
+        var result = await LookupTaxCode.HandleAsync(new LookupTaxCodeQuery(_info.TaxCode));
+        if (result.IsFailure || result.Value is null)
+        {
+            Toasts.Show(UiText.TaxLookupUnavailable, ToastKind.Warning);
+            return;
+        }
+
+        _info.Name = result.Value.Name;
+        _info.Address = result.Value.Address ?? _info.Address;
+        MarkDirty();
+    }
+
+    private IEnumerable<PartnerGroupDto> GroupsOf(PartnerRoleType role) => role switch
+    {
+        PartnerRoleType.Supplier => _lookups!.SupplierGroups,
+        PartnerRoleType.Customer => _lookups!.CustomerGroups,
+        _ => [],
+    };
+
+    private PartnerGroupDto? GroupOf(PartnerRoleType role, Guid? id) => id is null ? null : GroupsOf(role).FirstOrDefault(g => g.Id == id);
+
+    private static string SettingsTitle(PartnerRoleType role) => role switch
+    {
+        PartnerRoleType.Customer => UiText.SalesSettings,
+        PartnerRoleType.Supplier => UiText.PurchaseSettings,
+        _ => UiText.EmployeeSettings,
+    };
+
+    private static string AccountLabel(PartnerRoleType role) => role switch
+    {
+        PartnerRoleType.Customer => UiText.ReceivableAccount,
+        PartnerRoleType.Supplier => UiText.PayableAccount,
+        _ => UiText.EmployeeAccount,
+    };
+
+    private static string? Inherited(string? value, PartnerGroupDto? group) =>
+        value is null ? null : group is null ? string.Format(UiText.InheritSystem, value) : string.Format(UiText.InheritedValue, value);
+
+    private void Remove<T>(List<T> rows, T row)
+    {
+        rows.Remove(row);
+        MarkDirty();
+    }
+
+    private static void SetDefault<T>(List<T> rows, T selected)
+        where T : IDefaultRow
+    {
+        foreach (var row in rows)
+        {
+            row.IsDefault = ReferenceEquals(row, selected);
+        }
+    }
+
+    private IEnumerable<Check> Checks()
+    {
+        static Check Ok(string text) => new("ok", "✓", text);
+        static Check Bad(string text) => new("bad", "!", text);
+
+        yield return _roles.Count > 0 ? Ok(UiText.CheckRoles) : Bad(UiText.CheckRoles);
+        yield return string.IsNullOrWhiteSpace(_info.Name) ? Bad(UiText.CheckName) : Ok(UiText.CheckName);
+        if (!string.IsNullOrWhiteSpace(_info.TaxCode))
+        {
+            yield return _taxError is null ? Ok(UiText.CheckTaxFormat) : Bad(_taxError);
+            if (_taxCheck is { FormatError: null } check)
+            {
+                yield return check.Duplicates.Count == 0
+                    ? Ok(UiText.CheckTaxDuplicate)
+                    : new Check("warn", "!", string.Format(UiText.CheckTaxDuplicateFound, string.Join(", ", check.Duplicates.Select(d => d.Code))));
+            }
+        }
+
+        if (_detail?.UsageCount > 0)
+        {
+            yield return new Check("warn", "!", string.Format(UiText.CheckCodeLocked, _detail.UsageCount));
+        }
+    }
+
+    private void MarkDirty() => Tab.SetDirty(true);
+
+    private SavePartnerCommand BuildCommand(bool confirmTax) => new(
+        PartnerId,
+        _code,
+        PartnerId is null && !_codeEdited,
+        _kind,
+        _info.ToInfo(),
+        _order.Where(_roles.ContainsKey)
+            .Select(r =>
+            {
+                var s = _roles[r];
+                return new PartnerRoleSettings(r, s.GroupId, s.AccountCode, s.PaymentTermDays, s.CreditLimit, s.EmployeeInChargeId);
+            })
+            .ToList(),
+        _contacts.Select(c => new PartnerContactDto(c.FullName, c.Position, c.Phone, c.Email, c.ReceivesInvoice)).ToList(),
+        _banks.Select(b => new PartnerBankAccountDto(
+            b.AccountNumber,
+            string.IsNullOrEmpty(b.BankCode) ? null : b.BankCode,
+            string.IsNullOrEmpty(b.BankCode) ? b.BankName : _lookups!.Banks.FirstOrDefault(x => x.Code == b.BankCode)?.Name,
+            b.Branch,
+            b.AccountHolder,
+            b.IsDefault)).ToList(),
+        _addresses.Select(a => new PartnerDeliveryAddressDto(a.Address, null, null, a.Recipient, a.Phone, a.IsDefault)).ToList(),
+        confirmTax,
+        _detail?.RowVersion ?? 0);
+
+    private async Task SaveAsync(bool andNew)
+    {
+        if (_saving || !_canSave || _lookups is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        _errors = [];
+        try
+        {
+            var result = await SavePartner.HandleAsync(BuildCommand(false));
+            if (result.Error?.Code == "partner.tax_code_duplicate")
+            {
+                if (!await Shell.ConfirmAsync(result.Error.Message))
+                {
+                    return;
+                }
+
+                result = await SavePartner.HandleAsync(BuildCommand(true));
+            }
+
+            if (result.IsFailure)
+            {
+                var field = result.Error!.Code switch
+                {
+                    "partner.code_taken" or "partner.code_required" or "partner.code_invalid" or "partner.code_locked" => "code",
+                    "partner.name_required" => "name",
+                    _ => null,
+                };
+                if (field is not null)
+                {
+                    _errors[field] = result.Error.Message;
+                }
+
+                Toasts.Show(result.Error.Message, ToastKind.Error, 6000);
+                return;
+            }
+
+            Toasts.Show(string.Format(UiText.PartnerSaved, result.Value.Code), ToastKind.Success);
+            Tab.SetDirty(false);
+            Events.Raise();
+            var wasNew = PartnerId is null;
+            if (andNew)
+            {
+                Role = FirstRole;
+                if (wasNew)
+                {
+                    await ResetNewAsync();
+                }
+                else
+                {
+                    OpenNew(Shell, Role);
+                    await LoadAsync(result.Value.Id);
+                }
+            }
+            else if (wasNew)
+            {
+                // Re-open as "partner:{id}" so the lists find this partner's tab later.
+                OpenExisting(Shell, result.Value.Id, result.Value.Code, _info.Name);
+                await Tab.CloseAsync();
+            }
+            else
+            {
+                await LoadAsync(result.Value.Id);
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task CloseAsync() => Tab.CloseAsync();
+
+    private Task OnShortcut(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.Save => InvokeAsync(() => SaveAsync(false)),
+        Shortcut.New => InvokeAsync(() => SaveAsync(true)),
+        _ => Task.CompletedTask,
+    };
+
+    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+}

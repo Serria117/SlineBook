@@ -29,7 +29,7 @@ public class ModuleRegistryTests
     [Fact]
     public void Empty_search_lists_visible_modules_in_order()
     {
-        var result = Registry().Search("  ", permissions: null);
+        var result = Registry().Search("  ", permissions: null, max: 100);
 
         result[0].Id.ShouldBe("dashboard");
         result.Count.ShouldBe(Registry().All.Count);
@@ -90,5 +90,15 @@ public class ModuleRegistryTests
         Registry().Visible(null, BusinessSector.Construction).Select(m => m.Id).ShouldContain("costing");
         Registry().Visible(null).Select(m => m.Id).ShouldContain("costing");
         Registry().Search("gia thanh", null, sectors: BusinessSector.Service).ShouldNotContain(m => m.Id == "costing");
+    }
+
+    [Fact]
+    public void Partner_catalog_modules_need_partner_view_and_are_found_by_search()
+    {
+        var registry = Registry();
+        registry.Visible(new HashSet<string>()).Select(m => m.Id).ShouldNotContain("customers");
+        registry.Visible(new HashSet<string> { "Partner.View" }).Select(m => m.Id).ShouldContain("customers");
+        registry.Search("nha cung cap", permissions: null)[0].Id.ShouldBe("suppliers");
+        registry.Search("nhom kh", permissions: null).Select(m => m.Id).ShouldContain("partner-groups");
     }
 }

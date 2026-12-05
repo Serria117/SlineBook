@@ -1,0 +1,142 @@
+@* "Nhập từ Excel": template download, file pick, dry run, import, per-row issues and error report (brief §7.4). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Partners
+@using SlineBook.Domain.Partners
+@inject IQueryHandler<GetPartnerTemplateQuery, Result<byte[]>> Template
+@inject ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>> Import
+@inject IShellService Shell
+@inject ToastService Toasts
+@inject PartnerEvents Events
+
+<SbDialog IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" Title="@UiText.ImportTitle" Width="680px">
+    <ChildContent>
+        <p class="sb-muted">@UiText.ImportHint</p>
+        <div class="sb-actions">
+            <button class="sb-btn" @onclick="DownloadTemplateAsync">@UiText.DownloadTemplate</button>
+            <button class="sb-btn" @onclick="PickAsync">@UiText.ChooseFile</button>
+            <span class="sb-strong">@_file?.Name</span>
+        </div>
+        @if (_error is not null)
+        {
+            <div class="sb-error">@_error</div>
+        }
+        @if (_result is not null)
+        {
+            <div class="sb-mb">
+                @string.Format(UiText.ImportSummary, _result.Rows, _result.Created, _result.Updated, _result.Errors, _result.Issues.Count - _result.Errors)
+                <b>@(_result.Saved ? string.Format(UiText.ImportSaved, _result.Rows) : UiText.ImportNotSaved)</b>
+            </div>
+            @if (_result.Issues.Count > 0)
+            {
+                <div class="sb-issue-list">
+                    <table class="sb-table">
+                        <thead><tr><th style="width:70px">@UiText.Row</th><th>@UiText.Problem</th></tr></thead>
+                        <tbody>
+                            @foreach (var issue in _result.Issues.Take(200))
+                            {
+                                <tr><td>@issue.RowNumber</td><td class="@(issue.IsWarning ? "sb-text-warning" : "sb-text-danger")">@(issue.IsWarning ? UiText.Warning + ": " : null)@issue.Message</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        @if (_result?.ErrorReport is not null)
+        {
+            <button class="sb-btn" @onclick="OpenReportAsync">@UiText.OpenErrorReport</button>
+        }
+        <span class="sb-toolbar-spacer"></span>
+        <button class="sb-btn" @onclick="CloseAsync">@UiText.Close</button>
+        <button class="sb-btn" disabled="@(_file is null || _busy)" @onclick="() => RunAsync(true)">@UiText.DryRun</button>
+        <button class="sb-btn sb-btn-primary" disabled="@(_file is null || _busy)" @onclick="() => RunAsync(false)">@UiText.Import</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private PickedFile? _file;
+    private ImportPartnersResult? _result;
+    private string? _error;
+    private bool _busy;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    [Parameter] public PartnerRoleType Role { get; set; }
+
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private string FilePrefix => SlineBook.Domain.Common.SearchText.Normalize(PartnerTexts.Role(Role)).Replace(' ', '_');
+
+    private async Task DownloadTemplateAsync()
+    {
+        var template = await Template.HandleAsync(new GetPartnerTemplateQuery(Role));
+        if (template.IsFailure)
+        {
+            _error = template.Error!.Message;
+            return;
+        }
+
+        await Shell.SaveFileAsync($"mau_{FilePrefix}.xlsx", template.Value);
+    }
+
+    private async Task PickAsync()
+    {
+        var file = await Shell.PickFileAsync();
+        if (file is not null)
+        {
+            _file = file;
+            _result = null;
+            _error = null;
+        }
+    }
+
+    private async Task RunAsync(bool dryRun)
+    {
+        if (_file is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Import.HandleAsync(new ImportPartnersCommand(Role, _file.Content, dryRun));
+            _error = result.IsFailure ? result.Error!.Message : null;
+            _result = result.IsSuccess ? result.Value : null;
+            if (_result?.Saved == true)
+            {
+                Toasts.Show(string.Format(UiText.ImportSaved, _result.Rows), ToastKind.Success);
+                Events.Raise();
+                await OnImported.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenReportAsync()
+    {
+        if (_result?.ErrorReport is { } report)
+        {
+            var path = await Shell.SaveFileAsync($"loi_nhap_{FilePrefix}.xlsx", report);
+            if (path is not null)
+            {
+                Shell.OpenFile(path);
+            }
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        _file = null;
+        _result = null;
+        _error = null;
+        await IsOpenChanged.InvokeAsync(false);
+    }
+}

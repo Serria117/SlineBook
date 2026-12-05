@@ -80,7 +80,8 @@ public static class PolicyRules
     /// <summary>
     /// The owner's v2 workbook marks accounts 611 and 631 as abolished ("Bãi bỏ") under TT99, and the periodic
     /// inventory system books through them.
-    /// DECISION NEEDED: confirm with the owner whether TT99 still allows "kiểm kê định kỳ"; until then it is refused.
+    /// Confirmed by the owner (2026-12-05, ADR-023): TT99 has no periodic inventory system; inventory and costs are
+    /// recorded directly on the inventory and cost accounts.
     /// </summary>
     public static bool IsInventorySystemAllowed(string regimeCode, InventorySystem system) =>
         system == InventorySystem.Perpetual || !string.Equals(regimeCode, "TT99", StringComparison.OrdinalIgnoreCase);

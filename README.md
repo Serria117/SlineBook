@@ -60,6 +60,17 @@ Danh mục tài khoản TT133/TT200/TT99 nằm ở `src/SlineBook.Regimes/Packag
 dotnet run --project tools/SlineBook.DevTool -- import-regimes docs/Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx src/SlineBook.Regimes/Packages 2026.1
 ```
 
+## Danh mục đơn vị hành chính và ngân hàng
+
+Nạp từ file CSV (UTF-8, có dòng tiêu đề) vào `sline_master`, dùng kết nối trong `SLINEBOOK_TEST_PG`:
+
+```
+dotnet run --project tools/SlineBook.DevTool -- import-admin-units donvi.csv   # code,name,level,parent_code,valid_from,valid_to
+dotnet run --project tools/SlineBook.DevTool -- import-banks nganhang.csv       # code,short_name,name[,is_active]
+```
+
+Chạy lại được nhiều lần (cập nhật theo mã).
+
 ## Lần chạy đầu
 
 1. Bấm **Đổi** cạnh "Máy chủ dữ liệu" để khai báo kết nối PostgreSQL (Máy này / Máy chủ / Qua VPN), kiểm tra rồi **Lưu**.

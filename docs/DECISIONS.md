@@ -112,11 +112,33 @@ Theo trả lời Q1–Q5 cho tài liệu phân tích thiết lập nghiệp vụ
 4. Đúng bốn lĩnh vực: Thương mại, Dịch vụ, Sản xuất, Xây lắp; không có "Khác". Phân hệ hiển thị theo lĩnh vực.
 5. Tỷ lệ % GTGT trực tiếp trên doanh thu là danh mục người dùng tự khai báo theo nhóm ngành nghề và nghiệp vụ (mã, tên, tỷ lệ, hiệu lực); ứng dụng không nạp sẵn tỷ lệ nào.
 
-## ADR-023 · TT99 tạm không cho kiểm kê định kỳ _(DECISION NEEDED)_ (2026-12-05)
+## ADR-023 · TT99 không có phương pháp kiểm kê định kỳ (2026-12-05)
 
-Workbook v2 ghi TK 611 và 631 "Bãi bỏ" trong TT99, nên khi tạo bộ dữ liệu TT99 chỉ cho chọn kê khai thường xuyên (`PolicyRules.IsInventorySystemAllowed`, có comment `// DECISION NEEDED`). Cần chủ dự án xác nhận TT99 có còn cho phép phương pháp kiểm kê định kỳ (hạch toán qua TK khác) hay không trước khi làm phân hệ Kho.
+Chủ dự án xác nhận: Thông tư 99/2025/TT-BTC bỏ cơ chế hạch toán kiểm kê định kỳ gắn với TK 611 và TK 631; doanh nghiệp áp dụng TT99 ghi nhận hàng tồn kho và giá thành trực tiếp trên các tài khoản hàng tồn kho và chi phí. Vì vậy bộ dữ liệu TT99 chỉ có phương pháp kê khai thường xuyên (`PolicyRules.IsInventorySystemAllowed`). TT133 và TT200 vẫn cho chọn cả hai.
 
 ## ADR-024 · Đăng ký `IRegimeCatalog` bằng factory (2026-12-05)
 
 `BuiltInRegimeCatalog` có thêm constructor nhận `IEnumerable<RegimePackage>` để test. Container DI của Microsoft chọn constructor nhiều tham số nhất mà nó giải được, và luôn giải được `IEnumerable<T>` (rỗng), nên đăng ký kiểu sẽ cho ra danh mục rỗng. Vì vậy đăng ký bằng factory `_ => new BuiltInRegimeCatalog()`.
+
+## ADR-025 · Mã đối tượng: số lấy khi lưu, khóa dòng `code_sequence` (2026-12-05)
+
+Form chỉ hiện mã gợi ý; nếu người dùng giữ nguyên, số thật được lấy khi lưu trong transaction có `SELECT … FOR UPDATE` trên dòng `code_sequence`, bỏ qua các mã đã có. Hai người lưu cùng lúc nhận hai số khác nhau (test 12 lần lưu song song). Mã gõ tay chỉ đẩy số tiếp theo khi đúng mẫu tiền tố. Cột `code_normalized` (chữ hoa) có unique index để mã duy nhất không phân biệt hoa thường.
+
+## ADR-026 · Tham chiếu đối tượng qua nguồn đăng ký (2026-12-05)
+
+Chưa có bảng chứng từ nên `IPartnerUsageChecker` cộng số đếm từ các `IPartnerReferenceSource` đăng ký trong DI; phân hệ sau tự thêm nguồn. Gộp đối tượng dùng `ReassignAsync` của cùng các nguồn. Không dùng khóa ngoại tổng quát để mỗi phân hệ giữ quyền quyết định cách đếm.
+
+## ADR-027 · Nhập Excel tất cả hoặc không (2026-12-05)
+
+Nhập danh mục kiểm tra mọi dòng; còn một dòng lỗi thì không ghi dòng nào và trả file báo cáo lỗi (cột "Lỗi / cảnh báo"). Trùng MST là cảnh báo, không chặn. Mã trống thì tự sinh; mã đã có thì cập nhật đối tượng và thêm vai trò. Lý do: tránh nhập dở dang khó dọn; người dùng sửa file rồi nhập lại.
+
+## ADR-028 · Điểm chờ quyết định của P4 _(DECISION NEEDED)_ (2026-12-05)
+
+1. **Thuật toán số kiểm tra MST** (`TaxCodeChecksum`): viết theo công thức phổ biến (trọng số 31, 29, 23, 19, 17, 13, 7, 5, 3; số kiểm tra = 10 − tổng mod 11), mặc định tắt cho tới khi chủ dự án xác nhận.
+2. **TK công nợ mặc định của vai trò Nhân viên** (141 tạm ứng hay 334): chưa đặt; người dùng tự nhập trên form.
+3. **Danh mục đơn vị hành chính và ngân hàng**: chưa có file nguồn; bộ nạp CSV đã sẵn (cột mô tả trong README).
+
+## ADR-029 · Gom nhóm theo nhóm trực tiếp, không kế thừa theo nhóm cha (2026-12-05)
+
+Giá trị mặc định chỉ lấy từ nhóm mà đối tượng thuộc trực tiếp, không đi lên nhóm cha. Nhóm con được điền sẵn mặc định của nhóm cha khi tạo. Lọc danh sách theo một nhóm thì gồm cả đối tượng của các nhóm con.
 

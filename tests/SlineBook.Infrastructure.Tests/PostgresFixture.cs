@@ -92,8 +92,20 @@ public sealed class PostgresFixture : IAsyncDisposable
         await connection.OpenAsync();
         foreach (var name in _createdDatabases.Distinct())
         {
-            await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", connection);
-            await cmd.ExecuteNonQueryAsync();
+            // FORCE cannot terminate an autovacuum worker (owned by the superuser): wait for it and retry.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", connection);
+                    await cmd.ExecuteNonQueryAsync();
+                    break;
+                }
+                catch (PostgresException ex) when (ex.SqlState is "42501" or "55006" && attempt < 20)
+                {
+                    await Task.Delay(500);
+                }
+            }
         }
 
         await Services.DisposeAsync();

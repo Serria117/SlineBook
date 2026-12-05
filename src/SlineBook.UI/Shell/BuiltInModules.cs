@@ -1,3 +1,4 @@
+using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 using SlineBook.Domain.Security;
 using SlineBook.UI.Pages;
@@ -42,6 +43,23 @@ public static class BuiltInModules
             Sectors = BusinessSector.Manufacturing | BusinessSector.Construction,
         };
         yield return Pending("general-ledger", UiText.GeneralLedger, "sum", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["khóa sổ", "kết chuyển"] };
+        ModuleDefinition PartnerList(string id, string title, string icon, PartnerRoleType role, string[] keywords) =>
+            new(id, title, icon, UiText.GroupCatalogs, typeof(PartnerList), Permissions.PartnerView, keywords,
+                new Dictionary<string, object?> { [nameof(Pages.PartnerList.Role)] = role })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuUtilities,
+            };
+
+        yield return PartnerList("customers", UiText.Customers, "users", PartnerRoleType.Customer, ["khách hàng", "kh", "131", "đối tượng", "danh mục"]);
+        yield return PartnerList("suppliers", UiText.Suppliers, "truck", PartnerRoleType.Supplier, ["nhà cung cấp", "ncc", "331", "đối tượng", "danh mục"]);
+        yield return PartnerList("employees", UiText.Employees, "idcard", PartnerRoleType.Employee, ["nhân viên", "nv", "đối tượng", "danh mục"]);
+        yield return new ModuleDefinition("partner-groups", UiText.PartnerGroups, "folder", UiText.GroupCatalogs, typeof(PartnerGroups), Permissions.PartnerView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            Keywords = ["nhóm khách hàng", "nhóm nhà cung cấp", "nhóm kh", "nhóm ncc", "danh mục"],
+        };
         yield return Pending("reports", UiText.Reports, "rep", UiText.GroupReportsSystem, UiText.MenuReports) with { Keywords = ["bctc", "cân đối"] };
         yield return new ModuleDefinition("accounts", UiText.ChartOfAccounts, "sum", UiText.GroupReportsSystem, typeof(ChartOfAccounts), Permissions.AccountView)
         {
@@ -49,7 +67,6 @@ public static class BuiltInModules
             MenuGroup = UiText.MenuUtilities,
             Keywords = ["tài khoản", "hệ thống tài khoản", "danh mục", "tk", "111", "131", "331"],
         };
-        yield return Pending("catalogs", UiText.Catalogs, "list", UiText.GroupReportsSystem, UiText.MenuUtilities) with { Keywords = ["khách hàng", "nhà cung cấp", "đối tượng"] };
         yield return new ModuleDefinition("options", UiText.Options, "gear", UiText.GroupReportsSystem, typeof(BusinessOptions), Permissions.AccountView)
         {
             Order = order++,

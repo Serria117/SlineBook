@@ -17,6 +17,8 @@ using SlineBook.Infrastructure.Connections;
 
 // Usage: SlineBook.DevTool setup [path-to-login.json]
 //        SlineBook.DevTool import-regimes <workbook.xlsx> <output-dir> [version]
+//        SlineBook.DevTool import-admin-units <file.csv>   (code,name,level,parent_code,valid_from,valid_to)
+//        SlineBook.DevTool import-banks <file.csv>         (code,short_name,name[,is_active])
 //
 // import-regimes: builds TT133/TT200/TT99 package JSON from the owner's v2 workbook
 // (written to src/SlineBook.Regimes/Packages, embedded into the app).
@@ -39,13 +41,14 @@ if (args.Length >= 3 && args[0] == "import-regimes")
     return 0;
 }
 
-if (args.Length == 0 || args[0] != "setup")
+var catalogImport = args.Length >= 2 && args[0] is "import-admin-units" or "import-banks";
+if (args.Length == 0 || (args[0] != "setup" && !catalogImport))
 {
-    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path] | import-regimes <workbook.xlsx> <output-dir> [version]");
+    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path] | import-regimes <workbook.xlsx> <output-dir> [version] | import-admin-units <file.csv> | import-banks <file.csv>");
     return 1;
 }
 
-var loginFile = Path.GetFullPath(args.Length > 1 ? args[1] : "login.json");
+var loginFile = Path.GetFullPath(args.Length > 1 && !catalogImport ? args[1] : "login.json");
 var serverConnectionString = Environment.GetEnvironmentVariable("SLINEBOOK_TEST_PG")
     ?? Environment.GetEnvironmentVariable("SLINEBOOK_TEST_PG", EnvironmentVariableTarget.User);
 if (string.IsNullOrWhiteSpace(serverConnectionString))
@@ -74,6 +77,15 @@ provider.GetRequiredService<ServerConnection>().Configure(profile, dbPassword);
 Console.WriteLine($"Server: {profile.Host}:{profile.Port} as {profile.Username}");
 await provider.GetRequiredService<IMasterDatabaseManager>().InitializeAsync();
 Console.WriteLine("sline_master is ready.");
+
+if (catalogImport)
+{
+    var importer = provider.GetRequiredService<SlineBook.Infrastructure.Catalogs.MasterCatalogImporter>();
+    var csv = await File.ReadAllTextAsync(Path.GetFullPath(args[1]));
+    var count = args[0] == "import-banks" ? await importer.ImportBanksAsync(csv) : await importer.ImportAdminUnitsAsync(csv);
+    Console.WriteLine($"Imported {count} rows into sline_master.");
+    return 0;
+}
 
 const string adminUser = "admin";
 var adminPassword = "Sb-" + RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", 12);

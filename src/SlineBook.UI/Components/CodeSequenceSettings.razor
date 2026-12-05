@@ -1,0 +1,86 @@
+@* "Mã tự sinh": prefix, digits and next number of automatic partner codes (brief §7.2), in "Tùy chọn". *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Partners
+@using SlineBook.Application.Security
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListCodeSequencesQuery, Result<IReadOnlyList<CodeSequenceDto>>> ListSequences
+@inject ICommandHandler<UpdateCodeSequenceCommand, Result<CodeSequenceDto>> UpdateSequence
+@inject Authorizer Authorizer
+@inject ToastService Toasts
+
+<section class="sb-card">
+    <div class="sb-section-header"><h2>@UiText.CodeSequences</h2></div>
+    <div class="sb-muted sb-mb">@UiText.CodeSequencesHint</div>
+    <table class="sb-table">
+        <thead>
+            <tr><th>@UiText.PartnersUnit</th><th style="width:120px">@UiText.Prefix</th><th style="width:110px">@UiText.Padding</th><th style="width:140px">@UiText.NextNumber</th><th style="width:120px">@UiText.Example</th><th style="width:90px"></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.Title</td>
+                    <td><input class="sb-input" @bind="row.Prefix" maxlength="10" disabled="@(!_canChange)" /></td>
+                    <td><input class="sb-input" type="number" min="1" max="10" @bind="row.Padding" disabled="@(!_canChange)" /></td>
+                    <td><input class="sb-input" type="number" min="1" @bind="row.NextNumber" disabled="@(!_canChange)" /></td>
+                    <td class="sb-muted">@Example(row)</td>
+                    <td>
+                        @if (_canChange)
+                        {
+                            <button class="sb-btn sb-btn-sm" @onclick="() => SaveAsync(row)">@UiText.Save</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+@code {
+    private List<Row> _rows = [];
+    private bool _canChange;
+
+    private sealed class Row
+    {
+        public string EntityType { get; init; } = string.Empty;
+
+        public string Title { get; init; } = string.Empty;
+
+        public string Prefix { get; set; } = string.Empty;
+
+        public int Padding { get; set; }
+
+        public long NextNumber { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canChange = Authorizer.Require(PermissionCodes.PolicyChange) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await ListSequences.HandleAsync(new ListCodeSequencesQuery());
+        _rows = result.IsSuccess
+            ? result.Value.Select(s => new Row { EntityType = s.EntityType, Title = s.Title, Prefix = s.Prefix, Padding = s.Padding, NextNumber = s.NextNumber }).ToList()
+            : [];
+    }
+
+    private static string Example(Row row) =>
+        row.Prefix + row.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(Math.Clamp(row.Padding, 1, 10), '0');
+
+    private async Task SaveAsync(Row row)
+    {
+        var result = await UpdateSequence.HandleAsync(new UpdateCodeSequenceCommand(row.EntityType, row.Prefix, row.Padding, row.NextNumber));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error, 6000);
+            return;
+        }
+
+        Toasts.Show(UiText.Saved, ToastKind.Success);
+        await LoadAsync();
+    }
+}
