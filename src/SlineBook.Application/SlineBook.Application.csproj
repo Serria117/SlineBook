@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Use cases (command/query handlers), DTOs, validators and infrastructure interfaces. -->
+  <ItemGroup>
+    <ProjectReference Include="..\SlineBook.Domain\SlineBook.Domain.csproj" />
+    <ProjectReference Include="..\SlineBook.Regimes\SlineBook.Regimes.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Razor Class Library: Blazor components, business pages, CSS design tokens. Must NOT reference Infrastructure. -->
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SlineBook.Application\SlineBook.Application.csproj" />
+  </ItemGroup>
+</Project>

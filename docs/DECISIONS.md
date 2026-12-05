@@ -1,0 +1,45 @@
+# Quyết định kiến trúc (ADR)
+
+Mỗi quyết định một mục ngắn: bối cảnh, quyết định, hệ quả. Ngày theo định dạng YYYY-MM-DD.
+
+---
+
+## ADR-001 · Không dùng MediatR, AutoMapper (2026-12-05)
+
+- **Bối cảnh:** hai thư viện đã chuyển sang giấy phép thương mại.
+- **Quyết định:** handler là interface tự viết (`ICommandHandler<,>`, `IQueryHandler<,>`), đăng ký DI và inject trực tiếp. Mapping viết tay.
+- **Hệ quả:** ít "phép thuật", dễ debug; phải tự viết decorator cho kiểm quyền/validate/log.
+
+## ADR-002 · Thư viện test: xUnit v3 + Shouldly (2026-12-05)
+
+- **Bối cảnh:** FluentAssertions bản mới đã chuyển giấy phép thương mại; bản miễn phí 7.x đã đóng băng.
+- **Quyết định:** dùng Shouldly (MIT). Không dùng thư viện mock, fake viết tay.
+- **Hệ quả:** test chạy qua Microsoft.Testing.Platform (cấu hình trong `global.json`), vì .NET 10 SDK không còn chạy xUnit v3 qua VSTest.
+
+## ADR-003 · Package ngoài danh sách brief (2026-12-05)
+
+Được duyệt: `Serilog.Sinks.File`, `Serilog.Extensions.Hosting`, `Microsoft.Extensions.Hosting`, `System.Security.Cryptography.ProtectedData`, `Microsoft.EntityFrameworkCore.Design`, `Microsoft.NET.Test.Sdk`, `xunit.v3`, `xunit.runner.visualstudio`. Mọi package mới khác phải hỏi trước.
+
+## ADR-004 · Ghim .NET SDK 10 (2026-12-05)
+
+Máy phát triển có cả SDK 10 và 11. `global.json` ghim SDK 10.0.4xx (`rollForward: latestFeature`) để build đúng .NET 10.
+
+## ADR-005 · Regimes chỉ phụ thuộc Domain (2026-12-05)
+
+Application dùng kiểu dữ liệu của gói chế độ nên tham chiếu Regimes; nếu Regimes tham chiếu Application sẽ sinh vòng phụ thuộc. Importer Excel → gói chế độ nằm ở Infrastructure (cần ClosedXML).
+
+## ADR-006 · Company và dataset tách riêng (2026-12-05)
+
+Một company (pháp nhân) có nhiều bộ dữ liệu, mỗi bộ một CSDL. Alias do người dùng đặt, duy nhất và không sửa được sau khi tạo; tên CSDL do hệ thống sinh (`sline_c_<MST>`, thêm `_02`, `_03`… nếu trùng; chưa có MST thì dùng chuỗi ngẫu nhiên).
+
+## ADR-007 · Chế độ kế toán do người dùng chọn, không ràng buộc hiệu lực pháp lý (2026-12-05)
+
+Khi khởi tạo dữ liệu, người dùng tự chọn thông tư và ngày bắt đầu hạch toán (ví dụ TT200 từ 01/01/2026 vẫn được). Ba gói TT133, TT200, TT99 nạp từ `docs/Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx`.
+
+## ADR-008 · Kỳ làm việc theo năm + ngày khóa sổ (2026-12-05)
+
+Không chọn kỳ theo tháng. Nhập liệu liên tục trong năm tài chính; chặn chứng từ có ngày ≤ ngày khóa sổ.
+
+## ADR-009 · Quy trình git (2026-12-05)
+
+Cuối mỗi phase: build sạch, test xanh, commit và push thẳng lên `main`.

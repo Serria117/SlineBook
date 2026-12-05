@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhóm khách hàng, nhà cung cấp</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#16202B;background:#F4F6F8}
+a{color:#1F5BB8;text-decoration:none}a:hover{color:#174A96}
+input,button{font:inherit}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #F4F6F8">
+  <!-- WPF title bar -->
+  <header style="height: 44px; background: #14263F; color: #E6ECF3; display: flex; align-items: center; gap: 16px; padding: 0 12px; font-size: 13px; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px; font-weight: 700"><div style="width: 24px; height: 24px; border-radius: 6px; background: #1F5BB8; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff">S</div>SLINE Kế toán</div>
+    <nav aria-label="Menu" style="display: flex; gap: 2px; color: #C3CEDB"><a href="#" style="color: inherit; padding: 6px 8px">Tệp</a><a href="#" style="color: inherit; padding: 6px 8px">Nghiệp vụ</a><a href="#" style="color: inherit; padding: 6px 8px">Báo cáo</a><a href="#" style="color: inherit; padding: 6px 8px">Tiện ích</a><a href="#" style="color: inherit; padding: 6px 8px">Trợ giúp</a></nav>
+    <label style="flex: 1 1 240px; max-width: 420px; height: 30px; display: flex; align-items: center; gap: 8px; background: #22395A; border-radius: 6px; padding: 0 10px; color: #A9B6C6">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input placeholder="Tìm chức năng, chứng từ, đối tượng…  Ctrl+K" aria-label="Tìm kiếm" style="flex: 1; border: 0; outline: 0; background: transparent; color: #fff; font-size: 13px">
+    </label>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <button style="height: 30px; display: flex; align-items: center; gap: 8px; background: #22395A; color: #fff; border: 0; border-radius: 6px; padding: 0 10px; font-size: 13px; cursor: pointer">Công ty TNHH TM Minh An <span style="background: #F0EAFB; color: #5B21B6; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700">TT99</span></button>
+      <button style="height: 30px; background: #22395A; color: #fff; border: 0; border-radius: 6px; padding: 0 10px; font-size: 13px; cursor: pointer">Kỳ: Tháng 12/2026</button>
+      <span style="display: flex; align-items: center; gap: 6px; color: #A9D8BF"><span style="width: 8px; height: 8px; border-radius: 4px; background: #3CC47C"></span>Máy chủ · VPN</span>
+      <div aria-label="Người dùng Đào Thanh Hà" style="width: 28px; height: 28px; border-radius: 14px; background: #5B9BEF; color: #0E1E33; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">TH</div>
+    </div>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+    <!-- Sidebar -->
+    <aside style="flex: 0 0 232px; background: #fff; border-right: 1px solid #E2E6EB; padding: 12px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="16">
+        <sc-if value="{{n.group}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11px; font-weight: 600; color: #6B7684; letter-spacing: .05em; text-transform: uppercase; padding: 14px 10px 6px">{{n.group}}</div></sc-if>
+        <a href="#" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; font-size: 14px; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"/></svg>{{n.label}}</a>
+      </sc-for>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <!-- MDI tabs -->
+      <div style="height: 40px; display: flex; align-items: flex-end; gap: 2px; padding: 0 12px; background: #EAEEF2; border-bottom: 1px solid #E2E6EB; overflow-x: auto">
+        <div style="height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: #4A5562">Tổng quan</div>
+        <div style="height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: #4A5562">Khách hàng <span aria-hidden="true">×</span></div>
+        <div style="height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: #4A5562">Nhà cung cấp <span aria-hidden="true">×</span></div>
+        <div style="height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: #4A5562">KH00012 – Phú Thịnh <span aria-hidden="true">×</span></div>
+        <div style="height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #F4F6F8; border: 1px solid #E2E6EB; border-bottom: 0; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 600">Nhóm KH/NCC <span aria-hidden="true">×</span></div>
+      </div>
+
+      <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <h1 style="margin: 0; font-size: 20px">Nhóm khách hàng, nhà cung cấp</h1>
+          <div role="tablist" style="display: flex; padding: 3px; background: #E6EAEE; border-radius: 8px; gap: 2px">
+            <button role="tab" aria-selected="true" style="height: 30px; padding: 0 14px; border: 0; background: #fff; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer">Nhóm khách hàng (6)</button>
+            <button role="tab" style="height: 30px; padding: 0 14px; border: 0; background: transparent; border-radius: 6px; font-size: 13px; color: #3A4552; cursor: pointer">Nhóm nhà cung cấp (5)</button>
+          </div>
+          <div style="margin-left: auto; display: flex; gap: 6px">
+            <button style="height: 32px; padding: 0 14px; border: 0; background: #1F5BB8; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer">+ Thêm nhóm</button>
+            <button style="height: 32px; padding: 0 12px; border: 1px solid #CBD2DA; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer">Thêm nhóm con</button>
+            <button style="height: 32px; padding: 0 12px; border: 1px solid #CBD2DA; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer">Xuất Excel</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+          <section style="flex: 999 1 600px; min-width: 0; background: #fff; border: 1px solid #E2E6EB; border-radius: 10px; overflow: hidden">
+            <div style="overflow-x: auto">
+              <div style="min-width: 760px">
+                <div style="display: grid; grid-template-columns: 110px 1fr 90px 100px 100px 130px 110px; background: #F7F9FB; font-size: 12px; font-weight: 600; color: #5B6673">
+                  <div style="padding: 9px 12px">Mã nhóm</div><div style="padding: 9px 8px">Tên nhóm</div><div style="padding: 9px 8px; text-align: right">Số KH</div><div style="padding: 9px 8px">TK công nợ</div><div style="padding: 9px 8px; text-align: right">Hạn nợ</div><div style="padding: 9px 8px; text-align: right">Hạn mức</div><div style="padding: 9px 8px">Trạng thái</div>
+                </div>
+                <sc-for list="{{groups}}" as="g" hint-placeholder-count="7">
+                  <div class="num" style="display: grid; grid-template-columns: 110px 1fr 90px 100px 100px 130px 110px; font-size: 13px; border-top: 1px solid #EEF1F4; align-items: center; background: {{g.bg}}">
+                    <div style="padding: 9px 12px; color: #1F5BB8; font-weight: 500">{{g.code}}</div>
+                    <div style="padding: 9px 8px; padding-left: {{g.pad}}; font-weight: {{g.fw}}; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="color: #6B7684; width: 10px">{{g.caret}}</span>{{g.name}}</div>
+                    <div style="padding: 9px 8px; text-align: right">{{g.n}}</div>
+                    <div style="padding: 9px 8px">{{g.acc}}</div>
+                    <div style="padding: 9px 8px; text-align: right">{{g.term}}</div>
+                    <div style="padding: 9px 8px; text-align: right">{{g.limit}}</div>
+                    <div style="padding: 9px 8px"><span style="font-size: 12px; padding: 2px 8px; border-radius: 10px; background: {{g.sbg}}; color: {{g.sfg}}">{{g.status}}</span></div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div style="padding: 10px 14px; border-top: 1px solid #E2E6EB; background: #F7F9FB; font-size: 12px; color: #5B6673">Nhóm tối đa 3 cấp · một đối tượng thuộc đúng một nhóm KH và một nhóm NCC</div>
+          </section>
+
+          <aside style="flex: 1 1 320px; max-width: 400px; background: #fff; border: 1px solid #E2E6EB; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+            <div><div style="font-size: 12px; color: #5B6673">Đang sửa</div><h2 style="margin: 2px 0 0; font-size: 15px">DL-MB · Miền Bắc</h2></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">Mã nhóm *<input value="DL-MB" style="height: 34px; border: 1px solid #CBD2DA; border-radius: 6px; padding: 0 10px; font-size: 13px"></label>
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">Thuộc nhóm<select style="height: 34px; border: 1px solid #CBD2DA; border-radius: 6px; padding: 0 8px; font: inherit; font-size: 13px"><option>DL · Đại lý</option></select></label>
+            </div>
+            <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">Tên nhóm *<input value="Miền Bắc" style="height: 34px; border: 1px solid #CBD2DA; border-radius: 6px; padding: 0 10px; font-size: 13px"></label>
+            <div style="font-size: 12px; font-weight: 600; color: #6B7684; letter-spacing: .05em; text-transform: uppercase; padding-top: 4px">Mặc định cho khách hàng trong nhóm</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">TK phải thu<input value="131" style="height: 34px; border: 1px solid #CBD2DA; border-radius: 6px; padding: 0 10px; font-size: 13px"></label>
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">Hạn nợ (ngày)<input value="45" style="height: 34px; border: 2px solid #1F5BB8; border-radius: 6px; padding: 0 10px; font-size: 13px; text-align: right"></label>
+            </div>
+            <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: #3A4552">Hạn mức nợ<input value="500.000.000" style="height: 34px; border: 1px solid #CBD2DA; border-radius: 6px; padding: 0 10px; font-size: 13px; text-align: right"></label>
+            <div style="border: 1px solid #F3D9B5; background: #FFF8EF; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+              <div style="font-weight: 600; color: #9A4A06">Hạn nợ đổi từ 30 thành 45 ngày</div>
+              <label style="display: flex; gap: 8px; align-items: flex-start"><input type="radio" name="apply" checked>Chỉ áp dụng cho khách hàng thêm mới</label>
+              <label style="display: flex; gap: 8px; align-items: flex-start"><input type="radio" name="apply">Cập nhật luôn 41 khách hàng hiện có (trừ 3 khách đã đặt riêng)</label>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end">
+              <button style="height: 36px; padding: 0 14px; border: 1px solid #CBD2DA; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer">Hủy</button>
+              <button style="height: 36px; padding: 0 16px; border: 0; background: #1F5BB8; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer">Lưu nhóm</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer style="height: 26px; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: #fff; border-top: 1px solid #E2E6EB; font-size: 12px; color: #5B6673; flex-wrap: wrap">
+    <span>Sẵn sàng</span><span>CSDL: sline_c_0108123456</span><span>Chế độ: TT99/2025 · Hệ thống TK v2026.1</span><span style="margin-left: auto">Đào Thanh Hà · Kế toán trưởng</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = 'Danh mục';
+    const P = {
+      home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+      cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+      bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
+      cart: 'M3 4h2l2.5 11h11L21 7H7M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+      tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+      inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+      box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+      tool: 'M14 7a4 4 0 0 1-5 5l-5 5 3 3 5-5a4 4 0 0 1 5-5l-2-2z',
+      asset: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6',
+      pay: 'M16 11a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0',
+      tax: 'M5 19L19 5M7 7h.01M17 17h.01',
+      cost: 'M4 20h16M7 16V9M12 16V5M17 16v-4',
+      sum: 'M5 4h14l-7 8 7 8H5',
+      rep: 'M4 4h16v16H4zM8 15v-3M12 15V9M16 15v-5',
+      list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+      gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z'
+    };
+    const items = [
+      ['Tổng quan', 'home', ''], ['Tiền mặt', 'cash', 'Nghiệp vụ'], ['Tiền gửi', 'bank', ''], ['Mua hàng', 'cart', ''], ['Bán hàng', 'tag', ''],
+      ['Hóa đơn điện tử', 'inv', ''], ['Kho', 'box', ''], ['Công cụ dụng cụ', 'tool', ''], ['Tài sản cố định', 'asset', ''], ['Tiền lương', 'pay', ''],
+      ['Thuế', 'tax', ''], ['Giá thành', 'cost', ''], ['Tổng hợp', 'sum', ''], ['Báo cáo', 'rep', 'Báo cáo & hệ thống'], ['Danh mục', 'list', ''], ['Hệ thống', 'gear', '']
+    ];
+    const nav = items.map(([label, ic, group]) => ({
+      label, group, d: P[ic],
+      bg: label === active ? '#E8F0FB' : 'transparent',
+      fg: label === active ? '#174A96' : '#2C3744',
+      fw: label === active ? '600' : '400'
+    }));
+    const st = { on: ['Đang dùng', '#EAF6EF', '#1E6B45'], off: ['Ngừng', '#F1F3F5', '#5B6673'] };
+    const G = (code, name, lvl, caret, n, acc, term, limit, s, sel) => ({
+      code, name, caret, n, acc, term, limit,
+      pad: (8 + lvl * 20) + 'px', fw: lvl === 0 ? '600' : '400',
+      status: st[s][0], sbg: st[s][1], sfg: st[s][2], bg: sel ? '#F2F7FE' : '#fff'
+    });
+    return {
+      nav,
+      groups: [
+        G('DL', 'Đại lý', 0, '▾', '64', '131', '30', '1.000.000.000', 'on'),
+        G('DL-MB', 'Miền Bắc', 1, '', '41', '131', '30', '500.000.000', 'on', true),
+        G('DL-MN', 'Miền Nam', 1, '', '23', '131', '45', '500.000.000', 'on'),
+        G('DA', 'Khách dự án', 0, '', '18', '131', '60', '2.000.000.000', 'on'),
+        G('KL', 'Khách lẻ', 0, '', '157', '131', '0', '—', 'on'),
+        G('NB', 'Nội bộ', 0, '', '0', '1368', '0', '—', 'off')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

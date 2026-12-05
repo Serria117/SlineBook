@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- WPF shell and DI composition root. Hosts one BlazorWebView per tab. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SlineBook.Desktop</RootNamespace>
+    <AssemblyName>SlineBook</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SlineBook.UI\SlineBook.UI.csproj" />
+    <ProjectReference Include="..\SlineBook.Infrastructure\SlineBook.Infrastructure.csproj" />
+    <ProjectReference Include="..\SlineBook.Application\SlineBook.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Accounting regime package format, loader and embedded packages (TT133, TT200, TT99). -->
+  <ItemGroup>
+    <ProjectReference Include="..\SlineBook.Domain\SlineBook.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Packages\**\*.json" />
+  </ItemGroup>
+</Project>
