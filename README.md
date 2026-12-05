@@ -1,5 +1,7 @@
 # SlineBook
 
+> Tổng quan dự án và quy tắc chung cho mọi tác vụ: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) (agent AI đọc qua `CLAUDE.md` / `AGENTS.md`).
+
 Phần mềm kế toán desktop đa doanh nghiệp cho doanh nghiệp vừa và nhỏ tại Việt Nam (TT133, TT200, TT99).
 
 > Đang phát triển đợt 1. Xem kiến trúc ở [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) và các quyết định ở [docs/DECISIONS.md](docs/DECISIONS.md).
