@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<LoginCommand, Result<SignedInUser>>, LoginHandler>();
         services.AddTransient<IQueryHandler<ListDatasetsQuery, Result<IReadOnlyList<CompanyDatasets>>>, ListDatasetsHandler>();
         services.AddTransient<IQueryHandler<ListCompaniesQuery, Result<IReadOnlyList<CompanyOption>>>, ListCompaniesHandler>();
+        services.AddTransient<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>, CreateCompanyHandler>();
         services.AddTransient<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>, CreateDatasetHandler>();
         services.AddTransient<IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>>, CheckDatasetUpgradeHandler>();
         services.AddTransient<ICommandHandler<UpgradeDatasetCommand, Result>, UpgradeDatasetHandler>();

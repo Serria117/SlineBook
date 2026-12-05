@@ -1,0 +1,141 @@
+<Window x:Class="SlineBook.Desktop.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="clr-namespace:SlineBook.Desktop"
+        Title="{x:Static d:UiText.AppName}" Width="440" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource SbWindow}">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    <Style x:Key="LinkButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{StaticResource SbAccent}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SbButton}">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+    </Style>
+  </Window.Resources>
+
+  <Border Style="{StaticResource SbCard}" Margin="16" Padding="24">
+    <StackPanel>
+      <!-- Header -->
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+        <Border Width="34" Height="34" CornerRadius="8" Background="{StaticResource SbAccent}">
+          <TextBlock Text="S" Foreground="White" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="{x:Static d:UiText.AppName}" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{x:Static d:UiText.Version}" Style="{StaticResource SbHint}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Server -->
+      <DockPanel Margin="0,0,0,16">
+        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{x:Static d:UiText.Change}"
+                Command="{Binding ChangeConnectionCommand}" IsEnabled="{Binding IsSignedOut}" VerticalAlignment="Center" />
+        <TextBlock Style="{StaticResource SbHint}" VerticalAlignment="Center">
+          <Run Text="{x:Static d:UiText.ServerLabel}" /><Run Text=": " /><Run Text="{Binding ConnectionSummary, Mode=OneWay}" Foreground="{StaticResource SbText}" />
+        </TextBlock>
+      </DockPanel>
+
+      <!-- Stage 1: sign in -->
+      <StackPanel Visibility="{Binding IsSignedOut, Converter={StaticResource BoolToVis}}">
+        <TextBlock Text="{x:Static d:UiText.UserName}" Style="{StaticResource SbLabel}" />
+        <TextBox x:Name="UserNameBox" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+        <TextBlock Text="{x:Static d:UiText.Password}" Style="{StaticResource SbLabel}" />
+        <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" KeyDown="OnPasswordKeyDown" Margin="0,0,0,16" />
+        <Button Style="{StaticResource SbPrimaryButton}" Content="{x:Static d:UiText.Login}" Command="{Binding SignInCommand}" IsDefault="{Binding IsSignedOut}" />
+      </StackPanel>
+
+      <!-- Stage 2: company → dataset -->
+      <StackPanel Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVis}}">
+        <DockPanel Margin="0,0,0,14">
+          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{x:Static d:UiText.SignOut}" Command="{Binding SignOutCommand}" />
+          <TextBlock Text="{Binding Greeting}" FontWeight="SemiBold" />
+        </DockPanel>
+
+        <TextBlock Text="{x:Static d:UiText.Company}" Style="{StaticResource SbLabel}" />
+        <DockPanel Margin="0,0,0,12">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="+" ToolTip="{x:Static d:UiText.AddCompany}"
+                  Command="{Binding AddCompanyCommand}" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
+          <ComboBox ItemsSource="{Binding Companies}" SelectedItem="{Binding SelectedCompany}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding TaxCode, Mode=OneWay}" Foreground="{StaticResource SbTextMuted}" /></TextBlock>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </DockPanel>
+
+        <TextBlock Text="{x:Static d:UiText.Dataset}" Style="{StaticResource SbLabel}" />
+        <DockPanel Margin="0,0,0,6">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="+" ToolTip="{x:Static d:UiText.AddDataset}" VerticalAlignment="Top"
+                  Command="{Binding AddDatasetCommand}" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
+          <ListBox ItemsSource="{Binding Datasets}" SelectedItem="{Binding SelectedDataset}" MinHeight="70" MaxHeight="220"
+                   BorderBrush="{StaticResource SbBorderStrong}" MouseDoubleClick="OnDatasetDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="4,5">
+                  <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource SbBadgeTT200Bg}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding RegimeCode}" Value="TT99"><Setter Property="Background" Value="{StaticResource SbBadgeTT99Bg}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding RegimeCode}" Value="TT133"><Setter Property="Background" Value="{StaticResource SbBadgeTT133Bg}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding RegimeCode}" FontSize="11" FontWeight="SemiBold">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource SbBadgeTT200Fg}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding RegimeCode}" Value="TT99"><Setter Property="Foreground" Value="{StaticResource SbBadgeTT99Fg}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding RegimeCode}" Value="TT133"><Setter Property="Foreground" Value="{StaticResource SbBadgeTT133Fg}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Border>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Alias}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource SbHint}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <TextBlock Text="{Binding DatasetHint}" Style="{StaticResource SbHint}" Margin="0,0,0,10" />
+
+        <Button Style="{StaticResource SbPrimaryButton}" Content="{x:Static d:UiText.OpenDataset}" Command="{Binding OpenCommand}" IsDefault="{Binding IsSignedIn}" />
+      </StackPanel>
+
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,12,0,0">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SbTextMuted}" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding MessageIsError}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource SbDanger}" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Message}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+    </StackPanel>
+  </Border>
+</Window>

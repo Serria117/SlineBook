@@ -8,7 +8,7 @@ public sealed class CreateDatasetValidatorTests
     private readonly CreateDatasetValidator _validator = new(new BuiltInRegimeCatalog());
 
     private static CreateDatasetCommand Valid() =>
-        new(null, new NewCompanyInput("Công ty A", "0101234567", null), "Dữ liệu A", "TT200", new DateOnly(2026, 1, 1));
+        new(Guid.NewGuid(), "Dữ liệu A", "TT200", new DateOnly(2026, 1, 1));
 
     [Fact]
     public void Valid_command_passes_and_TT200_from_2026_is_allowed()
@@ -17,18 +17,21 @@ public sealed class CreateDatasetValidatorTests
     }
 
     [Fact]
-    public void Rejects_unknown_regime_bad_tax_code_and_missing_company()
+    public void Rejects_unknown_regime_missing_company_blank_alias_and_bad_month()
     {
         _validator.Validate(Valid() with { RegimeCode = "TT48" }).IsValid.ShouldBeFalse();
-        _validator.Validate(Valid() with { NewCompany = new("Công ty A", "12345", null) }).IsValid.ShouldBeFalse();
-        _validator.Validate(Valid() with { NewCompany = null }).IsValid.ShouldBeFalse();
+        _validator.Validate(Valid() with { CompanyId = Guid.Empty }).IsValid.ShouldBeFalse();
         _validator.Validate(Valid() with { Alias = " " }).IsValid.ShouldBeFalse();
         _validator.Validate(Valid() with { FiscalYearStartMonth = 13 }).IsValid.ShouldBeFalse();
     }
 
-    [Fact]
-    public void Tax_code_is_optional_for_new_company()
+    [Theory]
+    [InlineData("Công ty A", null, true)]
+    [InlineData("Công ty A", "0101234567-001", true)]
+    [InlineData("Công ty A", "12345", false)]
+    [InlineData("", null, false)]
+    public void Company_requires_name_and_tax_code_is_optional_but_must_be_well_formed(string name, string? taxCode, bool valid)
     {
-        _validator.Validate(Valid() with { NewCompany = new("Công ty B", null, null) }).IsValid.ShouldBeTrue();
+        new CreateCompanyValidator().Validate(new CreateCompanyCommand(name, taxCode, null)).IsValid.ShouldBe(valid);
     }
 }

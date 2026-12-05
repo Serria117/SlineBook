@@ -12,16 +12,12 @@ using SlineBook.Regimes.Catalog;
 
 namespace SlineBook.Application.Datasets;
 
-/// <summary>New company entered in the "create dataset" dialog.</summary>
-public sealed record NewCompanyInput(string Name, string? TaxCode, string? Address);
-
 /// <summary>
-/// Creates a dataset: either for an existing company (<see cref="CompanyId"/>) or a new one (<see cref="NewCompany"/>).
-/// The user picks the regime and the accounting start date freely (no legal effective-date check, decision 2026-12-05).
+/// Creates a dataset for an existing company (decision 2026-12-05: companies are added separately first).
+/// The user picks the regime and the accounting start date freely (no legal effective-date check).
 /// </summary>
 public sealed record CreateDatasetCommand(
-    Guid? CompanyId,
-    NewCompanyInput? NewCompany,
+    Guid CompanyId,
     string Alias,
     string RegimeCode,
     DateOnly AccountingStartDate,
@@ -36,12 +32,7 @@ public sealed class CreateDatasetValidator : AbstractValidator<CreateDatasetComm
     {
         RuleFor(c => c.Alias).Must(a => !string.IsNullOrWhiteSpace(a)).WithMessage(AppMessages.AliasRequired);
         RuleFor(c => c.Alias).Must(a => (a ?? string.Empty).Trim().Length <= Dataset.AliasMaxLength).WithMessage(AppMessages.AliasTooLong);
-        RuleFor(c => c).Must(c => c.CompanyId is not null || c.NewCompany is not null).WithMessage(AppMessages.CompanyRequired);
-        RuleFor(c => c.NewCompany!.Name).NotEmpty().WithMessage(AppMessages.CompanyNameRequired).When(c => c.CompanyId is null && c.NewCompany is not null);
-        RuleFor(c => c.NewCompany!.TaxCode)
-            .Must(t => string.IsNullOrWhiteSpace(t) || TaxCode.TryParse(t, out _))
-            .WithMessage(AppMessages.TaxCodeInvalid)
-            .When(c => c.CompanyId is null && c.NewCompany is not null);
+        RuleFor(c => c.CompanyId).NotEmpty().WithMessage(AppMessages.CompanyRequired);
         RuleFor(c => c.RegimeCode).NotEmpty().WithMessage(AppMessages.RegimeRequired);
         RuleFor(c => c.RegimeCode).Must(code => regimes.Find(code) is not null).WithMessage(AppMessages.RegimeUnknown)
             .When(c => !string.IsNullOrWhiteSpace(c.RegimeCode));
@@ -93,23 +84,10 @@ public sealed class CreateDatasetHandler(
                 return new Error("dataset.alias_taken", AppMessages.AliasTaken);
             }
 
-            Company company;
-            if (command.CompanyId is { } companyId)
+            var company = await db.Companies.SingleOrDefaultAsync(c => c.Id == command.CompanyId && c.IsActive, cancellationToken);
+            if (company is null)
             {
-                var existing = await db.Companies.SingleOrDefaultAsync(c => c.Id == companyId, cancellationToken);
-                if (existing is null)
-                {
-                    return new Error("company.not_found", AppMessages.CompanyNotFound);
-                }
-
-                company = existing;
-            }
-            else
-            {
-                var input = command.NewCompany!;
-                var taxCode = string.IsNullOrWhiteSpace(input.TaxCode) ? null : TaxCode.Parse(input.TaxCode);
-                company = new Company(input.Name, taxCode, input.Address) { CreatedAt = clock.Now, CreatedBy = actor };
-                db.Companies.Add(company);
+                return new Error("company.not_found", AppMessages.CompanyNotFound);
             }
 
             // Names reserved in master (even while provisioning) plus names already on the server.

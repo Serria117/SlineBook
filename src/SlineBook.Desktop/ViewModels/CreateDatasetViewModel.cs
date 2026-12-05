@@ -9,8 +9,7 @@ using SlineBook.Regimes.Catalog;
 namespace SlineBook.Desktop.ViewModels;
 
 /// <summary>
-/// "Tạo dữ liệu mới": choose an existing company or enter a new one, then alias, regime and start date.
-/// Any regime may be combined with any start date (decision 2026-12-05).
+/// "Thêm dữ liệu": always for an existing company. Any regime may be combined with any start date (decision 2026-12-05).
 /// </summary>
 public sealed partial class CreateDatasetViewModel(
     IQueryHandler<ListCompaniesQuery, Result<IReadOnlyList<CompanyOption>>> listCompanies,
@@ -18,20 +17,7 @@ public sealed partial class CreateDatasetViewModel(
     IRegimeCatalog regimes) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNewCompany))]
-    private bool _useExistingCompany;
-
-    [ObservableProperty]
     private CompanyOption? _selectedCompany;
-
-    [ObservableProperty]
-    private string _companyName = string.Empty;
-
-    [ObservableProperty]
-    private string _taxCode = string.Empty;
-
-    [ObservableProperty]
-    private string _address = string.Empty;
 
     [ObservableProperty]
     private string _alias = string.Empty;
@@ -62,12 +48,6 @@ public sealed partial class CreateDatasetViewModel(
 
     public IReadOnlyList<int> Months { get; } = Enumerable.Range(1, 12).ToList();
 
-    public bool IsNewCompany
-    {
-        get => !UseExistingCompany;
-        set => UseExistingCompany = !value;
-    }
-
     /// <summary>Only TT99 has "(Doanh nghiệp tự chi tiết)" suggested detail accounts (decision D10).</summary>
     public bool SuggestedAccountsAvailable => SelectedRegime?.Code == "TT99";
 
@@ -75,9 +55,9 @@ public sealed partial class CreateDatasetViewModel(
 
     public event EventHandler? Completed;
 
-    public async Task LoadAsync()
+    public async Task LoadAsync(Guid? preselectedCompanyId)
     {
-        SelectedRegime = Regimes.FirstOrDefault();
+        SelectedRegime = Regimes.Count > 0 ? Regimes[0] : null;
         var result = await listCompanies.HandleAsync(new ListCompaniesQuery());
         if (result.IsSuccess)
         {
@@ -87,8 +67,7 @@ public sealed partial class CreateDatasetViewModel(
             }
         }
 
-        UseExistingCompany = Companies.Count > 0;
-        SelectedCompany = Companies.FirstOrDefault();
+        SelectedCompany = Companies.FirstOrDefault(c => c.Id == preselectedCompanyId) ?? (Companies.Count > 0 ? Companies[0] : null);
     }
 
     private bool CanCreate() => !IsBusy;
@@ -97,19 +76,22 @@ public sealed partial class CreateDatasetViewModel(
     private async Task CreateAsync()
     {
         Error = null;
+        if (SelectedCompany is null)
+        {
+            Error = AppMessages.CompanyRequired;
+            return;
+        }
+
         IsBusy = true;
         try
         {
-            var command = new CreateDatasetCommand(
-                UseExistingCompany ? SelectedCompany?.Id : null,
-                UseExistingCompany ? null : new NewCompanyInput(CompanyName, NullIfBlank(TaxCode), NullIfBlank(Address)),
+            var result = await createDataset.HandleAsync(new CreateDatasetCommand(
+                SelectedCompany.Id,
                 Alias,
                 SelectedRegime?.Code ?? string.Empty,
                 DateOnly.FromDateTime(StartDate),
                 FiscalYearStartMonth,
-                SuggestedAccountsAvailable && IncludeSuggestedAccounts);
-
-            var result = await createDataset.HandleAsync(command);
+                SuggestedAccountsAvailable && IncludeSuggestedAccounts));
             if (result.IsFailure)
             {
                 Error = result.Error!.Message;
@@ -124,6 +106,4 @@ public sealed partial class CreateDatasetViewModel(
             IsBusy = false;
         }
     }
-
-    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

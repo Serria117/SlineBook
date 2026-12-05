@@ -52,10 +52,11 @@ Dùng công cụ `dotnet-ef` cục bộ (`dotnet tool restore`) hoặc menu `scr
 
 ## Lần chạy đầu
 
-1. Chọn kiểu kết nối, nhập tài khoản PostgreSQL, bấm **Kiểm tra kết nối**.
-2. Bấm **Đăng nhập**: nếu máy chủ chưa có `sline_master`, ứng dụng hỏi để tạo, rồi mở hộp thoại tạo tài khoản quản trị.
-3. **Tạo dữ liệu mới**: chọn/nhập doanh nghiệp, đặt tên dữ liệu (alias), chọn chế độ và ngày bắt đầu hạch toán.
-4. Chọn dữ liệu và bấm **Mở dữ liệu**.
+1. Bấm **Đổi** cạnh "Máy chủ dữ liệu" để khai báo kết nối PostgreSQL (Máy này / Máy chủ / Qua VPN), kiểm tra rồi **Lưu**.
+2. Nhập tên đăng nhập, mật khẩu, bấm **Đăng nhập**. Nếu máy chủ chưa có `sline_master`, ứng dụng hỏi để tạo, rồi mở hộp thoại tạo tài khoản quản trị.
+3. Bấm **+** cạnh "Đơn vị làm việc" để thêm doanh nghiệp.
+4. Chọn đơn vị, bấm **+** cạnh "Dữ liệu" để thêm dữ liệu (đặt tên, chọn chế độ, ngày bắt đầu hạch toán).
+5. Chọn dữ liệu và bấm **Vào làm việc**.
 
 ## Cấu trúc thư mục
 

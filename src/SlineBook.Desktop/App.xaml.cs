@@ -14,7 +14,7 @@ namespace SlineBook.Desktop;
 
 /// <summary>
 /// Composition root: Generic Host with Serilog, Application and Infrastructure services, windows and view models.
-/// Startup flow (brief §6.1): connection &amp; login window → choose dataset → shell.
+/// Startup flow: login → company → dataset → shell (login screen redesigned 2026-12-05).
 /// </summary>
 public partial class App : System.Windows.Application
 {
@@ -35,8 +35,10 @@ public partial class App : System.Windows.Application
                 services.AddSlineBookApplication();
                 services.AddSlineBookInfrastructure();
                 services.AddSingleton<IDialogService, DialogService>();
-                services.AddTransient<StartViewModel>();
-                services.AddTransient<StartWindow>();
+                services.AddTransient<LoginViewModel>();
+                services.AddTransient<LoginWindow>();
+                services.AddTransient<ConnectionViewModel>();
+                services.AddTransient<CreateCompanyViewModel>();
                 services.AddTransient<FirstAdminViewModel>();
                 services.AddTransient<CreateDatasetViewModel>();
             })
@@ -45,7 +47,7 @@ public partial class App : System.Windows.Application
         await _host.StartAsync();
         Log.Information("SlineBook started");
 
-        var start = _host.Services.GetRequiredService<StartWindow>();
+        var start = _host.Services.GetRequiredService<LoginWindow>();
         start.Closed += (_, _) =>
         {
             if (Windows.Count == 0)

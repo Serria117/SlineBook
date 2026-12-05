@@ -20,7 +20,8 @@ public static class AppMessages
     public const string AliasTooLong = "Tên dữ liệu tối đa 100 ký tự.";
     public const string AliasTaken = "Tên dữ liệu đã được dùng. Chọn tên khác.";
     public const string CompanyNameRequired = "Nhập tên doanh nghiệp.";
-    public const string CompanyRequired = "Chọn doanh nghiệp hoặc nhập thông tin doanh nghiệp mới.";
+    public const string CompanyRequired = "Chọn doanh nghiệp.";
+    public const string CompanyTaxCodeTaken = "Đã có doanh nghiệp dùng mã số thuế này.";
     public const string CompanyNotFound = "Không tìm thấy doanh nghiệp.";
     public const string TaxCodeInvalid = "Mã số thuế phải có 10 số, 12 số hoặc dạng 0123456789-001.";
     public const string RegimeRequired = "Chọn chế độ kế toán.";

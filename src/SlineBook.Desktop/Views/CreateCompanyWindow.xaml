@@ -1,0 +1,20 @@
+<Window x:Class="SlineBook.Desktop.Views.CreateCompanyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="clr-namespace:SlineBook.Desktop"
+        Title="{x:Static d:UiText.CreateCompanyTitle}" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource SbWindow}">
+  <StackPanel Margin="24">
+    <TextBlock Text="{x:Static d:UiText.CompanyName}" Style="{StaticResource SbLabel}" />
+    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+    <TextBlock Text="{x:Static d:UiText.TaxCode}" Style="{StaticResource SbLabel}" />
+    <TextBox Text="{Binding TaxCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+    <TextBlock Text="{x:Static d:UiText.Address}" Style="{StaticResource SbLabel}" />
+    <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+    <TextBlock Text="{Binding Error}" Foreground="{StaticResource SbDanger}" TextWrapping="Wrap" Margin="0,0,0,10" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Style="{StaticResource SbButton}" Content="{x:Static d:UiText.Cancel}" IsCancel="True" Margin="0,0,8,0" />
+      <Button Style="{StaticResource SbPrimaryButton}" Content="{x:Static d:UiText.Create}" Command="{Binding CreateCommand}" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

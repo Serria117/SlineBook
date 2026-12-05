@@ -6,11 +6,11 @@
         WindowStartupLocation="CenterOwner" Style="{StaticResource SbWindow}">
   <StackPanel Margin="24">
     <TextBlock Text="{x:Static d:UiText.FirstAdminIntro}" Style="{StaticResource SbHint}" Margin="0,0,0,16" />
-    <TextBlock Text="{x:Static d:UiText.AppUser}" Style="{StaticResource SbLabel}" />
+    <TextBlock Text="{x:Static d:UiText.UserName}" Style="{StaticResource SbLabel}" />
     <TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
     <TextBlock Text="{x:Static d:UiText.DisplayName}" Style="{StaticResource SbLabel}" />
     <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
-    <TextBlock Text="{x:Static d:UiText.AppPassword}" Style="{StaticResource SbLabel}" />
+    <TextBlock Text="{x:Static d:UiText.Password}" Style="{StaticResource SbLabel}" />
     <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" Margin="0,0,0,10" />
     <TextBlock Text="{x:Static d:UiText.ConfirmPassword}" Style="{StaticResource SbLabel}" />
     <PasswordBox x:Name="ConfirmBox" PasswordChanged="OnPasswordChanged" Margin="0,0,0,10" />

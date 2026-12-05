@@ -4,44 +4,42 @@ namespace SlineBook.Desktop;
 public static class UiText
 {
     public const string AppName = "SLINE Kế toán";
-    public const string StartTitle = "Kết nối và chọn dữ liệu";
-    public const string Tagline = "Một ứng dụng, nhiều doanh nghiệp, đúng chế độ kế toán";
-    public const string TaglineDetail = "Mỗi bộ dữ liệu có cơ sở dữ liệu riêng. Cấu hình, danh mục chung và chế độ kế toán TT133 · TT200 · TT99 được quản lý tập trung.";
-    public const string MasterDbHint = "— người dùng, phân quyền, danh sách doanh nghiệp và bộ dữ liệu, mẫu chế độ kế toán";
-    public const string DatasetDbHint = "— chứng từ, sổ sách, số dư của từng bộ dữ liệu";
-    public const string Footer = "Kết nối PostgreSQL trên máy này, máy chủ LAN hoặc qua VPN";
+    public const string LoginTitle = "Đăng nhập";
+    public const string Version = "Phiên bản 0.1";
+    public const string ServerLabel = "Máy chủ dữ liệu";
+    public const string NoConnection = "Chưa cấu hình kết nối";
+    public const string Change = "Đổi";
+    public const string UserName = "Tên đăng nhập";
+    public const string Password = "Mật khẩu";
+    public const string Login = "Đăng nhập";
+    public const string SignOut = "Đăng xuất";
+    public const string Hello = "Xin chào,";
+    public const string Connecting = "Đang kết nối…";
+    public const string Testing = "Đang kiểm tra kết nối…";
+    public const string CannotConnect = "Không kết nối được máy chủ dữ liệu:";
 
-    public const string Step1 = "Bước 1";
-    public const string Step1Title = "Kết nối máy chủ dữ liệu và đăng nhập";
+    public const string Company = "Đơn vị làm việc";
+    public const string AddCompany = "Thêm doanh nghiệp";
+    public const string Dataset = "Dữ liệu";
+    public const string AddDataset = "Thêm dữ liệu";
+    public const string OpenDataset = "Vào làm việc";
+    public const string NoCompanyAdmin = "Chưa có doanh nghiệp. Bấm \"Thêm doanh nghiệp\" để bắt đầu.";
+    public const string NoCompanyUser = "Bạn chưa được cấp quyền vào đơn vị nào.";
+    public const string NoDatasetAdmin = "Đơn vị này chưa có dữ liệu. Bấm \"Thêm dữ liệu\".";
+    public const string NoDatasetUser = "Bạn chưa được cấp quyền vào dữ liệu nào của đơn vị này.";
+
+    public const string ConnectionTitle = "Kết nối máy chủ dữ liệu";
     public const string KindLocal = "Máy này";
-    public const string KindLocalHint = "localhost";
     public const string KindServer = "Máy chủ";
-    public const string KindServerHint = "LAN / tên miền / IP";
     public const string KindVpn = "Qua VPN";
-    public const string KindVpnHint = "Tailscale / WireGuard";
     public const string Host = "Máy chủ (tên miền hoặc IP)";
     public const string Port = "Cổng";
     public const string DbUser = "Tài khoản PostgreSQL";
     public const string DbPassword = "Mật khẩu PostgreSQL";
-    public const string SaveProfile = "Lưu hồ sơ kết nối (mã hóa DPAPI)";
+    public const string SavePassword = "Lưu mật khẩu (mã hóa DPAPI)";
     public const string RequireSsl = "Bắt buộc SSL";
-    public const string TestConnection = "Kiểm tra kết nối";
-    public const string AppUser = "Tên đăng nhập SlineBook";
-    public const string AppPassword = "Mật khẩu SlineBook";
-    public const string Login = "Đăng nhập";
-    public const string Testing = "Đang kiểm tra kết nối…";
-    public const string Connecting = "Đang kết nối…";
-
-    public const string Step2 = "Bước 2";
-    public const string Step2Title = "Chọn dữ liệu làm việc";
-    public const string CreateDataset = "+ Tạo dữ liệu mới";
-    public const string OpenDataset = "Mở dữ liệu →";
-    public const string ColDataset = "Dữ liệu";
-    public const string ColRegime = "Chế độ";
-    public const string ColStart = "Bắt đầu hạch toán";
-    public const string ColUpdated = "Cập nhật";
-    public const string NotSignedInYet = "Đăng nhập để xem danh sách dữ liệu.";
-    public const string NoDatasets = "Chưa có dữ liệu nào. Bấm \"Tạo dữ liệu mới\" để bắt đầu.";
+    public const string TestConnection = "Kiểm tra";
+    public const string Save = "Lưu";
 
     public const string MasterMissingTitle = "Khởi tạo cơ sở dữ liệu";
     public const string MasterMissing = "Máy chủ chưa có cơ sở dữ liệu sline_master. Tạo mới ngay bây giờ?";
@@ -56,9 +54,8 @@ public static class UiText
     public const string Create = "Tạo";
     public const string Cancel = "Hủy";
 
-    public const string CreateDatasetTitle = "Tạo dữ liệu mới";
-    public const string CompanyExisting = "Doanh nghiệp có sẵn";
-    public const string CompanyNew = "Doanh nghiệp mới";
+    public const string CreateDatasetTitle = "Thêm dữ liệu";
+    public const string CreateCompanyTitle = "Thêm doanh nghiệp";
     public const string CompanyName = "Tên doanh nghiệp";
     public const string TaxCode = "Mã số thuế (không bắt buộc)";
     public const string Address = "Địa chỉ";
@@ -68,7 +65,7 @@ public static class UiText
     public const string FiscalMonth = "Tháng bắt đầu năm tài chính";
     public const string SuggestedAccounts = "Mở sẵn các tài khoản chi tiết gợi ý (TT99)";
     public const string Creating = "Đang tạo cơ sở dữ liệu…";
-    public const string DbNameHint = "Tên cơ sở dữ liệu do hệ thống tự đặt theo mã số thuế.";
+    public const string DbNameHint = "Tên cơ sở dữ liệu do hệ thống tự đặt theo mã số thuế của doanh nghiệp.";
 
     public const string ErrorTitle = "Lỗi";
     public const string ConfirmTitle = "Xác nhận";

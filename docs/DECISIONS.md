@@ -65,3 +65,9 @@ Cột `timestamptz` chỉ nhận `DateTimeOffset` UTC qua Npgsql, nên `IClock.N
 ## ADR-014 · Alias và tên CSDL bất biến ở cả hai tầng (2026-12-05)
 
 Ngoài việc Domain không có setter, migration đầu tiên của master tạo trigger `trg_dataset_identity_immutable` chặn mọi `UPDATE` đổi `alias`, `alias_key`, `database_name`. Alias duy nhất không phân biệt hoa thường nhờ cột `alias_key` (chữ hoa) có unique index.
+
+## ADR-015 · Màn hình đăng nhập gọn: đăng nhập → đơn vị → dữ liệu (2026-12-05)
+
+- **Bối cảnh:** chủ dự án yêu cầu bỏ panel giới thiệu bên trái của mockup 01 và làm màn hình đăng nhập gọn hơn.
+- **Quyết định:** một cửa sổ nhỏ: tên đăng nhập + mật khẩu; sau khi đăng nhập chọn **đơn vị làm việc** (company) rồi chọn **dữ liệu** của đơn vị đó. Nút "Thêm doanh nghiệp" và "Thêm dữ liệu" (chỉ quản trị hệ thống). Thêm dữ liệu luôn phải chọn một doanh nghiệp đã có; doanh nghiệp được tạo riêng (MST không bắt buộc, nhưng không trùng giữa các doanh nghiệp). Cấu hình kết nối PostgreSQL chuyển vào hộp thoại riêng mở từ dòng "Máy chủ dữ liệu".
+- **Hệ quả:** người dùng không phải quản trị chỉ thấy các đơn vị có ít nhất một bộ dữ liệu họ được cấp quyền.

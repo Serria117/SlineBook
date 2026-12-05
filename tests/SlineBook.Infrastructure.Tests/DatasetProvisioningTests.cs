@@ -15,8 +15,13 @@ public sealed class DatasetProvisioningTests
     private static string RandomTaxCode() =>
         "9" + RandomNumberGenerator.GetInt32(100_000_000, 999_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static CreateDatasetCommand NewCompanyCommand(string alias, string? taxCode, string regime = "TT200") =>
-        new(null, new NewCompanyInput("Công ty Thử nghiệm", taxCode, null), alias, regime, new DateOnly(2026, 1, 1));
+    private static async Task<CreateDatasetCommand> NewCompanyCommandAsync(PostgresFixture pg, string alias, string? taxCode, string regime = "TT200")
+    {
+        var company = await pg.Get<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>>()
+            .HandleAsync(new CreateCompanyCommand("Công ty Thử nghiệm", taxCode, null));
+        company.IsSuccess.ShouldBeTrue(company.Error?.Message);
+        return new CreateDatasetCommand(company.Value.Id, alias, regime, new DateOnly(2026, 1, 1));
+    }
 
     [Fact]
     public async Task Create_dataset_provisions_database_runs_migrations_and_registers_in_master()
@@ -27,7 +32,7 @@ public sealed class DatasetProvisioningTests
         var taxCode = RandomTaxCode();
         var create = pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>();
 
-        var result = await create.HandleAsync(NewCompanyCommand("Dữ liệu 2026", taxCode), ct);
+        var result = await create.HandleAsync(await NewCompanyCommandAsync(pg, "Dữ liệu 2026", taxCode), ct);
 
         result.IsSuccess.ShouldBeTrue(result.Error?.Message);
         pg.Track(result.Value.DatabaseName);
@@ -56,21 +61,29 @@ public sealed class DatasetProvisioningTests
         var taxCode = RandomTaxCode() + "-001";
         var create = pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>();
 
-        var first = await create.HandleAsync(NewCompanyCommand("Chi nhánh 1 - TT200", taxCode), ct);
+        var first = await create.HandleAsync(await NewCompanyCommandAsync(pg, "Chi nhánh 1 - TT200", taxCode), ct);
         first.IsSuccess.ShouldBeTrue(first.Error?.Message);
         pg.Track(first.Value.DatabaseName);
         first.Value.DatabaseName.ShouldBe("sline_c_" + taxCode.Replace('-', '_'));
 
         var second = await create.HandleAsync(
-            new CreateDatasetCommand(first.Value.CompanyId, null, "Chi nhánh 1 - TT99", "TT99", new DateOnly(2026, 1, 1)), ct);
+            new CreateDatasetCommand(first.Value.CompanyId, "Chi nhánh 1 - TT99", "TT99", new DateOnly(2026, 1, 1)), ct);
         second.IsSuccess.ShouldBeTrue(second.Error?.Message);
         pg.Track(second.Value.DatabaseName);
         second.Value.DatabaseName.ShouldBe(first.Value.DatabaseName + "_02");
         second.Value.CompanyId.ShouldBe(first.Value.CompanyId);
 
         var duplicate = await create.HandleAsync(
-            new CreateDatasetCommand(first.Value.CompanyId, null, "  chi nhánh 1 - tt99 ", "TT99", new DateOnly(2026, 1, 1)), ct);
+            new CreateDatasetCommand(first.Value.CompanyId, "  chi nhánh 1 - tt99 ", "TT99", new DateOnly(2026, 1, 1)), ct);
         duplicate.Error!.Code.ShouldBe("dataset.alias_taken");
+
+        var sameTaxCode = await pg.Get<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>>()
+            .HandleAsync(new CreateCompanyCommand("Trùng MST", taxCode, null), ct);
+        sameTaxCode.Error!.Code.ShouldBe("company.tax_code_taken");
+
+        var forCompany = await pg.Get<IQueryHandler<ListDatasetsQuery, Result<IReadOnlyList<CompanyDatasets>>>>()
+            .HandleAsync(new ListDatasetsQuery(first.Value.CompanyId), ct);
+        forCompany.Value.ShouldHaveSingleItem().Datasets.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -81,7 +94,7 @@ public sealed class DatasetProvisioningTests
         var ct = TestContext.Current.CancellationToken;
         var create = pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>();
 
-        var result = await create.HandleAsync(NewCompanyCommand("Dữ liệu thử", null, "TT133"), ct);
+        var result = await create.HandleAsync(await NewCompanyCommandAsync(pg, "Dữ liệu thử", null, "TT133"), ct);
         result.IsSuccess.ShouldBeTrue(result.Error?.Message);
         pg.Track(result.Value.DatabaseName);
         result.Value.DatabaseName.ShouldMatch("^sline_c_[a-z0-9]{8}$");
@@ -104,7 +117,7 @@ public sealed class DatasetProvisioningTests
         pg.Track($"sline_c_{taxCode}");
 
         var result = await pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>()
-            .HandleAsync(NewCompanyCommand("Sẽ lỗi", taxCode), ct);
+            .HandleAsync(await NewCompanyCommandAsync(pg, "Sẽ lỗi", taxCode), ct);
 
         result.Error!.Code.ShouldBe("dataset.provisioning_failed");
         (await pg.DatabaseExistsAsync($"sline_c_{taxCode}")).ShouldBeFalse();
@@ -119,7 +132,7 @@ public sealed class DatasetProvisioningTests
         await pg.SignInAsAdminAsync();
         var ct = TestContext.Current.CancellationToken;
         var created = await pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>()
-            .HandleAsync(NewCompanyCommand("Mở thử", RandomTaxCode()), ct);
+            .HandleAsync(await NewCompanyCommandAsync(pg, "Mở thử", RandomTaxCode()), ct);
         pg.Track(created.Value.DatabaseName);
 
         var upgrade = await pg.Get<IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>>>()
