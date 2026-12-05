@@ -364,7 +364,7 @@ public sealed class ListWardsHandler(IMasterDbContextFactory masterFactory, Auth
 /// <summary>Other partners with the same tax code (a warning, never a hard block: brief §7.3).</summary>
 public sealed record FindTaxCodeDuplicatesQuery(string TaxCode, Guid? ExceptPartnerId = null);
 
-public sealed class FindTaxCodeDuplicatesHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer, TaxCodeOptions options)
+public sealed class FindTaxCodeDuplicatesHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
     : IQueryHandler<FindTaxCodeDuplicatesQuery, Result<TaxCodeCheckResult>>
 {
     public async Task<Result<TaxCodeCheckResult>> HandleAsync(FindTaxCodeDuplicatesQuery query, CancellationToken cancellationToken = default)
@@ -374,7 +374,7 @@ public sealed class FindTaxCodeDuplicatesHandler(IDatasetDbContextFactory dbFact
             return forbidden;
         }
 
-        var error = TaxCodeCheck.Validate(query.TaxCode, options);
+        var error = TaxCodeCheck.Validate(query.TaxCode);
         if (error is not null || string.IsNullOrWhiteSpace(query.TaxCode))
         {
             return Result.Success(new TaxCodeCheckResult(error, []));

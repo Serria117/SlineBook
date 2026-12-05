@@ -122,8 +122,7 @@ public sealed record ImportPartnersResult(
 public sealed class ImportPartnersHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
-    IPartnerExcel excel,
-    TaxCodeOptions taxOptions) : ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>>
+    IPartnerExcel excel) : ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>>
 {
     public async Task<Result<ImportPartnersResult>> HandleAsync(ImportPartnersCommand command, CancellationToken cancellationToken = default)
     {
@@ -164,7 +163,7 @@ public sealed class ImportPartnersHandler(
                 var kind = ParseKind(row.Kind);
                 var info = new PartnerInfo(row.Name ?? string.Empty, row.ShortName, row.TaxCode, row.BudgetUnitCode, row.Address, row.ProvinceCode,
                     row.WardCode, row.Phone, row.Email, row.InvoiceEmail, row.Website, row.Note);
-                if (TaxCodeCheck.Validate(row.TaxCode, taxOptions) is { } taxError)
+                if (TaxCodeCheck.Validate(row.TaxCode) is { } taxError)
                 {
                     throw new DomainException("partner.tax_code_format", taxError);
                 }

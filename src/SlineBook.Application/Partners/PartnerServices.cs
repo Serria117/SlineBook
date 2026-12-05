@@ -38,12 +38,6 @@ public sealed class PartnerUsageChecker(IEnumerable<IPartnerReferenceSource> sou
     }
 }
 
-/// <summary>Tax-code options (brief §7.3: the checksum check stays off until the owner confirms the algorithm).</summary>
-public sealed class TaxCodeOptions
-{
-    public bool ChecksumEnabled { get; set; }
-}
-
 /// <summary>Information about a business found from its tax code.</summary>
 public sealed record TaxCodeInfo(string TaxCode, string Name, string? Address, string? Status);
 
@@ -63,22 +57,20 @@ public sealed class StubTaxCodeLookupService : ITaxCodeLookupService
         Task.FromResult<TaxCodeInfo?>(null);
 }
 
-/// <summary>Format and (optional) checksum checks of a tax code.</summary>
+/// <summary>
+/// Format check of a tax code. The check digit (<see cref="TaxCodeChecksum"/>) is deliberately not called here: the
+/// owner wants it available but kept out of validation for now (ADR-028).
+/// </summary>
 public static class TaxCodeCheck
 {
     /// <summary>Null when valid; otherwise the error message.</summary>
-    public static string? Validate(string? taxCode, TaxCodeOptions options)
+    public static string? Validate(string? taxCode)
     {
         if (string.IsNullOrWhiteSpace(taxCode))
         {
             return null;
         }
 
-        if (!TaxCode.TryParse(taxCode, out var parsed))
-        {
-            return PartnerTexts.TaxCodeFormat;
-        }
-
-        return options.ChecksumEnabled && !TaxCodeChecksum.IsValid(parsed!) ? PartnerTexts.TaxCodeChecksum : null;
+        return TaxCode.TryParse(taxCode, out _) ? null : PartnerTexts.TaxCodeFormat;
     }
 }

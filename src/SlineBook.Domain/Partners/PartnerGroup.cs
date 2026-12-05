@@ -172,12 +172,13 @@ public sealed record EffectiveRoleSettings(
 {
     /// <summary>
     /// System default receivable/payable account when neither the partner nor its group sets one.
-    /// DECISION NEEDED: default account of the employee role (141 tạm ứng or 334 phải trả người lao động); none for now.
+    /// Employee: 334 phải trả người lao động (owner decision, ADR-028).
     /// </summary>
     public static string? SystemDefaultAccount(PartnerRoleType role) => role switch
     {
         PartnerRoleType.Customer => "131",
         PartnerRoleType.Supplier => "331",
+        PartnerRoleType.Employee => "334",
         _ => null,
     };
 

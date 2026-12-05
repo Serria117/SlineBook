@@ -12,7 +12,6 @@ public static class PartnerTexts
     public const string CodeLocked = "Đã có {0} chứng từ: không đổi được mã, chỉ được ngừng theo dõi.";
     public const string CannotDelete = "Đã có {0} chứng từ: không xóa được, chỉ được ngừng theo dõi.";
     public const string TaxCodeFormat = "Mã số thuế phải gồm 10 số, 10 số kèm 3 số chi nhánh (0123456789-001) hoặc 12 số.";
-    public const string TaxCodeChecksum = "Mã số thuế sai số kiểm tra.";
     public const string TaxCodeDuplicate = "Mã số thuế {0} đã có ở: {1}. Vẫn lưu?";
     public const string AccountInvalid = "Tài khoản {0} không có hoặc đang ngừng sử dụng trong hệ thống tài khoản.";
     public const string EmployeeInvalid = "Nhân viên phụ trách phải là đối tượng có vai trò nhân viên.";

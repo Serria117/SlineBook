@@ -2,8 +2,8 @@ namespace SlineBook.Domain.TaxCodes;
 
 /// <summary>
 /// Check digit of a 10-digit enterprise tax code (also the first 10 digits of a branch code), kept separate from the
-/// format check and disabled by default (brief §7.3).
-/// DECISION NEEDED: the owner has not confirmed the algorithm. Implemented as commonly published: weights
+/// format check. The owner asked for the function to exist but not to be wired into validation yet (ADR-028);
+/// it is covered by tests only. Implemented as commonly published: weights
 /// 31, 29, 23, 19, 17, 13, 7, 5, 3 on digits 1–9; check digit = 10 − (sum mod 11); a result of 10 is invalid.
 /// 12-digit personal IDs have no check digit here.
 /// </summary>

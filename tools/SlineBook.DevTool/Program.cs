@@ -17,8 +17,8 @@ using SlineBook.Infrastructure.Connections;
 
 // Usage: SlineBook.DevTool setup [path-to-login.json]
 //        SlineBook.DevTool import-regimes <workbook.xlsx> <output-dir> [version]
-//        SlineBook.DevTool import-admin-units <file.csv>   (code,name,level,parent_code,valid_from,valid_to)
-//        SlineBook.DevTool import-banks <file.csv>         (code,short_name,name[,is_active])
+//        SlineBook.DevTool import-admin-units <file.json>  (owner's administrative-unit snapshot, see MasterCatalogImporter)
+//        SlineBook.DevTool import-banks <file.json>        (owner's bank list, see MasterCatalogImporter)
 //
 // import-regimes: builds TT133/TT200/TT99 package JSON from the owner's v2 workbook
 // (written to src/SlineBook.Regimes/Packages, embedded into the app).
@@ -44,7 +44,7 @@ if (args.Length >= 3 && args[0] == "import-regimes")
 var catalogImport = args.Length >= 2 && args[0] is "import-admin-units" or "import-banks";
 if (args.Length == 0 || (args[0] != "setup" && !catalogImport))
 {
-    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path] | import-regimes <workbook.xlsx> <output-dir> [version] | import-admin-units <file.csv> | import-banks <file.csv>");
+    Console.WriteLine("Usage: SlineBook.DevTool setup [login.json path] | import-regimes <workbook.xlsx> <output-dir> [version] | import-admin-units <file.json> | import-banks <file.json>");
     return 1;
 }
 
@@ -81,9 +81,9 @@ Console.WriteLine("sline_master is ready.");
 if (catalogImport)
 {
     var importer = provider.GetRequiredService<SlineBook.Infrastructure.Catalogs.MasterCatalogImporter>();
-    var csv = await File.ReadAllTextAsync(Path.GetFullPath(args[1]));
-    var count = args[0] == "import-banks" ? await importer.ImportBanksAsync(csv) : await importer.ImportAdminUnitsAsync(csv);
-    Console.WriteLine($"Imported {count} rows into sline_master.");
+    var catalogJson = await File.ReadAllTextAsync(Path.GetFullPath(args[1]));
+    var result = args[0] == "import-banks" ? await importer.ImportBanksAsync(catalogJson) : await importer.ImportAdminUnitsAsync(catalogJson);
+    Console.WriteLine($"Imported {result.Imported} rows into sline_master (skipped {result.Skipped}, closed {result.Closed}).");
     return 0;
 }
 

@@ -9,6 +9,11 @@
     <ProjectReference Include="..\SlineBook.Regimes\SlineBook.Regimes.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Shared catalogs supplied by the owner (docs/), seeded into sline_master when its tables are empty. -->
+    <EmbeddedResource Include="..\..\docs\danh_muc_hanh_chinh_VN_2026-12-05.json" LogicalName="SlineBook.Catalogs.AdminUnits.json" />
+    <EmbeddedResource Include="..\..\docs\danh_sach_ngan_hang_VN_2026-12-05.json" LogicalName="SlineBook.Catalogs.Banks.json" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />

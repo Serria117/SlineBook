@@ -132,11 +132,11 @@ Chưa có bảng chứng từ nên `IPartnerUsageChecker` cộng số đếm t�
 
 Nhập danh mục kiểm tra mọi dòng; còn một dòng lỗi thì không ghi dòng nào và trả file báo cáo lỗi (cột "Lỗi / cảnh báo"). Trùng MST là cảnh báo, không chặn. Mã trống thì tự sinh; mã đã có thì cập nhật đối tượng và thêm vai trò. Lý do: tránh nhập dở dang khó dọn; người dùng sửa file rồi nhập lại.
 
-## ADR-028 · Điểm chờ quyết định của P4 _(DECISION NEEDED)_ (2026-12-05)
+## ADR-028 · Quyết định của chủ dự án sau P4 (2026-12-05)
 
-1. **Thuật toán số kiểm tra MST** (`TaxCodeChecksum`): viết theo công thức phổ biến (trọng số 31, 29, 23, 19, 17, 13, 7, 5, 3; số kiểm tra = 10 − tổng mod 11), mặc định tắt cho tới khi chủ dự án xác nhận.
-2. **TK công nợ mặc định của vai trò Nhân viên** (141 tạm ứng hay 334): chưa đặt; người dùng tự nhập trên form.
-3. **Danh mục đơn vị hành chính và ngân hàng**: chưa có file nguồn; bộ nạp CSV đã sẵn (cột mô tả trong README).
+1. **Số kiểm tra MST** (`TaxCodeChecksum`): giữ hàm theo công thức phổ biến (trọng số 31, 29, 23, 19, 17, 13, 7, 5, 3; số kiểm tra = 10 − tổng mod 11) và test của nó, nhưng **không** gọi trong luồng validate (form, nhập Excel, kiểm tra trùng) để dễ test nhanh. Chỉ kiểm tra định dạng.
+2. **TK công nợ mặc định của vai trò Nhân viên là 334.** Áp dụng ở `EffectiveRoleSettings` và view `v_partner_role_effective` (migration `EmployeeDefaultAccount`).
+3. **Danh mục đơn vị hành chính và ngân hàng** lấy từ hai file JSON chủ dự án đặt trong `docs/`. File được nhúng vào Infrastructure và nạp vào master khi bảng trống; DevTool nạp file mới. File hành chính là bản chụp đầy đủ nên đơn vị vắng mặt trong file mới bị đóng hiệu lực. 50 chi nhánh ngân hàng nước ngoài không có mã nên chưa nạp.
 
 ## ADR-029 · Gom nhóm theo nhóm trực tiếp, không kế thừa theo nhóm cha (2026-12-05)
 

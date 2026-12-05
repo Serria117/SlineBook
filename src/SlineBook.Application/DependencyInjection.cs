@@ -48,7 +48,6 @@ public static class DependencyInjection
         services.AddScoped<IAccountingPolicies, AccountingPolicies>();
 
         // Partner catalog (P4). Modules with vouchers register their IPartnerReferenceSource later.
-        services.AddSingleton(new TaxCodeOptions());
         services.AddSingleton<ITaxCodeLookupService, StubTaxCodeLookupService>();
         services.AddScoped<IPartnerUsageChecker, PartnerUsageChecker>();
         services.AddTransient<IQueryHandler<ListPartnersQuery, Result<PagedResult<PartnerListItemDto>>>, ListPartnersHandler>();

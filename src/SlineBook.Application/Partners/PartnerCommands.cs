@@ -32,8 +32,7 @@ public sealed record SavePartnerCommand(
 public sealed class SavePartnerHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
-    IPartnerUsageChecker usage,
-    TaxCodeOptions taxOptions) : ICommandHandler<SavePartnerCommand, Result<SavedPartner>>
+    IPartnerUsageChecker usage) : ICommandHandler<SavePartnerCommand, Result<SavedPartner>>
 {
     public async Task<Result<SavedPartner>> HandleAsync(SavePartnerCommand command, CancellationToken cancellationToken = default)
     {
@@ -42,7 +41,7 @@ public sealed class SavePartnerHandler(
             return forbidden;
         }
 
-        if (TaxCodeCheck.Validate(command.Info.TaxCode, taxOptions) is { } taxError)
+        if (TaxCodeCheck.Validate(command.Info.TaxCode) is { } taxError)
         {
             return new Error("partner.tax_code_format", taxError);
         }

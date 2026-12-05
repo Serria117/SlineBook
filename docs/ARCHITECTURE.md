@@ -140,16 +140,16 @@ Token màu, bo góc, font ở `SlineBook.UI/wwwroot/css/sb-tokens.css` (Blazor) 
 | `saved_filter` | Bộ lọc đã lưu của từng người dùng (JSON) |
 | view `v_partner_role_effective` | Giá trị hiệu lực của từng vai trò cho truy vấn SQL/báo cáo |
 
-Giá trị hiệu lực = giá trị riêng ?? mặc định của nhóm ?? mặc định hệ thống (TK 131 cho khách hàng, 331 cho nhà cung cấp; nhân viên chưa có, xem ADR-028). Cùng quy tắc ở `EffectiveRoleSettings` (C#) và view; test so sánh hai bên.
+Giá trị hiệu lực = giá trị riêng ?? mặc định của nhóm ?? mặc định hệ thống (TK 131 cho khách hàng, 331 cho nhà cung cấp, 334 cho nhân viên; ADR-028). Cùng quy tắc ở `EffectiveRoleSettings` (C#) và view; test so sánh hai bên.
 
 ### 7.2 Quy tắc
 
 - **Sinh mã:** form gợi ý mã kế tiếp theo vai trò được tích đầu tiên. Người dùng không sửa mã thì số được lấy trong transaction lúc lưu (`SELECT … FOR UPDATE` trên `code_sequence`), nên lưu đồng thời không trùng số. Mã gõ tay đúng mẫu tiền tố thì đẩy số tiếp theo qua nó; trùng thì báo kèm mã gợi ý mới.
 - **Khóa mã:** `IPartnerUsageChecker` cộng số tham chiếu từ mọi `IPartnerReferenceSource` đã đăng ký. Mỗi phân hệ chứng từ sau này đăng ký nguồn của mình; P4 chưa có nguồn nào. Có tham chiếu thì không đổi mã, không xóa, chỉ ngừng theo dõi. Gộp đối tượng gọi `ReassignAsync` của từng nguồn rồi ngừng theo dõi đối tượng bị gộp.
-- **MST:** kiểm tra định dạng luôn bật; số kiểm tra (`TaxCodeChecksum`) tắt mặc định (`TaxCodeOptions.ChecksumEnabled`). Trùng MST chỉ cảnh báo, người dùng xác nhận thì vẫn lưu. `ITaxCodeLookupService` mới là bản stub.
+- **MST:** chỉ kiểm tra định dạng; hàm số kiểm tra (`TaxCodeChecksum`) có sẵn nhưng chưa nối vào validate (ADR-028). Trùng MST chỉ cảnh báo, người dùng xác nhận thì vẫn lưu. `ITaxCodeLookupService` mới là bản stub.
 - **TK công nợ** phải có và đang sử dụng trong hệ thống tài khoản của bộ dữ liệu.
 - **Đổi mặc định của nhóm:** "Chỉ áp dụng cho đối tượng mới" chép giá trị cũ vào các đối tượng đang kế thừa trước khi đổi; "Cập nhật cả N đối tượng" chỉ đổi nhóm.
-- **Danh mục dùng chung** (đơn vị hành chính, ngân hàng) ở master, nạp từ CSV chủ dự án cung cấp bằng DevTool (`import-admin-units`, `import-banks`). Khi chưa nạp, form cho nhập mã tỉnh/phường và tên ngân hàng tự do.
+- **Danh mục dùng chung** (đơn vị hành chính, ngân hàng) ở master, nạp từ hai file JSON chủ dự án cung cấp trong `docs/` (nhúng vào app, tự nạp khi bảng trống; DevTool `import-admin-units`, `import-banks` nạp file mới). Ngân hàng không có trong danh mục vẫn gõ tên tự do được.
 
 ### 7.3 Màn hình
 

@@ -59,6 +59,7 @@ public sealed class MasterDatabaseManager(
 
         await SeedAsync(db, cancellationToken);
         await SeedRegimePackagesAsync(db, regimes, cancellationToken);
+        await Catalogs.MasterCatalogImporter.SeedBuiltInAsync(db, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 

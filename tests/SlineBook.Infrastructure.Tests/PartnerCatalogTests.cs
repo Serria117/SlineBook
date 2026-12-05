@@ -174,6 +174,8 @@ public sealed class PartnerCatalogTests
         detail.Roles.Select(r => r.Role).ShouldBe([PartnerRoleType.Customer, PartnerRoleType.Supplier]);
         detail.Roles[0].EmployeeInChargeName.ShouldBe("NV0001 · Nguyễn Hải");
         detail.Roles[0].Effective.AccountCode.ShouldBe("131");
+        (await ctx.Pg.ScalarAsync<string>(ctx.Database, $"select account_code from v_partner_role_effective where partner_id = '{employee.Id}'")).ShouldBe("334");
+        (await ctx.RunAsync<GetPartnerQuery, Result<PartnerDetailDto>>(new GetPartnerQuery(employee.Id))).Value.Roles.Single().Effective.AccountCode.ShouldBe("334");
         detail.BankAccounts.ShouldHaveSingleItem().AccountNumber.ShouldBe("00110022 33".Replace(" ", string.Empty, StringComparison.Ordinal));
         detail.DeliveryAddresses.Count.ShouldBe(2);
 

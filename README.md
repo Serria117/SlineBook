@@ -62,14 +62,14 @@ dotnet run --project tools/SlineBook.DevTool -- import-regimes docs/Danh_muc_tai
 
 ## Danh mục đơn vị hành chính và ngân hàng
 
-Nạp từ file CSV (UTF-8, có dòng tiêu đề) vào `sline_master`, dùng kết nối trong `SLINEBOOK_TEST_PG`:
+Hai file JSON trong `docs/` (`danh_muc_hanh_chinh_VN_*.json`, `danh_sach_ngan_hang_VN_*.json`) được nhúng vào app và nạp vào `sline_master` khi bảng còn trống. Khi có file mới cùng cấu trúc, nạp bằng DevTool (dùng kết nối trong `SLINEBOOK_TEST_PG`), hoặc đổi tên file trong `SlineBook.Infrastructure.csproj`:
 
 ```
-dotnet run --project tools/SlineBook.DevTool -- import-admin-units donvi.csv   # code,name,level,parent_code,valid_from,valid_to
-dotnet run --project tools/SlineBook.DevTool -- import-banks nganhang.csv       # code,short_name,name[,is_active]
+dotnet run --project tools/SlineBook.DevTool -- import-admin-units docs/danh_muc_hanh_chinh_VN_2026-12-05.json
+dotnet run --project tools/SlineBook.DevTool -- import-banks docs/danh_sach_ngan_hang_VN_2026-12-05.json
 ```
 
-Chạy lại được nhiều lần (cập nhật theo mã).
+Chạy lại được nhiều lần (cập nhật theo mã). Đơn vị hành chính không còn trong file mới được đóng hiệu lực từ ngày trước `hieu_luc` của file. Chi nhánh ngân hàng nước ngoài chưa có mã nên được bỏ qua; người dùng vẫn gõ tên ngân hàng được.
 
 ## Lần chạy đầu
 

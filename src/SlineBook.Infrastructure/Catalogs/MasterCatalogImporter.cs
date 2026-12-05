@@ -1,5 +1,6 @@
 using System.Globalization;
-using System.Text;
+using System.Reflection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Persistence;
 using SlineBook.Domain.Master;
@@ -7,164 +8,150 @@ using SlineBook.Domain.Master;
 namespace SlineBook.Infrastructure.Catalogs;
 
 /// <summary>
-/// Loads the shared catalogs of <c>sline_master</c> from CSV files supplied by the owner (brief §7.3: never invented).
-/// UTF-8, comma separated, first line is the header (column names below, any order, extra columns ignored).
+/// Loads the shared catalogs of <c>sline_master</c> from the JSON files supplied by the owner (brief §7.3: never
+/// invented). The files in <c>docs/</c> are embedded and seeded when the master tables are empty; the DevTool
+/// commands load a newer file of the same shape.
 /// <list type="bullet">
-/// <item>Administrative units: <c>code,name,level,parent_code,valid_from,valid_to</c> (level 1 = tỉnh/thành phố,
-/// 2 = phường/xã; dates yyyy-MM-dd, valid_to empty when still in force).</item>
-/// <item>Banks: <c>code,short_name,name</c> (optional <c>is_active</c>).</item>
+/// <item>Administrative units: <c>{ thong_tin: { hieu_luc }, tinh_thanh: [ { ma, ten, xa_phuong: [ { ma, ten } ] } ] }</c>.
+/// The file is a full snapshot: units are valid from <c>hieu_luc</c>, and units missing from a newer file are
+/// closed the day before it.</item>
+/// <item>Banks: every list property except <c>thong_tin</c> holds <c>{ ten_day_du, ten_tieng_anh, ten_viet_tat,
+/// ma_vietqr }</c>. Code = <c>ma_vietqr</c>, else <c>ten_viet_tat</c>; entries with neither (foreign bank branches)
+/// are skipped and can still be typed as a bank name on the partner form.</item>
 /// </list>
-/// Rows are upserted by code; rows missing from the file are left unchanged.
 /// </summary>
 public sealed class MasterCatalogImporter(IMasterDbContextFactory masterFactory)
 {
-    public async Task<int> ImportAdminUnitsAsync(string csv, CancellationToken cancellationToken = default)
+    public const string AdminUnitsResource = "SlineBook.Catalogs.AdminUnits.json";
+    public const string BanksResource = "SlineBook.Catalogs.Banks.json";
+
+    public async Task<CatalogImportResult> ImportAdminUnitsAsync(string json, CancellationToken cancellationToken = default)
     {
-        var rows = Csv.Parse(csv);
         await using var db = masterFactory.Create();
-        var existing = await db.AdminUnits.ToDictionaryAsync(u => u.Code, StringComparer.Ordinal, cancellationToken);
-        foreach (var row in rows)
+        var result = await ApplyAdminUnitsAsync(db, json, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return result;
+    }
+
+    public async Task<CatalogImportResult> ImportBanksAsync(string json, CancellationToken cancellationToken = default)
+    {
+        await using var db = masterFactory.Create();
+        var result = await ApplyBanksAsync(db, json, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return result;
+    }
+
+    /// <summary>Seeds the embedded catalogs into empty tables (called while the master database is initialized).</summary>
+    public static async Task SeedBuiltInAsync(IMasterDbContext db, CancellationToken cancellationToken = default)
+    {
+        if (!await db.AdminUnits.AnyAsync(cancellationToken))
         {
-            var code = row.Required("code");
-            if (!existing.TryGetValue(code, out var unit))
+            await ApplyAdminUnitsAsync(db, ReadResource(AdminUnitsResource), cancellationToken);
+        }
+
+        if (!await db.Banks.AnyAsync(cancellationToken))
+        {
+            await ApplyBanksAsync(db, ReadResource(BanksResource), cancellationToken);
+        }
+    }
+
+    public static string ReadResource(string name)
+    {
+        using var stream = typeof(MasterCatalogImporter).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Missing embedded catalog {name}.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    public static async Task<CatalogImportResult> ApplyAdminUnitsAsync(IMasterDbContext db, string json, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        var effective = DateOnly.ParseExact(
+            root.GetProperty("thong_tin").GetProperty("hieu_luc").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        var units = new List<(string Code, string Name, int Level, string? Parent)>();
+        foreach (var province in root.GetProperty("tinh_thanh").EnumerateArray())
+        {
+            var code = Text(province, "ma")!;
+            units.Add((code, Text(province, "ten")!, 1, null));
+            units.AddRange(province.GetProperty("xa_phuong").EnumerateArray()
+                .Select(ward => (Text(ward, "ma")!, Text(ward, "ten")!, 2, (string?)code)));
+        }
+
+        // Current row of each code; a unit keeps its original ValidFrom (part of the key) while it stays in force.
+        var current = (await db.AdminUnits.ToListAsync(cancellationToken))
+            .Where(u => u.ValidTo is null)
+            .ToDictionary(u => u.Code, StringComparer.Ordinal);
+        var inFile = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (code, name, level, parent) in units)
+        {
+            inFile.Add(code);
+            if (!current.TryGetValue(code, out var unit))
             {
-                unit = new AdminUnit { Code = code };
+                unit = new AdminUnit { Code = code, ValidFrom = effective };
                 db.AdminUnits.Add(unit);
-                existing[code] = unit;
+                current[code] = unit;
             }
 
-            unit.Name = row.Required("name");
-            unit.Level = int.Parse(row.Required("level"), CultureInfo.InvariantCulture);
-            unit.ParentCode = row.Optional("parent_code");
-            unit.ValidFrom = row.Optional("valid_from") is { } from ? DateOnly.ParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture) : DateOnly.MinValue;
-            unit.ValidTo = row.Optional("valid_to") is { } to ? DateOnly.ParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+            unit.Name = name;
+            unit.Level = level;
+            unit.ParentCode = parent;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return rows.Count;
+        var closed = 0;
+        foreach (var unit in current.Values.Where(u => !inFile.Contains(u.Code) && u.ValidFrom < effective))
+        {
+            unit.ValidTo = effective.AddDays(-1);
+            closed++;
+        }
+
+        return new CatalogImportResult(units.Count, 0, closed);
     }
 
-    public async Task<int> ImportBanksAsync(string csv, CancellationToken cancellationToken = default)
+    public static async Task<CatalogImportResult> ApplyBanksAsync(IMasterDbContext db, string json, CancellationToken cancellationToken)
     {
-        var rows = Csv.Parse(csv);
-        await using var db = masterFactory.Create();
+        using var document = JsonDocument.Parse(json);
         var existing = await db.Banks.ToDictionaryAsync(b => b.Code, StringComparer.Ordinal, cancellationToken);
-        foreach (var row in rows)
+        var imported = 0;
+        var skipped = 0;
+        foreach (var group in document.RootElement.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Array))
         {
-            var code = row.Required("code");
-            if (!existing.TryGetValue(code, out var bank))
+            foreach (var entry in group.Value.EnumerateArray())
             {
-                bank = new Bank { Code = code };
-                db.Banks.Add(bank);
-                existing[code] = bank;
-            }
+                var shortName = Text(entry, "ten_viet_tat");
+                var code = Text(entry, "ma_vietqr") ?? shortName;
+                var name = Text(entry, "ten_day_du") ?? Text(entry, "ten_tieng_anh");
+                if (code is null || name is null)
+                {
+                    skipped++;
+                    continue;
+                }
 
-            bank.ShortName = row.Required("short_name");
-            bank.Name = row.Required("name");
-            bank.IsActive = row.Optional("is_active") is not { } active || active is "1" or "true" or "TRUE";
+                code = code.ToUpperInvariant();
+                if (!existing.TryGetValue(code, out var bank))
+                {
+                    bank = new Bank { Code = code };
+                    db.Banks.Add(bank);
+                    existing[code] = bank;
+                }
+
+                bank.ShortName = shortName ?? code;
+                bank.Name = name;
+                bank.IsActive = true;
+                imported++;
+            }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return rows.Count;
+        return new CatalogImportResult(imported, skipped, 0);
     }
+
+    private static string? Text(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!.Trim()
+            : null;
 }
 
-/// <summary>Minimal RFC 4180 reader (quoted fields, doubled quotes, commas and line breaks inside quotes).</summary>
-public static class Csv
-{
-    public sealed class Row(int line, IReadOnlyDictionary<string, string> values)
-    {
-        public int Line { get; } = line;
-
-        public string Required(string column) =>
-            Optional(column) ?? throw new InvalidDataException($"Dòng {Line}: thiếu giá trị cột \"{column}\".");
-
-        public string? Optional(string column) =>
-            values.TryGetValue(column, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
-    }
-
-    public static IReadOnlyList<Row> Parse(string text)
-    {
-        var records = Records(text.TrimStart('\uFEFF')).ToList();
-        if (records.Count == 0)
-        {
-            return [];
-        }
-
-        var header = records[0].Fields.Select(h => h.Trim().ToLowerInvariant()).ToArray();
-        return records.Skip(1)
-            .Where(r => r.Fields.Any(f => !string.IsNullOrWhiteSpace(f)))
-            .Select(r => new Row(r.Line, header
-                .Select((name, i) => (name, value: i < r.Fields.Count ? r.Fields[i] : string.Empty))
-                .GroupBy(x => x.name)
-                .ToDictionary(g => g.Key, g => g.First().value, StringComparer.Ordinal)))
-            .ToList();
-    }
-
-    private static IEnumerable<(int Line, List<string> Fields)> Records(string text)
-    {
-        var fields = new List<string>();
-        var field = new StringBuilder();
-        var inQuotes = false;
-        var line = 1;
-        var recordLine = 1;
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (inQuotes)
-            {
-                if (c == '"' && i + 1 < text.Length && text[i + 1] == '"')
-                {
-                    field.Append('"');
-                    i++;
-                }
-                else if (c == '"')
-                {
-                    inQuotes = false;
-                }
-                else
-                {
-                    if (c == '\n')
-                    {
-                        line++;
-                    }
-
-                    field.Append(c);
-                }
-            }
-            else if (c == '"')
-            {
-                inQuotes = true;
-            }
-            else if (c == ',')
-            {
-                fields.Add(field.ToString());
-                field.Clear();
-            }
-            else if (c is '\n' or '\r')
-            {
-                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
-                {
-                    i++;
-                }
-
-                fields.Add(field.ToString());
-                field.Clear();
-                yield return (recordLine, fields);
-                fields = [];
-                line++;
-                recordLine = line;
-            }
-            else
-            {
-                field.Append(c);
-            }
-        }
-
-        if (field.Length > 0 || fields.Count > 0)
-        {
-            fields.Add(field.ToString());
-            yield return (recordLine, fields);
-        }
-    }
-}
+/// <summary>Rows loaded, entries skipped (no code), units closed because a newer snapshot no longer lists them.</summary>
+public sealed record CatalogImportResult(int Imported, int Skipped, int Closed);

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Common;
@@ -28,6 +28,37 @@ public sealed class MasterDatabaseTests
             .ShouldBe([SystemRoles.Accountant, SystemRoles.Viewer]);
         (await db.Currencies.CountAsync(TestContext.Current.CancellationToken)).ShouldBe(3);
         (await db.SchemaInfo.CountAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Owner_catalogs_are_seeded_and_a_newer_snapshot_closes_missing_units()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        await pg.Get<IMasterDatabaseManager>().InitializeAsync(ct);
+
+        await using (var db = pg.Get<IMasterDbContextFactory>().Create())
+        {
+            (await db.AdminUnits.CountAsync(u => u.Level == 1, ct)).ShouldBe(34);
+            (await db.AdminUnits.CountAsync(u => u.Level == 2, ct)).ShouldBe(3321);
+            (await db.AdminUnits.SingleAsync(u => u.Code == "00004", ct)).ParentCode.ShouldBe("01");
+            (await db.Banks.CountAsync(ct)).ShouldBe(50);
+            (await db.Banks.SingleAsync(b => b.Code == "VBA", ct)).ShortName.ShouldBe("Agribank");
+        }
+
+        // A later snapshot without ward 00004: it is closed the day before the new effective date, the rest stay.
+        const string snapshot = """
+            { "thong_tin": { "hieu_luc": "2027-01-01" },
+              "tinh_thanh": [ { "ma": "01", "ten": "Thành phố Hà Nội", "xa_phuong": [ { "ma": "00008", "ten": "Phường Ngọc Hà" } ] } ] }
+            """;
+        var result = await pg.Get<SlineBook.Infrastructure.Catalogs.MasterCatalogImporter>().ImportAdminUnitsAsync(snapshot, ct);
+        result.Imported.ShouldBe(2);
+
+        await using (var db = pg.Get<IMasterDbContextFactory>().Create())
+        {
+            (await db.AdminUnits.SingleAsync(u => u.Code == "00004", ct)).ValidTo.ShouldBe(new DateOnly(2026, 12, 31));
+            (await db.AdminUnits.SingleAsync(u => u.Code == "00008", ct)).ValidTo.ShouldBeNull();
+        }
     }
 
     [Fact]

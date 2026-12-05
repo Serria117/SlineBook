@@ -1,0 +1,837 @@
+{
+  "thong_tin": {
+    "ngay_trich_xuat": "2026-12-05",
+    "nguon": {
+      "phan_nhom_va_ten_tieng_anh": "https://sbv.gov.vn/en/banks và các trang con (đến 30/6/2026; chi nhánh NHNNg đến 30/9/2026)",
+      "ma_bin_swift_ten_tieng_viet": "https://api.vietqr.io/v2/banks",
+      "bo_sung": [
+        "https://en.wikipedia.org/wiki/List_of_banks_in_Vietnam",
+        "https://bankervn.com/danh-sach-ngan-hang-nuoc-ngoai/"
+      ]
+    },
+    "ghi_chu": "null = chưa có dữ liệu từ nguồn. SWIFT/BIN lấy theo VietQR, chưa đối chiếu với SWIFT/Napas.",
+    "so_luong": {
+      "ngan_hang_thuong_mai_nha_nuoc_100_von": 1,
+      "ngan_hang_thuong_mai_co_phan_va_tnhh_mtv_trong_nuoc": 34,
+      "ngan_hang_100_von_nuoc_ngoai": 10,
+      "ngan_hang_lien_doanh": 2,
+      "ngan_hang_hop_tac_xa": 1,
+      "ngan_hang_chinh_sach": 2,
+      "chi_nhanh_ngan_hang_nuoc_ngoai": 50
+    }
+  },
+  "ngan_hang_thuong_mai_nha_nuoc_100_von": [
+    {
+      "ten_day_du": "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam",
+      "ten_tieng_anh": "Vietnam Bank for Agriculture and Rural Development",
+      "ten_viet_tat": "Agribank",
+      "ma_vietqr": "VBA",
+      "bin": "970405",
+      "swift": "VBAAVNVX"
+    }
+  ],
+  "ngan_hang_thuong_mai_co_phan_va_tnhh_mtv_trong_nuoc": [
+    {
+      "ten_day_du": "Ngân hàng TMCP Á Châu",
+      "ten_tieng_anh": "Asia Commercial Joint Stock Bank",
+      "ten_viet_tat": "ACB",
+      "ma_vietqr": "ACB",
+      "bin": "970416",
+      "swift": "ASCBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Lộc Phát Việt Nam",
+      "ten_tieng_anh": "Fortune Vietnam Joint Stock Commercial Bank",
+      "ten_viet_tat": "LPBank",
+      "ma_vietqr": "LPB",
+      "bin": "970449",
+      "swift": "LVBKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH Một thành viên số Vikki",
+      "ten_tieng_anh": "Vikki Digital Bank Limited",
+      "ten_viet_tat": "Vikki Bank",
+      "ma_vietqr": "Vikki",
+      "bin": "970406",
+      "swift": "EACBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Kỹ thương Việt Nam",
+      "ten_tieng_anh": "Viet Nam Technological and Commercial Joint Stock Bank",
+      "ten_viet_tat": "Techcombank",
+      "ma_vietqr": "TCB",
+      "bin": "970407",
+      "swift": "VTCBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Quân đội",
+      "ten_tieng_anh": "Military Commercial Joint Stock Bank",
+      "ten_viet_tat": "MB",
+      "ma_vietqr": "MB",
+      "bin": "970422",
+      "swift": "MSCBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Quốc tế Việt Nam",
+      "ten_tieng_anh": "Vietnam International Commercial Joint Stock Bank",
+      "ten_viet_tat": "VIB",
+      "ma_vietqr": "VIB",
+      "bin": "970441",
+      "swift": "VNIBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Sài Gòn - Hà Nội",
+      "ten_tieng_anh": "Saigon-Hanoi Commercial Joint Stock Bank",
+      "ten_viet_tat": "SHB",
+      "ma_vietqr": "SHB",
+      "bin": "970443",
+      "swift": "SHBAVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Sài Gòn Tài Lộc",
+      "ten_tieng_anh": "Saigon Treasure Commercial Joint Stock Bank",
+      "ten_viet_tat": "Sacombank",
+      "ma_vietqr": "STB",
+      "bin": "970403",
+      "swift": "SGTTVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Tiên Phong",
+      "ten_tieng_anh": "TienPhong Commercial Joint Stock Bank",
+      "ten_viet_tat": "TPBank",
+      "ma_vietqr": "TPB",
+      "bin": "970423",
+      "swift": "TPBVVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Việt Nam Thịnh Vượng",
+      "ten_tieng_anh": "Vietnam Commercial Joint Stock Bank for Private Enterprise",
+      "ten_viet_tat": "VPBank",
+      "ma_vietqr": "VPB",
+      "bin": "970432",
+      "swift": "VPBKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh",
+      "ten_tieng_anh": "Ho Chi Minh City Development Joint Stock Commercial Bank",
+      "ten_viet_tat": "HDBank",
+      "ma_vietqr": "HDB",
+      "bin": "970437",
+      "swift": "HDBCVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Việt Nam Hiện Đại",
+      "ten_tieng_anh": "Modern Bank of Vietnam Limited",
+      "ten_viet_tat": "MBV",
+      "ma_vietqr": "MBV",
+      "bin": "970414",
+      "swift": "OCBKUS3M"
+    },
+    {
+      "ten_day_du": "Ngân hàng Thương mại TNHH MTV Kỷ Nguyên Thịnh Vượng",
+      "ten_tieng_anh": "Generation of Prosperity Sole Member Limited Commercial Bank",
+      "ten_viet_tat": "GPBank",
+      "ma_vietqr": "GPB",
+      "bin": "970408",
+      "swift": "GBNKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP An Bình",
+      "ten_tieng_anh": "An Binh Commercial Joint Stock Bank",
+      "ten_viet_tat": "ABBank",
+      "ma_vietqr": "ABB",
+      "bin": "970425",
+      "swift": "ABBKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Bảo Việt",
+      "ten_tieng_anh": "Bao Viet Joint Stock Commercial Bank",
+      "ten_viet_tat": "BAOVIET Bank",
+      "ma_vietqr": "BVB",
+      "bin": "970438",
+      "swift": "BVBVVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Bản Việt",
+      "ten_tieng_anh": "Viet Capital Commercial Joint Stock Bank",
+      "ten_viet_tat": "BVBank",
+      "ma_vietqr": "VCCB",
+      "bin": "970454",
+      "swift": "VCBCVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Bắc Á",
+      "ten_tieng_anh": "BAC A Commercial Joint Stock Bank",
+      "ten_viet_tat": "BacABank",
+      "ma_vietqr": "BAB",
+      "bin": "970409",
+      "swift": "NASCVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Xuất Nhập khẩu Việt Nam",
+      "ten_tieng_anh": "Viet Nam Export Import Commercial Joint Stock Bank",
+      "ten_viet_tat": "Eximbank",
+      "ma_vietqr": "EIB",
+      "bin": "970431",
+      "swift": "EBVIVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Kiên Long",
+      "ten_tieng_anh": "KienLong Commercial Joint Stock Bank",
+      "ten_viet_tat": "KLB",
+      "ma_vietqr": "KLB",
+      "bin": "970452",
+      "swift": "KLBKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Hàng Hải Việt Nam",
+      "ten_tieng_anh": "Maritime Commercial Joint Stock Bank",
+      "ten_viet_tat": "MSB",
+      "ma_vietqr": "MSB",
+      "bin": "970426",
+      "swift": "MCOBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Nam Á",
+      "ten_tieng_anh": "Nam A Commercial Joint Stock Bank",
+      "ten_viet_tat": "Nam A Bank",
+      "ma_vietqr": "NAB",
+      "bin": "970428",
+      "swift": "NAMAVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Quốc Dân",
+      "ten_tieng_anh": "National Citizen Bank",
+      "ten_viet_tat": "NCB",
+      "ma_vietqr": "NCB",
+      "bin": "970419",
+      "swift": "NVBAVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Phương Đông",
+      "ten_tieng_anh": "Orient Commercial Joint Stock Bank",
+      "ten_viet_tat": "OCB",
+      "ma_vietqr": "OCB",
+      "bin": "970448",
+      "swift": "ORCOVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Thịnh vượng và Phát triển",
+      "ten_tieng_anh": "Prosperity and Growth Commercial Joint Stock Bank",
+      "ten_viet_tat": "PGBank",
+      "ma_vietqr": "PGB",
+      "bin": "970430",
+      "swift": "PGBLVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Đại Chúng Việt Nam",
+      "ten_tieng_anh": "Vietnam Public Joint Stock Commercial Bank",
+      "ten_viet_tat": "PVcomBank",
+      "ma_vietqr": "PVCB",
+      "bin": "970412",
+      "swift": "WBVNVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Sài Gòn",
+      "ten_tieng_anh": "Sai Gon Joint Stock Commercial Bank",
+      "ten_viet_tat": "SCB",
+      "ma_vietqr": "SCB",
+      "bin": "970429",
+      "swift": "SACLVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Đông Nam Á",
+      "ten_tieng_anh": "Southeast Asia Commercial Joint Stock Bank",
+      "ten_viet_tat": "SeABank",
+      "ma_vietqr": "SEAB",
+      "bin": "970440",
+      "swift": "SEAVVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Sài Gòn Công Thương",
+      "ten_tieng_anh": "Saigon Bank for Industry & Trade",
+      "ten_viet_tat": "SaigonBank/SGB",
+      "ma_vietqr": "SGICB",
+      "bin": "970400",
+      "swift": "SBITVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Việt Á",
+      "ten_tieng_anh": "Viet A Commercial Joint Stock Bank",
+      "ten_viet_tat": "VietABank",
+      "ma_vietqr": "VAB",
+      "bin": "970427",
+      "swift": "VNACVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Việt Nam Thương Tín",
+      "ten_tieng_anh": "Vietnam Thuong Tin Commercial Joint Stock Bank",
+      "ten_viet_tat": "VietBank",
+      "ma_vietqr": "VIETBANK",
+      "bin": "970433",
+      "swift": "VNTTVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng Thương mại TNHH MTV Ngoại thương Công nghệ số",
+      "ten_tieng_anh": "Vietcombank Neo Limited",
+      "ten_viet_tat": "VCBNeo",
+      "ma_vietqr": "CBB",
+      "bin": "970444",
+      "swift": "GTBAVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Công thương Việt Nam",
+      "ten_tieng_anh": "Vietnam Joint Stock Commercial Bank of Industry and Trade",
+      "ten_viet_tat": "VietinBank",
+      "ma_vietqr": "ICB",
+      "bin": "970415",
+      "swift": "ICBVVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam",
+      "ten_tieng_anh": "Joint Stock Commercial Bank for Investment and Development of Vietnam",
+      "ten_viet_tat": "BIDV",
+      "ma_vietqr": "BIDV",
+      "bin": "970418",
+      "swift": "BIDVVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TMCP Ngoại thương Việt Nam",
+      "ten_tieng_anh": "Joint Stock Commercial Bank for Foreign Trade of Vietnam",
+      "ten_viet_tat": "Vietcombank",
+      "ma_vietqr": "VCB",
+      "bin": "970436",
+      "swift": "BFTVVNVX"
+    }
+  ],
+  "ngan_hang_100_von_nuoc_ngoai": [
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV ANZ Việt Nam",
+      "ten_tieng_anh": "ANZ Bank (Vietnam) Limited",
+      "ten_viet_tat": "ANZVL",
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Hong Leong Việt Nam",
+      "ten_tieng_anh": "Hong Leong Bank Vietnam Limited",
+      "ten_viet_tat": "HLBVN",
+      "ma_vietqr": "HLBVN",
+      "bin": "970442",
+      "swift": "HLBBVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV HSBC (Việt Nam)",
+      "ten_tieng_anh": "Hongkong-Shanghai Bank Vietnam Limited",
+      "ten_viet_tat": "HSBC",
+      "ma_vietqr": "HSBC",
+      "bin": "458761",
+      "swift": "HSBCVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Shinhan Việt Nam",
+      "ten_tieng_anh": "Shinhan Bank Vietnam Limited",
+      "ten_viet_tat": "SHBVN",
+      "ma_vietqr": "SHBVN",
+      "bin": "970424",
+      "swift": "SHBKVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Standard Chartered Bank Việt Nam",
+      "ten_tieng_anh": "Standard Chartered Bank (Vietnam) Limited",
+      "ten_viet_tat": "SCBVL",
+      "ma_vietqr": "SCVN",
+      "bin": "970410",
+      "swift": "SCBLVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Public Việt Nam",
+      "ten_tieng_anh": "Public Bank Vietnam",
+      "ten_viet_tat": "PBVN",
+      "ma_vietqr": "PBVN",
+      "bin": "970439",
+      "swift": "VIDPVNVX"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV CIMB Việt Nam",
+      "ten_tieng_anh": "CIMB Bank (Vietnam) Limited",
+      "ten_viet_tat": "CIMB",
+      "ma_vietqr": "CIMB",
+      "bin": "422589",
+      "swift": "CIBBVNVN"
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV Woori Việt Nam",
+      "ten_tieng_anh": "Woori Bank Vietnam",
+      "ten_viet_tat": "Woori",
+      "ma_vietqr": "WVN",
+      "bin": "970457",
+      "swift": null
+    },
+    {
+      "ten_day_du": "Ngân hàng TNHH MTV UOB Việt Nam",
+      "ten_tieng_anh": "UOB Vietnam",
+      "ten_viet_tat": "UOB",
+      "ma_vietqr": "UOB",
+      "bin": "970458",
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Industrial Bank of Korea (Viet Nam) Limited",
+      "ten_viet_tat": "IBK",
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    }
+  ],
+  "ngan_hang_lien_doanh": [
+    {
+      "ten_day_du": "Ngân hàng TNHH Indovina",
+      "ten_tieng_anh": "Indovina Bank Limited",
+      "ten_viet_tat": "IVB",
+      "ma_vietqr": "IVB",
+      "bin": "970434",
+      "swift": null
+    },
+    {
+      "ten_day_du": "Ngân hàng Liên doanh Việt - Nga",
+      "ten_tieng_anh": "Vietnam-Russia Joint Venture Bank",
+      "ten_viet_tat": "VRB",
+      "ma_vietqr": "VRB",
+      "bin": "970421",
+      "swift": null
+    }
+  ],
+  "ngan_hang_hop_tac_xa": [
+    {
+      "ten_day_du": "Ngân hàng Hợp tác xã Việt Nam",
+      "ten_tieng_anh": "Cooperative Bank of Vietnam",
+      "ten_viet_tat": "Co-opBank",
+      "ma_vietqr": "COOPBANK",
+      "bin": "970446",
+      "swift": null
+    }
+  ],
+  "ngan_hang_chinh_sach": [
+    {
+      "ten_day_du": "Ngân hàng Chính sách Xã hội Việt Nam",
+      "ten_tieng_anh": "Vietnam Bank for Social Policies",
+      "ten_viet_tat": "VBSP",
+      "ma_vietqr": "VBSP",
+      "bin": "999888",
+      "swift": null
+    },
+    {
+      "ten_day_du": "Ngân hàng Phát triển Việt Nam",
+      "ten_tieng_anh": "Vietnam Development Bank",
+      "ten_viet_tat": "VDB",
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    }
+  ],
+  "chi_nhanh_ngan_hang_nuoc_ngoai": [
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Citibank, N.A. – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Citibank, N.A. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Mizuho Bank, Ltd. – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Mizuho Bank, Ltd. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "MUFG Bank, Ltd. – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "MUFG Bank, Ltd. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Agricultural Bank of China Limited – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bangkok Bank Public Company Limited – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "BIDC Hanoi",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "BNP Paribas – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "First Commercial Bank, Ltd. – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Industrial and Commercial Bank of China Limited (ICBC) – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Industrial Bank of Korea (IBK) – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Kookmin Bank – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "KEB Hana Bank – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Malayan Banking Berhad – Hanoi Branch (Maybank Hanoi)",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Nonghyup Bank – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Sumitomo Mitsui Banking Corporation (SMBC) – Hanoi Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Taipei Fubon Commercial Bank – Hanoi Branch (TFBHN)",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bank of China – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bank of India – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bank of Communications Co., Ltd. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bangkok Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bank for Investment and Development of Cambodia – Ho Chi Minh City",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "BNP Paribas – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "BPCE IOM – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Busan Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "China Construction Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "CTBC Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "DBS Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Deutsche Bank AG – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "First Commercial Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Hua Nan Commercial Bank Ltd. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Industrial Bank of Korea – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "JPMorgan Chase, N.A. – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Kookmin Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "KEB Hana Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Malayan Banking Berhad – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Mega ICBC – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Taipei Fubon Commercial Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Taipei Fubon Commercial Bank – Binh Duong Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Oversea-Chinese Banking Corporation – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "The Siam Commercial Bank Public Company Limited – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Bank SinoPac – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Sumitomo Mitsui Banking Corporation – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "iM Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Kasikornbank Public Company Limited – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "Cathay United Bank – Ho Chi Minh City Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "The Shanghai Commercial & Savings Bank, Ltd. – Dong Nai Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    },
+    {
+      "ten_day_du": null,
+      "ten_tieng_anh": "E.SUN Commercial Bank, Ltd. – Dong Nai Branch",
+      "ten_viet_tat": null,
+      "ma_vietqr": null,
+      "bin": null,
+      "swift": null
+    }
+  ]
+}
