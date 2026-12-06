@@ -1,0 +1,118 @@
+@* Danh mục ngân hàng (shared catalog from sline_master, read-only). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@inject IQueryHandler<ListBanksQuery, Result<IReadOnlyList<BankDto>>> ListHandler
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.CatalogBanks</h1>
+            <div class="sb-subtitle">@string.Format(BankTexts.Subtitle, _all.Count)</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@BankTexts.Search" value="@_search" @oninput="OnSearchAsync" />
+        <label class="sb-check">
+            <input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" />
+            @BankTexts.ShowInactive
+        </label>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_all.Count == 0)
+    {
+        <SbEmptyState Title="@BankTexts.EmptyTitle" Text="@BankTexts.EmptyDetail" Icon="bank" />
+    }
+    else
+    {
+        <SbDataGrid @ref="_grid" TItem="BankDto" Items="_rows" ItemKey="b => b.Code" DefaultSortKey="short" Height="calc(100vh - 190px)">
+            <Columns>
+                <SbGridColumn TItem="BankDto" Title="@UiText.Code" SortKey="code" Value="b => b.Code" Width="150px" />
+                <SbGridColumn TItem="BankDto" Title="@UiText.ShortName" SortKey="short" Value="b => b.ShortName" Width="200px">
+                    <Template>
+                        <span class="sb-strong @(context.IsActive ? null : "sb-inactive")">@context.ShortName</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="BankDto" Title="@UiText.Name" SortKey="name" Value="b => b.Name">
+                    <Template>
+                        <span class="@(context.IsActive ? null : "sb-inactive")" title="@context.Name">@context.Name</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="BankDto" Title="@UiText.Status" Width="150px">
+                    <Template>
+                        <span class="sb-badge @(context.IsActive ? "sb-badge-success" : "sb-badge-muted")">
+                            @(context.IsActive ? UiText.InUseStatus : UiText.Inactive)
+                        </span>
+                    </Template>
+                </SbGridColumn>
+            </Columns>
+            <FooterContent>@string.Format(BankTexts.Count, _rows.Count, _all.Count)</FooterContent>
+        </SbDataGrid>
+    }
+</div>
+
+@code {
+    private SbDataGrid<BankDto>? _grid;
+    private IReadOnlyList<BankDto> _all = [];
+    private IReadOnlyList<BankDto> _rows = [];
+    private string _search = string.Empty;
+    private bool _showInactive;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await ListHandler.HandleAsync(new ListBanksQuery());
+        _loading = false;
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _all = result.Value;
+        await ApplyFilterAsync();
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        var terms = ModuleRegistry.Normalize(_search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _rows = _all
+            .Where(b => _showInactive || b.IsActive)
+            .Where(b => terms.All(t => ModuleRegistry.Normalize($"{b.Code} {b.ShortName} {b.Name}").Contains(t, StringComparison.Ordinal)))
+            .ToList();
+        StateHasChanged();
+        if (_grid is not null)
+        {
+            await _grid.RefreshAsync();
+        }
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        return ApplyFilterAsync();
+    }
+
+    private Task ToggleInactiveAsync(ChangeEventArgs e)
+    {
+        _showInactive = e.Value is true;
+        return ApplyFilterAsync();
+    }
+}

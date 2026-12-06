@@ -62,6 +62,21 @@ public sealed class MasterDatabaseTests
     }
 
     [Fact]
+    public async Task Bank_list_screen_query_returns_the_seeded_banks()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        await pg.Get<IMasterDatabaseManager>().InitializeAsync(ct);
+        await pg.SignInAsAdminAsync();
+
+        var banks = (await pg.Get<IQueryHandler<SlineBook.Application.Catalogs.ListBanksQuery, Result<IReadOnlyList<SlineBook.Application.Catalogs.BankDto>>>>()
+            .HandleAsync(new SlineBook.Application.Catalogs.ListBanksQuery(), ct)).Value;
+
+        banks.Count.ShouldBe(50);
+        banks.ShouldContain(b => b.Code == "VBA" && b.ShortName == "Agribank" && b.IsActive);
+    }
+
+    [Fact]
     public async Task First_admin_can_log_in_and_wrong_password_is_rejected()
     {
         await using var pg = await PostgresFixture.CreateAsync();

@@ -118,7 +118,13 @@ public static class BuiltInModules
         yield return GenericCatalog("catalog-projects", "projects", UiText.CatalogProjects, "cost", ["công trình", "dự án", "danh mục"], costingSectors);
         yield return GenericCatalog("catalog-project-types", "project-types", UiText.CatalogProjectTypes, "folder", ["loại công trình", "danh mục"], costingSectors);
 
-        yield return GenericCatalog("catalog-banks", "banks", UiText.CatalogBanks, "bank", ["ngân hàng", "danh mục"]);
+        yield return new ModuleDefinition("catalog-banks", UiText.CatalogBanks, "bank", UiText.GroupCatalogs, typeof(BankList), Permissions.CatalogView, ["ngân hàng", "danh mục"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            ShowInSidebar = false,
+            ShowInMenu = false,
+        };
         yield return GenericCatalog("catalog-bank-accounts", "bank-accounts", UiText.CatalogBankAccounts, "bank", ["tài khoản ngân hàng", "112", "danh mục"]);
         yield return GenericCatalog("catalog-org-units", "org-units", UiText.CatalogOrgUnits, "users", ["cơ cấu tổ chức", "chi nhánh", "phòng ban", "danh mục"]);
         yield return GenericCatalog("catalog-tool-types", "tool-types", UiText.CatalogToolTypes, "tool", ["loại công cụ dụng cụ", "ccdc", "153", "242", "danh mục"]);

@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<ListPartnerGroupsQuery, Result<PartnerGroupTree>>, ListPartnerGroupsHandler>();
         services.AddTransient<IQueryHandler<GetPartnerLookupsQuery, Result<PartnerLookups>>, GetPartnerLookupsHandler>();
         services.AddTransient<IQueryHandler<ListWardsQuery, Result<IReadOnlyList<LookupItem>>>, ListWardsHandler>();
+        services.AddTransient<IQueryHandler<ListBanksQuery, Result<IReadOnlyList<BankDto>>>, ListBanksHandler>();
         services.AddTransient<IQueryHandler<FindTaxCodeDuplicatesQuery, Result<TaxCodeCheckResult>>, FindTaxCodeDuplicatesHandler>();
         services.AddTransient<IQueryHandler<LookupTaxCodeQuery, Result<TaxCodeInfo?>>, LookupTaxCodeHandler>();
         services.AddTransient<ICommandHandler<SavePartnerCommand, Result<SavedPartner>>, SavePartnerHandler>();
