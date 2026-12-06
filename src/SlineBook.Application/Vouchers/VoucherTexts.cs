@@ -5,6 +5,8 @@ public static class VoucherTexts
 {
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
+    public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";
+    public const string OffsetPartner = "Dòng {0}: bù trừ công nợ phải chọn đối tượng, cùng một đối tượng trên cả chứng từ.";
     public const string NotFound = "Không tìm thấy chứng từ.";
     public const string NumberTaken = "Số chứng từ đã được dùng cho loại chứng từ này.";
     public const string SequenceNotFound = "Chưa cấu hình dãy số cho loại chứng từ này.";

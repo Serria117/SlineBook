@@ -131,6 +131,18 @@ public static class VoucherPostingChecker
             CheckBankSide(line.LineNo, debit, line.DebitBankAccountId);
             CheckBankSide(line.LineNo, credit, line.CreditBankAccountId);
 
+            if (voucher.Type == VoucherType.Offset)
+            {
+                if (!debit.Number.StartsWith("331", StringComparison.Ordinal) || !credit.Number.StartsWith("131", StringComparison.Ordinal))
+                {
+                    Error("voucher.offset_accounts", Format(VoucherTexts.OffsetAccounts, line.LineNo));
+                }
+                else if (line.PartnerId is null || (voucher.PartnerId is { } offsetPartner && line.PartnerId != offsetPartner))
+                {
+                    Error("voucher.offset_partner", Format(VoucherTexts.OffsetPartner, line.LineNo));
+                }
+            }
+
             if (voucher.Type is VoucherType.CashReceipt or VoucherType.CashPayment
                 && !IsCashAccountNumber(debit.Number) && !IsCashAccountNumber(credit.Number))
             {

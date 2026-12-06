@@ -111,6 +111,13 @@ public static class BuiltInModules
             };
         }
 
+        yield return new ModuleDefinition("offset-vouchers", VoucherPageTexts.TypeName(VoucherType.Offset), "sum", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
+            ["bù trừ công nợ", "đối trừ", "131", "331", "bt"],
+            new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.Offset, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.Offset) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
         yield return new ModuleDefinition("general-vouchers", VoucherPageTexts.TypeName(VoucherType.General), "list", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["chứng từ nghiệp vụ khác", "bút toán", "nk", "định khoản"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.General, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.General) })

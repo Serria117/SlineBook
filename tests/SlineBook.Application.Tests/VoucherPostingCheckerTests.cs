@@ -179,4 +179,23 @@ public class VoucherPostingCheckerTests
             General(VoucherType.CashReceipt, new VoucherLineInput(receivable.Id, revenue.Id, 50m, PartnerId: partner.Id)),
             Context([receivable, revenue], partners: [partner]))).ShouldContain("voucher.cash_line_account");
     }
+
+    [Fact]
+    public void Offset_vouchers_are_payable_against_receivable_with_a_partner()
+    {
+        var payable = Regime("331");
+        var receivable = Regime("131");
+        var cash = Regime("111");
+        var partner = new PartnerState(Guid.NewGuid(), "KH001", true);
+
+        VoucherPostingChecker.Check(
+            General(VoucherType.Offset, new VoucherLineInput(payable.Id, receivable.Id, 50m, PartnerId: partner.Id)),
+            Context([payable, receivable], partners: [partner])).CanPost.ShouldBeTrue();
+        Codes(VoucherPostingChecker.Check(
+            General(VoucherType.Offset, new VoucherLineInput(payable.Id, cash.Id, 50m)),
+            Context([payable, cash]))).ShouldContain("voucher.offset_accounts");
+        Codes(VoucherPostingChecker.Check(
+            General(VoucherType.Offset, new VoucherLineInput(payable.Id, receivable.Id, 50m)),
+            Context([payable, receivable]))).ShouldContain("voucher.offset_partner");
+    }
 }

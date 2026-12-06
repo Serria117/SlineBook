@@ -125,6 +125,6 @@
         Shell.OpenTab(new TabRequest(
             item is null ? $"voucher:new:{Type}:{Guid.NewGuid():N}" : $"voucher:{item.Id}",
             item?.Number ?? VoucherPageTexts.NewTitle,
-            Type is VoucherType.General ? typeof(VoucherForm) : typeof(CashBankVoucherForm),
+            Type is VoucherType.General or VoucherType.Offset ? typeof(VoucherForm) : typeof(CashBankVoucherForm),
             new Dictionary<string, object?> { [nameof(VoucherForm.VoucherId)] = item?.Id, [nameof(VoucherForm.Type)] = Type }));
 }
