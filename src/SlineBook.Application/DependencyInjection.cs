@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Accounts;
 using SlineBook.Application.Auth;
+using SlineBook.Application.Banking;
 using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
@@ -69,6 +70,10 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>, PostVoucherHandler>();
         services.AddTransient<ICommandHandler<UnpostVoucherCommand, Result>, UnpostVoucherHandler>();
         services.AddTransient<ICommandHandler<DeleteVoucherCommand, Result>, DeleteVoucherHandler>();
+        services.AddTransient<IQueryHandler<ListBankAccountsQuery, Result<IReadOnlyList<BankAccountDto>>>, ListBankAccountsHandler>();
+        services.AddTransient<IQueryHandler<GetBankGlOptionsQuery, Result<BankGlOptions>>, GetBankGlOptionsHandler>();
+        services.AddTransient<ICommandHandler<SaveBankAccountCommand, Result<SavedBankAccount>>, SaveBankAccountHandler>();
+        services.AddTransient<ICommandHandler<SetBankAccountActiveCommand, Result>, SetBankAccountActiveHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
         services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
         services.AddTransient<ICommandHandler<MovePartnersToGroupCommand, Result<int>>, MovePartnersToGroupHandler>();
