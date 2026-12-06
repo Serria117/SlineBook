@@ -1166,6 +1166,15 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("date")
                         .HasColumnName("posting_date");
 
+                    b.Property<DateOnly?>("RefDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ref_date");
+
+                    b.Property<string>("RefNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ref_number");
+
                     b.Property<int>("Seq")
                         .HasColumnType("integer")
                         .HasColumnName("seq");
@@ -1253,6 +1262,64 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasDatabaseName("ix_posting_role_override_role_effective_from");
 
                     b.ToTable("posting_role_override", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("DecreaseEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decrease_entry_id");
+
+                    b.Property<Guid>("IncreaseEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("increase_entry_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateOnly>("SettledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("settled_on");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlement");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_settlement_account_id");
+
+                    b.HasIndex("DecreaseEntryId")
+                        .HasDatabaseName("ix_settlement_decrease_entry_id");
+
+                    b.HasIndex("IncreaseEntryId")
+                        .HasDatabaseName("ix_settlement_increase_entry_id");
+
+                    b.HasIndex("PartnerId", "AccountId")
+                        .HasDatabaseName("ix_settlement_partner_id_account_id");
+
+                    b.ToTable("settlement", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_settlement_amount", "amount > 0");
+                        });
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
@@ -1669,6 +1736,37 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_posting_role_override_account_account_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.Settlement", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_account_account_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.LedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("DecreaseEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_ledger_entry_decrease_entry_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.LedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("IncreaseEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_ledger_entry_increase_entry_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_partner_partner_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
