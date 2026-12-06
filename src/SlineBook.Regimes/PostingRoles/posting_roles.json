@@ -1,0 +1,279 @@
+{
+  "format": 1,
+  "version": "2026.1",
+  "source": "docs/POSTING_ROLES (owner-approved 2026-12-06); account names checked against Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx",
+  "roles": [
+    {
+      "role": "Cash",
+      "accounts": {
+        "TT133": "1111",
+        "TT200": "1111",
+        "TT99": "111"
+      }
+    },
+    {
+      "role": "Bank",
+      "accounts": {
+        "TT133": "1121",
+        "TT200": "1121",
+        "TT99": "112"
+      }
+    },
+    {
+      "role": "PayableSupplier",
+      "accounts": {
+        "TT133": "331",
+        "TT200": "331",
+        "TT99": "331"
+      }
+    },
+    {
+      "role": "ReceivableCustomer",
+      "accounts": {
+        "TT133": "131",
+        "TT200": "131",
+        "TT99": "131"
+      }
+    },
+    {
+      "role": "EmployeeAdvance",
+      "accounts": {
+        "TT133": "141",
+        "TT200": "141",
+        "TT99": "141"
+      }
+    },
+    {
+      "role": "PayableEmployee",
+      "accounts": {
+        "TT133": "334",
+        "TT200": "334",
+        "TT99": "334"
+      }
+    },
+    {
+      "role": "GoodsInventory",
+      "accounts": {
+        "TT133": "156",
+        "TT200": "1561",
+        "TT99": "156"
+      }
+    },
+    {
+      "role": "MaterialInventory",
+      "accounts": {
+        "TT133": "152",
+        "TT200": "152",
+        "TT99": "152"
+      }
+    },
+    {
+      "role": "ToolInventory",
+      "accounts": {
+        "TT133": "153",
+        "TT200": "153",
+        "TT99": "153"
+      }
+    },
+    {
+      "role": "GoodsInTransit",
+      "accounts": {
+        "TT133": "151",
+        "TT200": "151",
+        "TT99": "151"
+      }
+    },
+    {
+      "role": "FinishedGoodsInventory",
+      "accounts": {
+        "TT133": "155",
+        "TT200": "155",
+        "TT99": "155"
+      }
+    },
+    {
+      "role": "GoodsOnConsignment",
+      "accounts": {
+        "TT133": "157",
+        "TT200": "157",
+        "TT99": "157"
+      }
+    },
+    {
+      "role": "FixedAsset",
+      "accounts": {
+        "TT133": "211",
+        "TT200": "211",
+        "TT99": "211"
+      }
+    },
+    {
+      "role": "PrepaidExpense",
+      "accounts": {
+        "TT133": "242",
+        "TT200": "242",
+        "TT99": "242"
+      }
+    },
+    {
+      "role": "VatInputGoods",
+      "accounts": {
+        "TT133": "1331",
+        "TT200": "1331",
+        "TT99": "1331"
+      }
+    },
+    {
+      "role": "VatInputFixedAsset",
+      "accounts": {
+        "TT133": "1332",
+        "TT200": "1332",
+        "TT99": "1332"
+      }
+    },
+    {
+      "role": "VatOutput",
+      "accounts": {
+        "TT133": "33311",
+        "TT200": "33311",
+        "TT99": "33311"
+      }
+    },
+    {
+      "role": "VatPayable",
+      "accounts": {
+        "TT133": "3331",
+        "TT200": "3331",
+        "TT99": "3331"
+      }
+    },
+    {
+      "role": "RevenueGoods",
+      "accounts": {
+        "TT133": "5111",
+        "TT200": "5111",
+        "TT99": "511"
+      }
+    },
+    {
+      "role": "RevenueProduct",
+      "accounts": {
+        "TT133": "5112",
+        "TT200": "5112",
+        "TT99": "511"
+      }
+    },
+    {
+      "role": "RevenueService",
+      "accounts": {
+        "TT133": "5113",
+        "TT200": "5113",
+        "TT99": "511"
+      }
+    },
+    {
+      "role": "RevenueDiscount",
+      "accounts": {
+        "TT133": "511",
+        "TT200": "5211",
+        "TT99": "521"
+      }
+    },
+    {
+      "role": "RevenueReturns",
+      "accounts": {
+        "TT133": "511",
+        "TT200": "5212",
+        "TT99": "521"
+      }
+    },
+    {
+      "role": "RevenueAllowance",
+      "accounts": {
+        "TT133": "511",
+        "TT200": "5213",
+        "TT99": "521"
+      }
+    },
+    {
+      "role": "UnearnedRevenue",
+      "accounts": {
+        "TT133": "3387",
+        "TT200": "3387",
+        "TT99": "3387"
+      }
+    },
+    {
+      "role": "FinancialIncome",
+      "accounts": {
+        "TT133": "515",
+        "TT200": "515",
+        "TT99": "515"
+      }
+    },
+    {
+      "role": "FinancialExpense",
+      "accounts": {
+        "TT133": "635",
+        "TT200": "635",
+        "TT99": "635"
+      }
+    },
+    {
+      "role": "PaymentDiscountReceived",
+      "accounts": {
+        "TT133": "515",
+        "TT200": "515",
+        "TT99": "515"
+      }
+    },
+    {
+      "role": "PaymentDiscountGiven",
+      "accounts": {
+        "TT133": "635",
+        "TT200": "635",
+        "TT99": "635"
+      }
+    },
+    {
+      "role": "CostOfGoodsSold",
+      "accounts": {
+        "TT133": "632",
+        "TT200": "632",
+        "TT99": "632"
+      }
+    },
+    {
+      "role": "WorkInProgress",
+      "accounts": {
+        "TT133": "154",
+        "TT200": "154",
+        "TT99": "154"
+      }
+    },
+    {
+      "role": "SellingExpense",
+      "accounts": {
+        "TT133": "6421",
+        "TT200": "641",
+        "TT99": "641"
+      }
+    },
+    {
+      "role": "AdminExpense",
+      "accounts": {
+        "TT133": "6422",
+        "TT200": "642",
+        "TT99": "642"
+      }
+    },
+    {
+      "role": "BankFee",
+      "accounts": {
+        "TT133": "6422",
+        "TT200": "6428",
+        "TT99": "642"
+      }
+    }
+  ]
+}

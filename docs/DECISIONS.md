@@ -198,8 +198,9 @@ Gạch nợ chọn tay trên lưới, có nút gợi ý FIFO (hóa đơn cũ nh�
 
 Vượt hạn mức nợ hoặc quá hạn nợ của khách hàng: cảnh báo và yêu cầu xác nhận khi ghi sổ, không chặn cứng. Kết chuyển thuế cuối kỳ: `Nợ 33311 / Có 1331, 1332`. Hoãn: ngoại tệ, nhập khẩu, dự phòng và xóa nợ khó đòi.
 
-## ADR-041 · Ghi sổ vào TK lá; tài khoản ngân hàng gắn 1-1 với TK kế toán (2026-12-06, đề xuất chờ duyệt)
+## ADR-041 · Ghi sổ vào TK lá; tài khoản ngân hàng gắn 1-1 với TK kế toán (2026-12-06, đã duyệt)
 
 - **Bối cảnh:** doanh nghiệp mở TK con (ví dụ dưới 1121) để theo dõi từng tài khoản ngân hàng; danh mục cần gắn mỗi tài khoản ngân hàng với TK kế toán tương ứng.
-- **Quyết định (đề xuất):** chỉ ghi sổ vào TK lá; thêm TK con vào TK đã có phát sinh thì bị chặn cho tới khi có công cụ chuyển số dư; vai trò TK trỏ vào TK có con thì dòng bắt buộc chọn TK con; `bank_account` gắn 1-1 với một TK lá dưới 112 và có tùy chọn tự tạo TK con; chứng từ ngân hàng chọn tài khoản ngân hàng, TK 112x suy ra từ đó; `voucher_line` và `ledger_entry` mang `bank_account_id`. Chi tiết: VOUCHER_DESIGN.md mục 1a.
+- **Quyết định:** chỉ ghi sổ vào TK lá; thêm TK con vào TK đã có phát sinh thì bị chặn cho tới khi có công cụ chuyển số dư; vai trò TK trỏ vào TK có con thì dòng bắt buộc chọn TK con; `bank_account` gắn 1-1 với một TK lá dưới 112 và có tùy chọn tự tạo TK con; chứng từ ngân hàng chọn tài khoản ngân hàng, TK 112x suy ra từ đó; `voucher_line` và `ledger_entry` mang `bank_account_id`. Chi tiết: VOUCHER_DESIGN.md mục 1a.
+- **Bảng map vai trò TK (duyệt 2026-12-06):** mặc định theo [POSTING_ROLES.md](POSTING_ROLES.md), nạp từ `src/SlineBook.Regimes/PostingRoles/posting_roles.json`. TSCĐ mặc định 211 và chọn TK con theo loại; chi phí TT200 mặc định 641, 642 rồi chọn TK con trên dòng; TT99 mặc định TK cấp 1 vì cấp 2 là "doanh nghiệp tự chi tiết"; phí ngân hàng TT99 mặc định 642 cho tới khi doanh nghiệp mở 6428. `RevenueDeduction` tách thành `RevenueDiscount`, `RevenueReturns`, `RevenueAllowance`.
 

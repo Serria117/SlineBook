@@ -1,6 +1,6 @@
 # Thiết kế phân hệ chứng từ, công nợ và thu chi (bản chờ duyệt)
 
-Trạng thái: **chờ chủ dự án duyệt kế hoạch**, chưa có mã. Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
+Trạng thái: kế hoạch đã duyệt ngày 2026-12-06; bước 6.1 và 6.2 đã làm. Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
 
 ## 1. Nguyên tắc
 
@@ -14,7 +14,7 @@ Trạng thái: **chờ chủ dự án duyệt kế hoạch**, chưa có mã. Ph�
 8. **Gạch nợ không sinh bút toán**: bảng `settlement` nối hai dòng sổ cái cùng đối tượng, cùng TK.
 9. Tuân thủ quy tắc chung: số và ngày theo định dạng VN (rule 11), tìm kiếm qua `search_text` (rule 12), quyền kiểm ở tầng Application, không tự chạy test hồi quy (rule 10), mọi thay đổi schema bằng migration mới của dataset context.
 
-### 1a. Tài khoản chi tiết và tài khoản ngân hàng (ADR-041, đề xuất chờ duyệt)
+### 1a. Tài khoản chi tiết và tài khoản ngân hàng (ADR-041, đã duyệt)
 
 1. **Chỉ ghi sổ vào TK lá.** TK còn TK con đang dùng thì không ghi sổ trực tiếp (chặn cứng, thông báo "chọn TK chi tiết"). TK cha chỉ có số dư tổng hợp (cộng từ các TK con theo tiền tố số TK trên báo cáo). Nếu mọi TK con bị ngừng dùng, TK cha ghi sổ được trở lại.
 2. **Thêm TK con vào TK đã có phát sinh hoặc số dư đầu kỳ thì bị chặn** cho tới khi có công cụ "chuyển phát sinh và số dư sang TK con" (làm sau). Doanh nghiệp nên mở TK con trước khi nhập liệu.
