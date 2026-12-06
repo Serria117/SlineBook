@@ -94,6 +94,12 @@ public static class BuiltInModules
             ShowInMenu = false,
             Keywords = ["tài khoản", "hệ thống tài khoản", "danh mục", "tk", "111", "131", "331"],
         };
+        yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            Keywords = ["số dư đầu kỳ", "đầu kỳ", "công nợ đầu kỳ", "tồn quỹ", "dk"],
+        };
         yield return new ModuleDefinition("options", UiText.Options, "gear", UiText.GroupReportsSystem, typeof(BusinessOptions), Permissions.AccountView)
         {
             Order = order++,

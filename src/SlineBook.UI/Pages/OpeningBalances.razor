@@ -1,0 +1,260 @@
+@* "Số dư đầu kỳ": one-sided balances at the accounting start date (ADR-032/041). Debts are entered per partner, bank deposits per bank account. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>> GetSheet
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject ICommandHandler<SaveOpeningBalancesCommand, Result<int>> SaveSheet
+@inject Authorizer Authorizer
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@OpeningPageTexts.Title</h1>
+            <div class="sb-subtitle">@string.Format(OpeningPageTexts.Subtitle, _date.ToString("dd/MM/yyyy"))</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@OpeningPageTexts.AddRow" Disabled="@(!CanEdit)" OnClick="AddRow" />
+            <SbToolbarButton Text="@UiText.Save" Primary="true" Disabled="@(!CanEdit || _saving)" OnClick="SaveAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else
+    {
+        @if (_locked)
+        {
+            <div class="sb-error">@OpeningPageTexts.Locked</div>
+        }
+
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th style="width:300px">@OpeningPageTexts.Account</th>
+                        <th style="width:280px">@OpeningPageTexts.Partner</th>
+                        <th style="width:170px" class="num">@OpeningPageTexts.Debit</th>
+                        <th style="width:170px" class="num">@OpeningPageTexts.Credit</th>
+                        <th style="width:70px"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        var account = ResolveAccount(row);
+                        <tr>
+                            <td>
+                                <input class="sb-input" list="sb-open-accounts" @bind="row.AccountText" @bind:event="oninput" disabled="@(!CanEdit)" autocomplete="off" />
+                            </td>
+                            <td>
+                                <input class="sb-input" list="sb-open-partners" @bind="row.PartnerText" @bind:event="oninput" disabled="@(!CanEdit || account?.NeedsPartner != true)" autocomplete="off" />
+                            </td>
+                            <td class="num"><SbNumberInput Value="row.Debit" ValueChanged="v => SetDebit(row, v)" Disabled="@(!CanEdit)" /></td>
+                            <td class="num"><SbNumberInput Value="row.Credit" ValueChanged="v => SetCredit(row, v)" Disabled="@(!CanEdit)" /></td>
+                            <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => _rows.Remove(row)">@UiText.Delete</button></td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="2">@OpeningPageTexts.Total</td>
+                        <td class="num">@SbFormat.Number(TotalDebit, 0)</td>
+                        <td class="num">@SbFormat.Number(TotalCredit, 0)</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        @if (TotalDebit != TotalCredit)
+        {
+            <div class="sb-muted sb-small sb-pad">@string.Format(OpeningPageTexts.Difference, SbFormat.Number(Math.Abs(TotalDebit - TotalCredit), 0))</div>
+        }
+
+        @if (_formError is not null)
+        {
+            <div class="sb-field-error sb-pad">@_formError</div>
+        }
+    }
+</div>
+
+<datalist id="sb-open-accounts">
+    @foreach (var a in _options.Accounts)
+    {
+        <option value="@AccountLabel(a)"></option>
+    }
+</datalist>
+<datalist id="sb-open-partners">
+    @foreach (var p in _options.Partners)
+    {
+        <option value="@PartnerLabel(p)"></option>
+    }
+</datalist>
+
+@code {
+    private OpeningOptions _options = new([], []);
+    private readonly List<Row> _rows = [];
+    private DateOnly _date;
+    private string? _error, _formError;
+    private bool _loading = true, _locked, _saving, _canManage;
+
+    private sealed class Row
+    {
+        public string AccountText { get; set; } = string.Empty;
+
+        public string PartnerText { get; set; } = string.Empty;
+
+        public decimal? Debit { get; set; }
+
+        public decimal? Credit { get; set; }
+    }
+
+    private bool CanEdit => _canManage && !_locked;
+
+    private decimal TotalDebit => _rows.Sum(r => r.Debit ?? 0m);
+
+    private decimal TotalCredit => _rows.Sum(r => r.Credit ?? 0m);
+
+    private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
+
+    private static string PartnerLabel(OpeningPartnerOption p) => $"{p.Code} – {p.Name}";
+
+    private OpeningAccountOption? ResolveAccount(Row row) =>
+        _options.Accounts.FirstOrDefault(a => AccountLabel(a) == row.AccountText || a.Number == row.AccountText.Trim());
+
+    private OpeningPartnerOption? ResolvePartner(Row row) =>
+        _options.Partners.FirstOrDefault(p => PartnerLabel(p) == row.PartnerText || p.Code == row.PartnerText.Trim());
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.OpeningManage) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _formError = null;
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        var sheet = await GetSheet.HandleAsync(new GetOpeningBalancesQuery());
+        _loading = false;
+        if (options.IsFailure || sheet.IsFailure)
+        {
+            _error = (options.Error ?? sheet.Error)!.Message;
+            return;
+        }
+
+        _error = null;
+        _options = options.Value;
+        _date = sheet.Value.Date;
+        _locked = sheet.Value.IsLocked;
+        _rows.Clear();
+        foreach (var line in sheet.Value.Lines)
+        {
+            _rows.Add(new Row
+            {
+                AccountText = $"{line.AccountNumber} – {line.AccountName}",
+                PartnerText = line.PartnerCode is null ? string.Empty : $"{line.PartnerCode} – {line.PartnerName}",
+                Debit = line.Side == LedgerSide.Debit ? line.Amount : null,
+                Credit = line.Side == LedgerSide.Credit ? line.Amount : null,
+            });
+        }
+
+        if (_rows.Count == 0)
+        {
+            AddRow();
+        }
+    }
+
+    private void AddRow() => _rows.Add(new Row());
+
+    private static void SetDebit(Row row, decimal? value)
+    {
+        row.Debit = value;
+        if (value is > 0)
+        {
+            row.Credit = null;
+        }
+    }
+
+    private static void SetCredit(Row row, decimal? value)
+    {
+        row.Credit = value;
+        if (value is > 0)
+        {
+            row.Debit = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _formError = null;
+        var inputs = new List<OpeningLineInput>();
+        var no = 0;
+        foreach (var row in _rows)
+        {
+            no++;
+            var amount = (row.Debit ?? 0m) + (row.Credit ?? 0m);
+            if (string.IsNullOrWhiteSpace(row.AccountText) && amount == 0m)
+            {
+                continue;
+            }
+
+            var account = ResolveAccount(row);
+            if (account is null)
+            {
+                _formError = string.Format(OpeningPageTexts.AccountUnknown, no);
+                return;
+            }
+
+            Guid? partnerId = null;
+            if (account.NeedsPartner || !string.IsNullOrWhiteSpace(row.PartnerText))
+            {
+                var partner = ResolvePartner(row);
+                if (partner is null && account.NeedsPartner)
+                {
+                    _formError = string.Format(OpeningPageTexts.PartnerUnknown, no);
+                    return;
+                }
+
+                partnerId = account.NeedsPartner ? partner?.Id : null;
+            }
+
+            inputs.Add(new OpeningLineInput(account.Id, row.Debit is > 0 ? LedgerSide.Debit : LedgerSide.Credit, amount, partnerId));
+        }
+
+        _saving = true;
+        try
+        {
+            var result = await SaveSheet.HandleAsync(new SaveOpeningBalancesCommand(inputs));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(OpeningPageTexts.Saved, result.Value), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

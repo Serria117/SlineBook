@@ -261,3 +261,37 @@ public sealed class SaveOpeningBalancesHandler(
         }
     }
 }
+
+public sealed record OpeningAccountOption(Guid Id, string Number, string Name, bool NeedsPartner, bool NeedsBankAccount);
+
+public sealed record OpeningPartnerOption(Guid Id, string Code, string Name);
+
+public sealed record OpeningOptions(IReadOnlyList<OpeningAccountOption> Accounts, IReadOnlyList<OpeningPartnerOption> Partners);
+
+public sealed record GetOpeningOptionsQuery;
+
+/// <summary>Accounts that can take an opening balance (active leaves) and the active partners to pick for debts.</summary>
+public sealed class GetOpeningOptionsHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>>
+{
+    public async Task<Result<OpeningOptions>> HandleAsync(GetOpeningOptionsQuery query, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherView) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        await using var db = dbFactory.Create();
+        var accounts = await db.Accounts.AsNoTracking().Where(a => a.IsActive).ToListAsync(cancellationToken);
+        var bound = (await db.BankAccounts.AsNoTracking().Select(b => b.GlAccountId).ToListAsync(cancellationToken)).ToHashSet();
+        var options = accounts
+            .Where(a => PostingRoleResolver.IsPostable(a, accounts))
+            .Where(a => !VoucherPostingChecker.IsBankAccountNumber(a.Number) || bound.Contains(a.Id))
+            .OrderBy(a => a.Number, StringComparer.Ordinal)
+            .Select(a => new OpeningAccountOption(a.Id, a.Number, a.Name, VoucherPostingChecker.IsDebtAccount(a.Number), VoucherPostingChecker.IsBankAccountNumber(a.Number)))
+            .ToList();
+        var partners = await db.Partners.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Code)
+            .Select(p => new OpeningPartnerOption(p.Id, p.Code, p.Name)).ToListAsync(cancellationToken);
+        return Result.Success(new OpeningOptions(options, partners));
+    }
+}

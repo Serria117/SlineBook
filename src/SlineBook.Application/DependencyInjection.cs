@@ -76,6 +76,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SaveBankAccountCommand, Result<SavedBankAccount>>, SaveBankAccountHandler>();
         services.AddTransient<ICommandHandler<SetBankAccountActiveCommand, Result>, SetBankAccountActiveHandler>();
         services.AddTransient<IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>>, GetOpeningBalancesHandler>();
+        services.AddTransient<IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>>, GetOpeningOptionsHandler>();
         services.AddTransient<ICommandHandler<SaveOpeningBalancesCommand, Result<int>>, SaveOpeningBalancesHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
         services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
