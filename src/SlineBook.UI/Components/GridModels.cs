@@ -12,3 +12,31 @@ public enum ColumnAlign
     Center,
     Right,
 }
+
+/// <summary>In-memory ordering used by <see cref="SbDataGrid{TItem}"/> when no ItemsProvider is given.</summary>
+public static class GridSort
+{
+    /// <summary>
+    /// Orders by the column whose sort key is <paramref name="sortKey"/>. A null sort key (nothing clicked yet) keeps the
+    /// order of <paramref name="source"/>, so callers can pre-sort their items (e.g. accounts by number).
+    /// </summary>
+    public static IEnumerable<TItem> Apply<TItem>(
+        IEnumerable<TItem> source,
+        string? sortKey,
+        bool descending,
+        IEnumerable<(string? SortKey, Func<TItem, object?>? Value)> columns)
+    {
+        if (sortKey is null)
+        {
+            return source;
+        }
+
+        var column = columns.FirstOrDefault(c => c.SortKey == sortKey && c.Value is not null);
+        if (column.Value is null)
+        {
+            return source;
+        }
+
+        return descending ? source.OrderByDescending(column.Value) : source.OrderBy(column.Value);
+    }
+}

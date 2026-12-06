@@ -158,13 +158,7 @@
         else
         {
             var source = Items ?? [];
-            IEnumerable<TItem> sorted = source;
-            var column = _columns.FirstOrDefault(c => c.SortKey == _sortKey && c.Value is not null);
-            if (column is not null)
-            {
-                sorted = _sortDescending ? source.OrderByDescending(column.Value!) : source.OrderBy(column.Value!);
-            }
-
+            var sorted = GridSort.Apply(source, _sortKey, _sortDescending, _columns.Select(c => (c.SortKey, c.Value)));
             page = new GridPage<TItem>(sorted.Skip(request.StartIndex).Take(request.Count).ToList(), source.Count);
         }
 
