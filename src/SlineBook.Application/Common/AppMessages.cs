@@ -56,7 +56,7 @@ public static class AppMessages
     public const string CatalogCodeRequired = "Nhập mã.";
     public const string CatalogNameRequired = "Nhập tên.";
 
-    public const string TaxLookupNotConfigured = "Chưa cấu hình biến môi trường SLINEBOOK_CASSO_APP_ID và SLINEBOOK_CASSO_APP_SECRET.";
+    public const string TaxLookupNotConfigured = "Chưa cấu hình Casso App ID / App Secret trong appsettings.local.json hoặc biến môi trường SLINEBOOK_CASSO_APP_ID, SLINEBOOK_CASSO_APP_SECRET.";
     public const string TaxLookupNotFound = "Không tìm thấy thông tin doanh nghiệp với mã số thuế này.";
     public const string TaxLookupAuthFailed = "Xác thực dịch vụ tra cứu MST thất bại. Kiểm tra lại App ID / App Secret và quyền idkit:business:read.";
     public const string TaxLookupRateLimited = "Đã vượt giới hạn lượt tra cứu MST. Vui lòng thử lại sau.";

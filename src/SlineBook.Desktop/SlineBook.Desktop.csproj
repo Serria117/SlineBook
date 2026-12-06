@@ -11,6 +11,8 @@
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
     <Content Include="Fonts\Inter-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="appsettings.local.json" Condition="Exists('appsettings.local.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SlineBook.UI\SlineBook.UI.csproj" />

@@ -102,7 +102,9 @@ Không đưa mật khẩu hoặc chuỗi kết nối thật vào repo: dùng `ap
 
 ## Tra cứu mã số thuế (Casso Open Platform)
 
-Để bật nút **Lấy thông tin từ MST** (ở hộp thoại Thêm doanh nghiệp và form Đối tượng), khai báo hai biến môi trường (Process hoặc User):
+Để bật nút **Lấy thông tin từ MST** (ở hộp thoại Thêm doanh nghiệp và form Đối tượng), bạn có thể:
 
-- `SLINEBOOK_CASSO_APP_ID`
-- `SLINEBOOK_CASSO_APP_SECRET`
+1. Điền `Casso:AppId` và `Casso:AppSecret` vào file `src/SlineBook.Desktop/appsettings.local.json` (file này đã được gitignore, không bao giờ commit lên repo); **hoặc**
+2. Khai báo hai biến môi trường (Process hoặc User):
+   - `SLINEBOOK_CASSO_APP_ID`
+   - `SLINEBOOK_CASSO_APP_SECRET`

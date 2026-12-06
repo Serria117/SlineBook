@@ -10,10 +10,18 @@ using SlineBook.Application.Partners;
 
 namespace SlineBook.Infrastructure.TaxLookup;
 
+/// <summary>Optional fallback credentials provider (e.g. from <c>appsettings.local.json</c>).</summary>
+public sealed class CassoOptionsProvider(Func<string?> appId, Func<string?> appSecret)
+{
+    public string? GetAppId() => appId();
+
+    public string? GetAppSecret() => appSecret();
+}
+
 /// <summary>
 /// Tax code lookup via Casso Open Platform (<c>https://openapi.casso.vn</c>).
-/// Reads <c>SLINEBOOK_CASSO_APP_ID</c> and <c>SLINEBOOK_CASSO_APP_SECRET</c> from environment variables,
-/// caches the OAuth2 JWT token, and caches lookup results in memory.
+/// Reads <c>SLINEBOOK_CASSO_APP_ID</c> and <c>SLINEBOOK_CASSO_APP_SECRET</c> from environment variables
+/// (falling back to <see cref="CassoOptionsProvider"/>), caches the OAuth2 JWT token, and caches lookup results in memory.
 /// </summary>
 public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposable
 {
@@ -26,6 +34,7 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private readonly Func<string, string?> _envReader;
+    private readonly CassoOptionsProvider? _options;
     private readonly IClock _clock;
     private readonly ILogger<CassoTaxCodeLookupService> _logger;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
@@ -34,13 +43,14 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
     private string? _accessToken;
     private DateTimeOffset _tokenExpiresAt = DateTimeOffset.MinValue;
 
-    public CassoTaxCodeLookupService(IClock clock, ILogger<CassoTaxCodeLookupService> logger)
+    public CassoTaxCodeLookupService(IClock clock, ILogger<CassoTaxCodeLookupService> logger, CassoOptionsProvider? options = null)
         : this(
             new HttpClient { BaseAddress = new Uri(DefaultBaseUrl), Timeout = TimeSpan.FromSeconds(10) },
             ReadEnvironmentVariable,
             clock,
             logger,
-            ownsHttpClient: true)
+            ownsHttpClient: true,
+            options)
     {
     }
 
@@ -49,7 +59,7 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
         Func<string, string?> envReader,
         IClock clock,
         ILogger<CassoTaxCodeLookupService> logger)
-        : this(httpClient, envReader, clock, logger, ownsHttpClient: false)
+        : this(httpClient, envReader, clock, logger, ownsHttpClient: false, options: null)
     {
     }
 
@@ -58,7 +68,8 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
         Func<string, string?> envReader,
         IClock clock,
         ILogger<CassoTaxCodeLookupService> logger,
-        bool ownsHttpClient)
+        bool ownsHttpClient,
+        CassoOptionsProvider? options)
     {
         _httpClient = httpClient;
         if (_httpClient.BaseAddress is null)
@@ -70,6 +81,7 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
         _clock = clock;
         _logger = logger;
         _ownsHttpClient = ownsHttpClient;
+        _options = options;
     }
 
     public bool IsAvailable => !string.IsNullOrWhiteSpace(GetAppId()) && !string.IsNullOrWhiteSpace(GetAppSecret());
@@ -345,9 +357,29 @@ public sealed class CassoTaxCodeLookupService : ITaxCodeLookupService, IDisposab
         return false;
     }
 
-    private string? GetAppId() => _envReader(AppIdEnvVar);
+    private string? GetAppId()
+    {
+        var env = _envReader(AppIdEnvVar);
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            return env.Trim();
+        }
 
-    private string? GetAppSecret() => _envReader(AppSecretEnvVar);
+        var opt = _options?.GetAppId();
+        return string.IsNullOrWhiteSpace(opt) ? null : opt.Trim();
+    }
+
+    private string? GetAppSecret()
+    {
+        var env = _envReader(AppSecretEnvVar);
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            return env.Trim();
+        }
+
+        var opt = _options?.GetAppSecret();
+        return string.IsNullOrWhiteSpace(opt) ? null : opt.Trim();
+    }
 
     private static string? ReadEnvironmentVariable(string name)
     {

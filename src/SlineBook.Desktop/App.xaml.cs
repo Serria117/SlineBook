@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
@@ -10,6 +11,7 @@ using SlineBook.Desktop.ViewModels;
 using SlineBook.Desktop.Views;
 using SlineBook.Infrastructure;
 using SlineBook.Infrastructure.Logging;
+using SlineBook.Infrastructure.TaxLookup;
 using SlineBook.UI;
 using SlineBook.UI.Shell;
 
@@ -33,8 +35,17 @@ public partial class App : System.Windows.Application
 
         _host = Host.CreateDefaultBuilder(e.Args)
             .UseSerilog()
-            .ConfigureServices(services =>
+            .ConfigureAppConfiguration((_, config) =>
             {
+                config.SetBasePath(AppContext.BaseDirectory);
+                config.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
+                config.AddJsonFile("appsettings.local.json", optional: true, reloadOnChange: true);
+            })
+            .ConfigureServices((context, services) =>
+            {
+                services.AddSingleton(new CassoOptionsProvider(
+                    () => context.Configuration["Casso:AppId"],
+                    () => context.Configuration["Casso:AppSecret"]));
                 services.AddSlineBookApplication();
                 services.AddSlineBookInfrastructure();
                 services.AddWpfBlazorWebView();

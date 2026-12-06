@@ -182,7 +182,7 @@ public static class UiText
     public const string ShortName = "Tên viết tắt";
     public const string LookupTaxCode = "Lấy thông tin từ MST";
     public const string LookingUpTaxCode = "Đang tra cứu…";
-    public const string TaxLookupUnavailable = "Chưa cấu hình biến môi trường SLINEBOOK_CASSO_APP_ID và SLINEBOOK_CASSO_APP_SECRET.";
+    public const string TaxLookupUnavailable = "Chưa cấu hình Casso App ID / App Secret trong appsettings.local.json hoặc biến môi trường.";
     public const string TaxLookupNotFound = "Không tìm thấy thông tin doanh nghiệp theo mã số thuế này.";
     public const string TaxLookupApplied = "Đã lấy thông tin doanh nghiệp từ MST.";
     public const string TaxLookupInactiveWarning = "Đã lấy thông tin. Lưu ý trạng thái MST: {0}";
