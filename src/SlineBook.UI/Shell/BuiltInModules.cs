@@ -125,7 +125,13 @@ public static class BuiltInModules
             ShowInSidebar = false,
             ShowInMenu = false,
         };
-        yield return GenericCatalog("catalog-bank-accounts", "bank-accounts", UiText.CatalogBankAccounts, "bank", ["tài khoản ngân hàng", "112", "danh mục"]);
+        yield return new ModuleDefinition("catalog-bank-accounts", UiText.CatalogBankAccounts, "bank", UiText.GroupCatalogs, typeof(BankAccountCatalog), Permissions.BankAccountView, ["tài khoản ngân hàng", "112", "danh mục"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            ShowInSidebar = false,
+            ShowInMenu = false,
+        };
         yield return GenericCatalog("catalog-org-units", "org-units", UiText.CatalogOrgUnits, "users", ["cơ cấu tổ chức", "chi nhánh", "phòng ban", "danh mục"]);
         yield return GenericCatalog("catalog-tool-types", "tool-types", UiText.CatalogToolTypes, "tool", ["loại công cụ dụng cụ", "ccdc", "153", "242", "danh mục"]);
         yield return GenericCatalog("catalog-asset-types", "asset-types", UiText.CatalogAssetTypes, "asset", ["loại tài sản cố định", "tscđ", "211", "danh mục"]);
