@@ -134,7 +134,7 @@ public static class OpeningBalanceChecker
 
         if (debit != credit)
         {
-            return new Error("opening.unbalanced", string.Format(OpeningTexts.Unbalanced, debit, credit, Math.Abs(debit - credit)));
+            return new Error("opening.unbalanced", string.Format(System.Globalization.CultureInfo.CurrentCulture, OpeningTexts.Unbalanced, debit, credit, Math.Abs(debit - credit)));
         }
 
         return Result.Success<IReadOnlyList<(OpeningLineInput, Guid?)>>(resolved);
@@ -220,7 +220,7 @@ public sealed class SaveOpeningBalancesHandler(
             var lockDate = (await db.PeriodLock.AsNoTracking().SingleOrDefaultAsync(cancellationToken))?.LockDate;
             if (lockDate is { } locked && locked >= date)
             {
-                return new Error("opening.locked", string.Format(OpeningTexts.Locked, locked));
+                return new Error("opening.locked", string.Format(System.Globalization.CultureInfo.CurrentCulture, OpeningTexts.Locked, locked));
             }
 
             var accounts = await db.Accounts.AsNoTracking().ToListAsync(cancellationToken);
