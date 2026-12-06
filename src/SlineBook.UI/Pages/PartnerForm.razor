@@ -251,11 +251,11 @@ else
                     @if (role != PartnerRoleType.Employee)
                     {
                         <div class="sb-form-grid sb-form-grid-2">
-                            <SbFormField Label="@(role == PartnerRoleType.Supplier ? UiText.PaymentDays : UiText.TermDays)" Hint="@Inherited(group?.DefaultPaymentTermDays?.ToString(SbFormat.Culture), group)">
-                                <input type="number" min="0" max="3650" @bind="settings.PaymentTermDays" placeholder="@group?.DefaultPaymentTermDays" />
+                            <SbFormField Label="@(role == PartnerRoleType.Supplier ? UiText.PaymentDays : UiText.TermDays)" Hint="@Inherited(SbFormat.Number(group?.DefaultPaymentTermDays), group)">
+                                <SbNumberInput Value="settings.PaymentTermDays" ValueChanged="v => settings.PaymentTermDays = v is { } d ? (int)d : null" Placeholder="@SbFormat.Number(group?.DefaultPaymentTermDays)" MaxLength="4" />
                             </SbFormField>
-                            <SbFormField Label="@UiText.CreditLimit" Hint="@Inherited(group?.DefaultCreditLimit?.ToString("N0", SbFormat.Culture), group)">
-                                <input type="number" min="0" step="1000" @bind="settings.CreditLimit" placeholder="@group?.DefaultCreditLimit?.ToString("0", SbFormat.Culture)" />
+                            <SbFormField Label="@UiText.CreditLimit" Hint="@Inherited(SbFormat.Number(group?.DefaultCreditLimit), group)">
+                                <SbNumberInput @bind-Value="settings.CreditLimit" Placeholder="@SbFormat.Number(group?.DefaultCreditLimit)" />
                             </SbFormField>
                         </div>
                         <SbFormField Label="@UiText.EmployeeInCharge">

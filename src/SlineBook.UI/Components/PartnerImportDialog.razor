@@ -24,7 +24,7 @@
         @if (_result is not null)
         {
             <div class="sb-mb">
-                @string.Format(UiText.ImportSummary, _result.Rows, _result.Created, _result.Updated, _result.Errors, _result.Issues.Count - _result.Errors)
+                @string.Format(UiText.ImportSummary, SbFormat.Count(_result.Rows), SbFormat.Count(_result.Created), SbFormat.Count(_result.Updated), SbFormat.Count(_result.Errors), SbFormat.Count(_result.Issues.Count - _result.Errors))
                 <b>@(_result.Saved ? string.Format(UiText.ImportSaved, _result.Rows) : UiText.ImportNotSaved)</b>
             </div>
             @if (_result.Issues.Count > 0)

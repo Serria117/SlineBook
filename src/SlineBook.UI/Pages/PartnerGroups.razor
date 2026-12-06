@@ -110,10 +110,10 @@
                 </SbFormField>
                 <div class="sb-form-grid sb-form-grid-2">
                     <SbFormField Label="@UiText.TermDays">
-                        <input type="number" min="0" max="3650" @bind="_form.PaymentTermDays" @bind:after="PreviewAsync" />
+                        <SbNumberInput Value="_form.PaymentTermDays" ValueChanged="SetTermDaysAsync" MaxLength="4" />
                     </SbFormField>
                     <SbFormField Label="@UiText.CreditLimit">
-                        <input type="number" min="0" step="1000" @bind="_form.CreditLimit" @bind:after="PreviewAsync" />
+                        <SbNumberInput @bind-Value="_form.CreditLimit" @bind-Value:after="PreviewAsync" />
                     </SbFormField>
                 </div>
 
@@ -315,6 +315,17 @@
         _dialogOpen = false;
         _form = null;
         _preview = null;
+    }
+
+    private async Task SetTermDaysAsync(decimal? value)
+    {
+        if (_form is null)
+        {
+            return;
+        }
+
+        _form.PaymentTermDays = value is { } days ? (int)days : null;
+        await PreviewAsync();
     }
 
     private async Task PreviewAsync()

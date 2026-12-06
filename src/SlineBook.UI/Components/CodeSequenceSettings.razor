@@ -22,8 +22,8 @@
                 <tr>
                     <td>@row.Title</td>
                     <td><input class="sb-input" @bind="row.Prefix" maxlength="10" disabled="@(!_canChange)" /></td>
-                    <td><input class="sb-input" type="number" min="1" max="10" @bind="row.Padding" disabled="@(!_canChange)" /></td>
-                    <td><input class="sb-input" type="number" min="1" @bind="row.NextNumber" disabled="@(!_canChange)" /></td>
+                    <td><SbNumberInput Class="sb-input" @bind-Value="row.Padding" Disabled="@(!_canChange)" MaxLength="2" /></td>
+                    <td><SbNumberInput Class="sb-input" @bind-Value="row.NextNumber" Disabled="@(!_canChange)" /></td>
                     <td class="sb-muted">@Example(row)</td>
                     <td>
                         @if (_canChange)
@@ -49,9 +49,9 @@
 
         public string Prefix { get; set; } = string.Empty;
 
-        public int Padding { get; set; }
+        public decimal? Padding { get; set; }
 
-        public long NextNumber { get; set; }
+        public decimal? NextNumber { get; set; }
     }
 
     protected override async Task OnInitializedAsync()
@@ -69,11 +69,11 @@
     }
 
     private static string Example(Row row) =>
-        row.Prefix + row.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(Math.Clamp(row.Padding, 1, 10), '0');
+        row.Prefix + ((long)(row.NextNumber ?? 0)).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(Math.Clamp((int)(row.Padding ?? 1), 1, 10), '0');
 
     private async Task SaveAsync(Row row)
     {
-        var result = await UpdateSequence.HandleAsync(new UpdateCodeSequenceCommand(row.EntityType, row.Prefix, row.Padding, row.NextNumber));
+        var result = await UpdateSequence.HandleAsync(new UpdateCodeSequenceCommand(row.EntityType, row.Prefix, (int)(row.Padding ?? 0), (long)(row.NextNumber ?? 0)));
         if (result.IsFailure)
         {
             Toasts.Show(result.Error!.Message, ToastKind.Error, 6000);

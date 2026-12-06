@@ -24,7 +24,7 @@
             <div class="sb-subtitle">
                 @if (Dataset.Session is { } session)
                 {
-                    <SbBadge Text="@session.RegimeCode" /> <span>@session.RegimeVersion · @_all.Count @UiText.AccountsUnit (@_all.Count(a => a.IsActive) @UiText.InUse)</span>
+                    <SbBadge Text="@session.RegimeCode" /> <span>@session.RegimeVersion · @SbFormat.Count(_all.Count) @UiText.AccountsUnit (@SbFormat.Count(_all.Count(a => a.IsActive)) @UiText.InUse)</span>
                 }
             </div>
         </div>
@@ -84,7 +84,7 @@
                     <Template>@(context.IsActive ? UiText.InUseStatus : UiText.Inactive)</Template>
                 </SbGridColumn>
             </Columns>
-            <FooterContent>@_rows.Count / @_all.Count @UiText.AccountsUnit</FooterContent>
+            <FooterContent>@SbFormat.Count(_rows.Count) / @SbFormat.Count(_all.Count) @UiText.AccountsUnit</FooterContent>
         </SbDataGrid>
     }
 </div>

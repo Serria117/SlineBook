@@ -183,7 +183,7 @@
                     </select>
                 </SbFormField>
                 <SbFormField Label="@UiText.EffectiveFrom" Required="true" Hint="@(_policy.RequiresFiscalYearStart ? UiText.FiscalYearStartOnly : null)">
-                    <input type="date" @bind="_policyDate" />
+                    <SbDateInput @bind-Value="_policyDate" />
                 </SbFormField>
                 <SbFormField Label="@UiText.Note">
                     <input @bind="_policyNote" maxlength="500" />
@@ -208,16 +208,16 @@
                 <input @bind="_rateCode" maxlength="20" readonly="@(_rate is not null)" />
             </SbFormField>
             <SbFormField Label="@UiText.RatePercent" Required="true">
-                <input type="number" step="0.01" min="0" max="100" @bind="_ratePercent" />
+                <SbNumberInput @bind-Value="_ratePercent" Decimals="2" />
             </SbFormField>
             <SbFormField Label="@UiText.RateGroupName" Required="true" Class="sb-span-2">
                 <input @bind="_rateName" maxlength="255" />
             </SbFormField>
             <SbFormField Label="@UiText.EffectiveFrom" Required="true">
-                <input type="date" @bind="_rateFrom" />
+                <SbDateInput @bind-Value="_rateFrom" />
             </SbFormField>
             <SbFormField Label="@UiText.EffectiveTo">
-                <input type="date" @bind="_rateTo" />
+                <SbDateInput @bind-Value="_rateTo" />
             </SbFormField>
             <SbFormField Label="@UiText.Note" Class="sb-span-2">
                 <input @bind="_rateNote" maxlength="500" />
@@ -249,15 +249,15 @@
     private bool _policyOpen;
     private PolicyStateDto? _policy;
     private string _policyValue = string.Empty;
-    private DateOnly _policyDate;
+    private DateOnly? _policyDate;
     private string? _policyNote;
 
     private bool _rateOpen;
     private VatDirectRateDto? _rate;
     private string _rateCode = string.Empty;
     private string _rateName = string.Empty;
-    private decimal _ratePercent;
-    private DateOnly _rateFrom;
+    private decimal? _ratePercent;
+    private DateOnly? _rateFrom;
     private DateOnly? _rateTo;
     private string? _rateNote;
 
@@ -342,7 +342,13 @@
         _saving = true;
         try
         {
-            var result = await ChangePolicy.HandleAsync(new ChangePolicyCommand(_policy!.Kind, _policyValue, _policyDate, _policyNote));
+            if (_policyDate is not { } effectiveFrom)
+            {
+                _formError = FormatTexts.DateInvalid;
+                return;
+            }
+
+            var result = await ChangePolicy.HandleAsync(new ChangePolicyCommand(_policy!.Kind, _policyValue, effectiveFrom, _policyNote));
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;
@@ -377,7 +383,13 @@
         _saving = true;
         try
         {
-            var result = await SaveRate.HandleAsync(new SaveVatDirectRateCommand(_rate?.Id, _rateCode, _rateName, _ratePercent, _rateFrom, _rateTo, _rateNote, _rate?.RowVersion ?? 0));
+            if (_rateFrom is not { } rateFrom)
+            {
+                _formError = FormatTexts.DateInvalid;
+                return;
+            }
+
+            var result = await SaveRate.HandleAsync(new SaveVatDirectRateCommand(_rate?.Id, _rateCode, _rateName, _ratePercent ?? 0, rateFrom, _rateTo, _rateNote, _rate?.RowVersion ?? 0));
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;

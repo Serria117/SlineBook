@@ -38,7 +38,7 @@
             <span class="sb-toolbar-spacer"></span>
             @if (_checked.Count > 0)
             {
-                <span class="sb-muted">@string.Format(UiText.Selected, _checked.Count)</span>
+                <span class="sb-muted">@string.Format(UiText.Selected, SbFormat.Count(_checked.Count))</span>
             }
             <SbToolbarButton Text="@UiText.Reload" OnClick="ReloadAsync" />
         </div>

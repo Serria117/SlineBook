@@ -1,0 +1,71 @@
+@* Number input in the Vietnamese format (1.039.309,25) that formats while the user types (global rule 11). *@
+@inject IJSRuntime JS
+
+<input @ref="_input" type="text" inputmode="@(Decimals > 0 ? "decimal" : "numeric")" class="@Class" value="@_text"
+       placeholder="@Placeholder" disabled="@Disabled" readonly="@ReadOnly" maxlength="@MaxLength"
+       @oninput="OnInputAsync" @onblur="OnBlur" />
+
+@code {
+    private ElementReference _input;
+    private string _text = string.Empty;
+    private decimal? _lastValue;
+    private bool _initialized;
+
+    [Parameter] public decimal? Value { get; set; }
+
+    [Parameter] public EventCallback<decimal?> ValueChanged { get; set; }
+
+    /// <summary>Digits after the decimal comma (0 = whole numbers).</summary>
+    [Parameter] public int Decimals { get; set; }
+
+    [Parameter] public bool AllowNegative { get; set; }
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public int MaxLength { get; set; } = 24;
+
+    protected override void OnParametersSet()
+    {
+        // Only overwrite the text when the value was changed from outside, so typing "1," is not turned into "1".
+        if (!_initialized || Value != _lastValue)
+        {
+            _text = SbFormat.Number(Value, Decimals);
+            _lastValue = Value;
+            _initialized = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("sb.format.attach", _input, "number", Decimals, AllowNegative);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? string.Empty;
+        SbFormat.TryParseNumber(_text, out var parsed);
+        _lastValue = parsed;
+        await ValueChanged.InvokeAsync(parsed);
+    }
+
+    private void OnBlur()
+    {
+        // Tidy a half-typed text such as "12," once the field is left.
+        _text = SbFormat.Number(_lastValue, Decimals);
+    }
+}

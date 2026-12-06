@@ -18,7 +18,7 @@
     <div class="sb-page-header">
         <div>
             <h1>@Title</h1>
-            <div class="sb-subtitle">@_rows.Count @UiText.CatalogItemUnit</div>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @UiText.CatalogItemUnit</div>
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@UiText.AddNew" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canManage)" OnClick="OpenCreate" />

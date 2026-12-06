@@ -1,0 +1,58 @@
+@* Date input that always shows and accepts dd/MM/yyyy and adds the slashes while typing (global rule 11). *@
+@inject IJSRuntime JS
+
+<input @ref="_input" type="text" inputmode="numeric" class="@(Invalid ? $"{Class} sb-invalid" : Class)" value="@_text"
+       placeholder="dd/mm/yyyy" disabled="@Disabled" readonly="@ReadOnly" maxlength="10"
+       @oninput="OnInputAsync" />
+
+@code {
+    private ElementReference _input;
+    private string _text = string.Empty;
+    private DateOnly? _lastValue;
+    private bool _initialized;
+
+    [Parameter] public DateOnly? Value { get; set; }
+
+    [Parameter] public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>True while the text is a complete but impossible date (e.g. 31/02/2026).</summary>
+    private bool Invalid => _text.Length == 10 && !SbFormat.TryParseDate(_text, out _);
+
+    protected override void OnParametersSet()
+    {
+        if (!_initialized || Value != _lastValue)
+        {
+            _text = SbFormat.Date(Value);
+            _lastValue = Value;
+            _initialized = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("sb.format.attach", _input, "date", 0, false);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? string.Empty;
+        DateOnly? parsed = SbFormat.TryParseDate(_text, out var date) ? date : null;
+        _lastValue = parsed;
+        await ValueChanged.InvokeAsync(parsed);
+    }
+}

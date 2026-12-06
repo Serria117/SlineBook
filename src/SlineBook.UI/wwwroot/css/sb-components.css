@@ -217,3 +217,4 @@ a { color: var(--sb-accent); }
 .sb-detail-panel .sb-card { display: flex; flex-direction: column; gap: 10px; }
 .sb-detail-panel .sb-section-header { justify-content: flex-start; gap: 6px; font-weight: 600; }
 .sb-input-group input { min-width: 140px; }
+.sb-invalid, input.sb-invalid { border-color: var(--sb-danger); }

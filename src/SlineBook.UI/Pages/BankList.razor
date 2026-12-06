@@ -8,7 +8,7 @@
     <div class="sb-page-header">
         <div>
             <h1>@UiText.CatalogBanks</h1>
-            <div class="sb-subtitle">@string.Format(BankTexts.Subtitle, _all.Count)</div>
+            <div class="sb-subtitle">@string.Format(BankTexts.Subtitle, SbFormat.Count(_all.Count))</div>
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
@@ -58,7 +58,7 @@
                     </Template>
                 </SbGridColumn>
             </Columns>
-            <FooterContent>@string.Format(BankTexts.Count, _rows.Count, _all.Count)</FooterContent>
+            <FooterContent>@string.Format(BankTexts.Count, SbFormat.Count(_rows.Count), SbFormat.Count(_all.Count))</FooterContent>
         </SbDataGrid>
     }
 </div>
