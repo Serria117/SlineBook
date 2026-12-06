@@ -95,6 +95,22 @@ public static class BuiltInModules
             ShowInMenu = false,
             Keywords = ["tài khoản", "hệ thống tài khoản", "danh mục", "tk", "111", "131", "331"],
         };
+        foreach (var (id, type, icon, keywords) in new (string, VoucherType, string, string[])[]
+        {
+            ("cash-receipts", VoucherType.CashReceipt, "cash", ["phiếu thu", "thu tiền mặt", "pt", "111"]),
+            ("cash-payments", VoucherType.CashPayment, "cash", ["phiếu chi", "chi tiền mặt", "pc", "111"]),
+            ("bank-credits", VoucherType.BankCredit, "bank", ["báo có", "thu tiền gửi", "bc", "112"]),
+            ("bank-debits", VoucherType.BankDebit, "bank", ["báo nợ", "chi tiền gửi", "chuyển khoản", "bn", "112"]),
+        })
+        {
+            yield return new ModuleDefinition(id, VoucherPageTexts.TypeName(type), icon, UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView, keywords,
+                new Dictionary<string, object?> { [nameof(VoucherList.Type)] = type, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(type) })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuBusiness,
+            };
+        }
+
         yield return new ModuleDefinition("general-vouchers", VoucherPageTexts.TypeName(VoucherType.General), "list", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["chứng từ nghiệp vụ khác", "bút toán", "nk", "định khoản"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.General, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.General) })

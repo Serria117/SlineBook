@@ -167,4 +167,16 @@ public class VoucherPostingCheckerTests
     [InlineData("511", false)]
     public void Debt_accounts_are_recognised_by_number(string number, bool expected) =>
         VoucherPostingChecker.IsDebtAccount(number).ShouldBe(expected);
+
+    [Fact]
+    public void Cash_vouchers_need_a_cash_account_on_every_line()
+    {
+        var revenue = Regime("711");
+        var receivable = Regime("131");
+        var partner = new PartnerState(Guid.NewGuid(), "KH001", true);
+
+        Codes(VoucherPostingChecker.Check(
+            General(VoucherType.CashReceipt, new VoucherLineInput(receivable.Id, revenue.Id, 50m, PartnerId: partner.Id)),
+            Context([receivable, revenue], partners: [partner]))).ShouldContain("voucher.cash_line_account");
+    }
 }

@@ -40,6 +40,8 @@ public static class VoucherPostingChecker
     public static bool IsDebtAccount(string number) =>
         DebtPrefixes.Any(p => number.StartsWith(p, StringComparison.Ordinal));
 
+    public static bool IsCashAccountNumber(string number) => number.StartsWith("111", StringComparison.Ordinal);
+
     public static bool IsBankAccountNumber(string number) => number.StartsWith(BankPrefix, StringComparison.Ordinal);
 
     /// <summary>The bank account whose ledger account is <paramref name="accountId"/>, if any.</summary>
@@ -128,6 +130,12 @@ public static class VoucherPostingChecker
 
             CheckBankSide(line.LineNo, debit, line.DebitBankAccountId);
             CheckBankSide(line.LineNo, credit, line.CreditBankAccountId);
+
+            if (voucher.Type is VoucherType.CashReceipt or VoucherType.CashPayment
+                && !IsCashAccountNumber(debit.Number) && !IsCashAccountNumber(credit.Number))
+            {
+                Error("voucher.cash_line_account", Format(VoucherTexts.CashLineAccount, line.LineNo));
+            }
 
             if (bank is not null && debit.Id != bank.GlAccountId && credit.Id != bank.GlAccountId)
             {
