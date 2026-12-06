@@ -1741,7 +1741,7 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasForeignKey("VoucherId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_voucher_line_vouchers_voucher_id");
+                        .HasConstraintName("fk_voucher_line_voucher_voucher_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Partners.Partner", b =>
