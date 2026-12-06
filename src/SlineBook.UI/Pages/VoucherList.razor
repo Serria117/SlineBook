@@ -1,0 +1,130 @@
+@* Shared voucher list: filters by type set, status, dates and search; opens VoucherForm in a tab. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Partners
+@using SlineBook.Application.Security
+@using SlineBook.Application.Vouchers
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>> ListHandler
+@inject IShellService Shell
+@inject Authorizer Authorizer
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@Title</h1>
+            <div class="sb-subtitle">@string.Format("{0} chứng từ", SbFormat.Count(_total))</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@VoucherPageTexts.Add" Primary="true" Disabled="@(!_canCreate)" OnClick="() => Open(null)" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@VoucherPageTexts.Search" value="@_search" @oninput="OnSearchAsync" />
+        <select class="sb-input" @onchange="OnStatusAsync">
+            <option value="">@UiText.All</option>
+            <option value="@VoucherStatus.Draft">@VoucherPageTexts.Draft</option>
+            <option value="@VoucherStatus.Posted">@VoucherPageTexts.Posted</option>
+        </select>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_items.Count == 0)
+    {
+        <SbEmptyState Title="@VoucherPageTexts.Empty" Text="@VoucherPageTexts.EmptyDetail" Icon="list" />
+    }
+    else
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table sb-select-table">
+                <thead>
+                    <tr>
+                        <th style="width:140px">@VoucherPageTexts.Number</th>
+                        <th style="width:110px">@VoucherPageTexts.PostingDate</th>
+                        <th style="width:200px">@VoucherPageTexts.Partner</th>
+                        <th>@VoucherPageTexts.Description</th>
+                        <th style="width:150px" class="num">@VoucherPageTexts.Amount</th>
+                        <th style="width:120px">@UiText.Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr @ondblclick="() => Open(item)">
+                            <td class="sb-strong">@item.Number</td>
+                            <td>@item.PostingDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.PartnerName</td>
+                            <td>@item.Description</td>
+                            <td class="num">@SbFormat.Number(item.TotalAmount, 0)</td>
+                            <td><span class="sb-badge @(item.Status == VoucherStatus.Posted ? "sb-badge-success" : "sb-badge-muted")">@(item.Status == VoucherStatus.Posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<VoucherListItemDto> _items = [];
+    private int _total;
+    private string _search = string.Empty;
+    private VoucherStatus? _status;
+    private string? _error;
+    private bool _loading = true, _canCreate;
+
+    [Parameter, EditorRequired] public VoucherType Type { get; set; }
+
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await ListHandler.HandleAsync(new ListVouchersQuery(new VoucherListFilter([Type], _status, Search: _search), 0, 200));
+        _loading = false;
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _items = result.Value.Items;
+        _total = result.Value.TotalCount;
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        return LoadAsync();
+    }
+
+    private Task OnStatusAsync(ChangeEventArgs e)
+    {
+        _status = Enum.TryParse<VoucherStatus>(e.Value?.ToString(), out var status) ? status : null;
+        return LoadAsync();
+    }
+
+    private void Open(VoucherListItemDto? item) =>
+        Shell.OpenTab(new TabRequest(
+            item is null ? $"voucher:new:{Type}:{Guid.NewGuid():N}" : $"voucher:{item.Id}",
+            item?.Number ?? VoucherPageTexts.NewTitle,
+            typeof(VoucherForm),
+            new Dictionary<string, object?> { [nameof(VoucherForm.VoucherId)] = item?.Id, [nameof(VoucherForm.Type)] = Type }));
+}

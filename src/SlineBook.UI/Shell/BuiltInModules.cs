@@ -1,6 +1,7 @@
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 using SlineBook.Domain.Security;
+using SlineBook.Domain.Vouchers;
 using SlineBook.UI.Pages;
 
 namespace SlineBook.UI.Shell;
@@ -93,6 +94,13 @@ public static class BuiltInModules
             ShowInSidebar = false,
             ShowInMenu = false,
             Keywords = ["tài khoản", "hệ thống tài khoản", "danh mục", "tk", "111", "131", "331"],
+        };
+        yield return new ModuleDefinition("general-vouchers", VoucherPageTexts.TypeName(VoucherType.General), "list", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
+            ["chứng từ nghiệp vụ khác", "bút toán", "nk", "định khoản"],
+            new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.General, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.General) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
         };
         yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
         {

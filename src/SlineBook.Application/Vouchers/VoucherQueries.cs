@@ -110,3 +110,55 @@ public sealed class ListVouchersHandler(IDatasetDbContextFactory dbFactory, Auth
         return Result.Success(new PagedResult<VoucherListItemDto>(items, total));
     }
 }
+
+public sealed record PreviewEntryDto(int Seq, bool IsDebit, string AccountNumber, string AccountName, string CounterAccountNumber, decimal Amount, string? PartnerName);
+
+/// <summary>What posting a saved voucher would write, with the checker's errors and warnings. Writes nothing.</summary>
+public sealed record VoucherPreview(IReadOnlyList<PreviewEntryDto> Entries, IReadOnlyList<VoucherIssue> Errors, IReadOnlyList<VoucherIssue> Warnings);
+
+public sealed record PreviewVoucherQuery(Guid Id);
+
+public sealed class PreviewVoucherHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>>
+{
+    public async Task<Result<VoucherPreview>> HandleAsync(PreviewVoucherQuery query, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherView) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        await using var db = dbFactory.Create();
+        var voucher = await db.Vouchers.AsNoTracking().Include(v => v.Lines).SingleOrDefaultAsync(v => v.Id == query.Id, cancellationToken);
+        if (voucher is null)
+        {
+            return new Error("voucher.not_found", VoucherTexts.NotFound);
+        }
+
+        var accounts = await db.Accounts.AsNoTracking().ToListAsync(cancellationToken);
+        var bankAccounts = await db.BankAccounts.AsNoTracking().ToListAsync(cancellationToken);
+        var partnerIds = voucher.Lines.Select(l => l.PartnerId).Append(voucher.PartnerId).Where(id => id is not null).Select(id => id!.Value).Distinct().ToList();
+        var partners = await db.Partners.AsNoTracking().Where(p => partnerIds.Contains(p.Id)).Select(p => new { p.Id, p.Code, p.Name, p.IsActive }).ToListAsync(cancellationToken);
+        var lockDate = (await db.PeriodLock.AsNoTracking().SingleOrDefaultAsync(cancellationToken))?.LockDate;
+        var check = VoucherPostingChecker.Check(
+            voucher,
+            new VoucherCheckContext(accounts, bankAccounts, partners.ToDictionary(p => p.Id, p => new PartnerState(p.Id, p.Code, p.IsActive)), lockDate));
+
+        var byId = accounts.ToDictionary(a => a.Id);
+        var names = partners.ToDictionary(p => p.Id, p => p.Name);
+        var entries = new List<PreviewEntryDto>();
+        foreach (var line in voucher.Lines.OrderBy(l => l.LineNo))
+        {
+            if (!byId.TryGetValue(line.DebitAccountId, out var debit) || !byId.TryGetValue(line.CreditAccountId, out var credit))
+            {
+                continue;
+            }
+
+            var partner = line.PartnerId is { } pid && names.TryGetValue(pid, out var name) ? name : null;
+            entries.Add(new PreviewEntryDto(line.LineNo * 2 - 1, true, debit.Number, debit.Name, credit.Number, line.Amount, partner));
+            entries.Add(new PreviewEntryDto(line.LineNo * 2, false, credit.Number, credit.Name, debit.Number, line.Amount, partner));
+        }
+
+        return Result.Success(new VoucherPreview(entries, check.Errors, check.Warnings));
+    }
+}

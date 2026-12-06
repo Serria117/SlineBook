@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IPartnerReferenceSource, VoucherPartnerReferenceSource>();
         services.AddTransient<IQueryHandler<GetVoucherQuery, Result<VoucherDto>>, GetVoucherHandler>();
         services.AddTransient<IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>>, ListVouchersHandler>();
+        services.AddTransient<IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>>, PreviewVoucherHandler>();
         services.AddTransient<ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>, SaveVoucherHandler>();
         services.AddTransient<ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>, PostVoucherHandler>();
         services.AddTransient<ICommandHandler<UnpostVoucherCommand, Result>, UnpostVoucherHandler>();
