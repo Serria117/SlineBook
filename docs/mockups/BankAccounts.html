@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Danh mục tài khoản ngân hàng</title>
+<!--
+  Mockup bước 6.5a (ADR-041, VOUCHER_DESIGN.md mục 1a). HTML thuần, không cần support.js; mở trực tiếp bằng trình duyệt.
+  - Danh sách tài khoản ngân hàng của đơn vị + hộp thoại Thêm/Sửa.
+  - Combobox "Tài khoản kế toán": chỉ TK lá dưới 112, mỗi TK lá gắn tối đa một tài khoản ngân hàng (1-1);
+    TK đã gắn hoặc không phải TK lá bị làm mờ kèm lý do.
+  - Tùy chọn "Tự tạo TK con": chọn TK cha dưới 112, số TK = TK cha + số thứ tự, tên = ngân hàng + số tài khoản.
+  - Số theo định dạng Việt Nam, tìm kiếm bỏ dấu (quy tắc 11, 12 của PROJECT_OVERVIEW.md). Dữ liệu trong trang là dữ liệu mẫu.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#16202B;background:#F4F6F8}
+a{color:#1F5BB8;text-decoration:none}a:hover{color:#174A96}
+input,button,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.btn{height:32px;padding:0 12px;border:1px solid #CBD2DA;background:#fff;border-radius:6px;font-size:13px;cursor:pointer}
+.btn:hover{background:#F4F6F8}
+.btn.pri{background:#1F5BB8;border-color:#1F5BB8;color:#fff;font-weight:600}.btn.pri:hover{background:#174A96}
+.chip{font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.row{display:grid;grid-template-columns:36px 84px 1.1fr 150px 1fr 120px 1.2fr 130px 124px;font-size:13px;border-top:1px solid #EEF1F4;align-items:center;cursor:pointer}
+.row.head{background:#F7F9FB;font-size:12px;font-weight:600;color:#5B6673;cursor:default;border-top:0}
+.row:not(.head):hover{background:#F7FAFE}
+.row>div{padding:9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(14,30,51,.45);display:none;align-items:flex-start;justify-content:center;padding:32px 16px;overflow:auto;z-index:50}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;width:640px;max-width:100%;box-shadow:0 20px 50px rgba(14,30,51,.35)}
+.modal h2{margin:0;font-size:17px}
+.mh{padding:16px 20px;border-bottom:1px solid #E2E6EB;display:flex;justify-content:space-between;align-items:center}
+.mb{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.mf{padding:12px 20px;border-top:1px solid #E2E6EB;background:#F7F9FB;border-radius:0 0 12px 12px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f>label,.lbl{font-size:12px;font-weight:600;color:#3A4552}
+.f .req{color:#C0392B}
+.in{height:34px;border:1px solid #CBD2DA;border-radius:6px;padding:0 10px;font-size:13px;background:#fff;width:100%;outline:0}
+.in:focus{border-color:#1F5BB8;box-shadow:0 0 0 3px #DCE8FA}
+.in.err{border-color:#C0392B;background:#FFF7F6}
+.hint{font-size:12px;color:#5B6673;line-height:1.4}.errmsg{font-size:12px;color:#B3261E;display:none}
+.f.bad .errmsg{display:block}.f.bad .in{border-color:#C0392B;background:#FFF7F6}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.sec{border:1px solid #E2E6EB;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;background:#FBFCFD}
+.sec>.t{font-size:13px;font-weight:700}
+.seg{display:flex;border:1px solid #CBD2DA;border-radius:8px;overflow:hidden;background:#fff}
+.seg label{flex:1;padding:8px 10px;font-size:13px;cursor:pointer;display:flex;gap:8px;align-items:flex-start;line-height:1.35}
+.seg label+label{border-left:1px solid #CBD2DA}
+.seg label.on{background:#E8F0FB;color:#174A96}
+.seg input{margin-top:2px}
+/* combobox */
+.cb{position:relative}
+.cb .in{padding-right:30px}
+.cb .arrow{position:absolute;right:0;top:0;height:34px;width:30px;border:0;background:transparent;cursor:pointer;color:#5B6673}
+.cb ul{position:absolute;left:0;right:0;top:38px;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid #CBD2DA;border-radius:8px;box-shadow:0 10px 24px rgba(14,30,51,.18);max-height:264px;overflow:auto;z-index:20;display:none}
+.cb.open ul{display:block}
+.cb li{padding:7px 9px;border-radius:6px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.cb li.act{background:#E8F0FB}
+.cb li .p{font-weight:600;min-width:0}.cb li .s{color:#5B6673;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb li.dis{color:#8A94A0;cursor:not-allowed;background:#fff}
+.cb li.dis .p{font-weight:500}
+.cb li .why{font-size:11px;background:#F1F3F5;color:#5B6673;border-radius:8px;padding:1px 7px;white-space:nowrap}
+.cb li.none{color:#5B6673;cursor:default;justify-content:flex-start}
+.note{border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.45}
+.note.info{background:#EEF4FC;color:#174A96}.note.warn{background:#FFF6E8;color:#8A4B06}
+.prev{display:flex;align-items:center;gap:10px;background:#fff;border:1px dashed #9AA6B3;border-radius:8px;padding:9px 11px;font-size:13px}
+.prev b{font-size:15px}
+.toast{position:fixed;right:18px;bottom:40px;background:#14263F;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;display:none;z-index:80}
+</style>
+</head>
+<body>
+<div style="min-height:100vh;display:flex;flex-direction:column;background:#F4F6F8">
+  <header style="height:44px;background:#14263F;color:#E6ECF3;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:13px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:8px;font-weight:700"><div style="width:24px;height:24px;border-radius:6px;background:#1F5BB8;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff">S</div>SLINE Kế toán</div>
+    <nav aria-label="Menu" style="display:flex;gap:2px;color:#C3CEDB"><a href="#" style="color:inherit;padding:6px 8px">Tệp</a><a href="#" style="color:inherit;padding:6px 8px">Nghiệp vụ</a><a href="#" style="color:inherit;padding:6px 8px">Báo cáo</a><a href="#" style="color:inherit;padding:6px 8px">Tiện ích</a><a href="#" style="color:inherit;padding:6px 8px">Trợ giúp</a></nav>
+    <label style="flex:1 1 240px;max-width:420px;height:30px;display:flex;align-items:center;gap:8px;background:#22395A;border-radius:6px;padding:0 10px;color:#A9B6C6">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input placeholder="Tìm chức năng, chứng từ, đối tượng…  Ctrl+K" aria-label="Tìm kiếm" style="flex:1;border:0;outline:0;background:transparent;color:#fff;font-size:13px">
+    </label>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px">
+      <button style="height:30px;display:flex;align-items:center;gap:8px;background:#22395A;color:#fff;border:0;border-radius:6px;padding:0 10px;font-size:13px;cursor:pointer">Công ty TNHH TM Minh An <span style="background:#F0EAFB;color:#5B21B6;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700">TT99</span></button>
+      <button style="height:30px;background:#22395A;color:#fff;border:0;border-radius:6px;padding:0 10px;font-size:13px;cursor:pointer">Kỳ: Tháng 12/2026</button>
+      <span style="display:flex;align-items:center;gap:6px;color:#A9D8BF"><span style="width:8px;height:8px;border-radius:4px;background:#3CC47C"></span>Máy chủ · VPN</span>
+      <div aria-label="Người dùng Đào Thanh Hà" style="width:28px;height:28px;border-radius:14px;background:#5B9BEF;color:#0E1E33;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">TH</div>
+    </div>
+  </header>
+
+  <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+    <aside id="side" style="flex:0 0 232px;background:#fff;border-right:1px solid #E2E6EB;padding:12px 10px;display:flex;flex-direction:column;gap:2px"></aside>
+
+    <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+      <div style="height:40px;display:flex;align-items:flex-end;gap:2px;padding:0 12px;background:#EAEEF2;border-bottom:1px solid #E2E6EB;overflow-x:auto">
+        <div style="height:34px;display:flex;align-items:center;padding:0 14px;font-size:13px;color:#4A5562">Tổng quan</div>
+        <div style="height:34px;display:flex;align-items:center;padding:0 14px;font-size:13px;color:#4A5562">Hệ thống tài khoản ×</div>
+        <div style="height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#F4F6F8;border:1px solid #E2E6EB;border-bottom:0;border-radius:8px 8px 0 0;font-size:13px;font-weight:600">Tài khoản ngân hàng <span aria-hidden="true">×</span></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;background:#fff;border-bottom:1px solid #E2E6EB">
+        <button class="btn pri" id="btnAdd">+ Thêm tài khoản ngân hàng</button>
+        <button class="btn" id="btnEdit" disabled style="opacity:.55">Sửa</button>
+        <button class="btn" id="btnOff" disabled style="opacity:.55">Ngừng sử dụng</button>
+        <span style="width:1px;height:20px;background:#E2E6EB;margin:0 4px"></span>
+        <button class="btn">Xuất Excel</button>
+        <span style="margin-left:auto;font-size:12px;color:#5B6673">Danh mục ngân hàng dùng chung · 50 ngân hàng (cập nhật 05/12/2026)</span>
+      </div>
+
+      <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <h1 style="margin:0 12px 0 0;font-size:20px">Tài khoản ngân hàng</h1>
+          <label style="flex:1 1 260px;max-width:380px;display:flex;align-items:center;gap:8px;height:34px;border:1px solid #CBD2DA;border-radius:6px;padding:0 10px;background:#fff;color:#5B6673"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Mã, ngân hàng, số tài khoản, chủ tài khoản, TK kế toán…" aria-label="Tìm tài khoản ngân hàng" style="border:0;outline:0;flex:1;font-size:13px;background:transparent"></label>
+          <button class="btn" id="fStatus" style="height:30px;border-radius:15px;font-size:12px;padding:0 10px">Trạng thái: Đang sử dụng ▾</button>
+        </div>
+
+        <div id="unlinked" class="note warn" style="display:none"></div>
+
+        <section style="background:#fff;border:1px solid #E2E6EB;border-radius:10px;overflow:hidden">
+          <div style="overflow-x:auto"><div style="min-width:1000px">
+            <div class="row head"><div style="padding:9px 10px"><input type="checkbox" aria-label="Chọn tất cả"></div><div>Mã</div><div>Ngân hàng</div><div>Số tài khoản</div><div>Chủ tài khoản</div><div>Chi nhánh</div><div>TK kế toán</div><div style="text-align:right">Số dư</div><div>Trạng thái</div></div>
+            <div id="rows"></div>
+          </div></div>
+          <div class="num" style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid #E2E6EB;background:#F7F9FB;font-size:13px;color:#3A4552">
+            <span id="count"></span><span id="total"></span>
+          </div>
+        </section>
+        <div class="hint">Mỗi tài khoản ngân hàng gắn đúng một TK kế toán lá dưới 112 và ngược lại. Chứng từ ngân hàng chọn tài khoản ngân hàng, TK 112x được suy ra từ đây.</div>
+      </div>
+    </main>
+  </div>
+
+  <footer style="height:26px;display:flex;align-items:center;gap:18px;padding:0 12px;background:#fff;border-top:1px solid #E2E6EB;font-size:12px;color:#5B6673;flex-wrap:wrap">
+    <span>Sẵn sàng</span><span>CSDL: sline_c_0108123456</span><span>Chế độ: TT99/2025 · Hệ thống TK v2026.1</span><span style="margin-left:auto">Đào Thanh Hà · Kế toán trưởng</span>
+  </footer>
+</div>
+
+<!-- Hộp thoại Thêm / Sửa -->
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <form class="modal" id="frm" novalidate>
+    <div class="mh"><h2 id="mTitle">Thêm tài khoản ngân hàng</h2><button type="button" class="btn" id="mClose" style="border:0;font-size:18px;height:30px" aria-label="Đóng">×</button></div>
+    <div class="mb">
+      <div class="g2">
+        <div class="f"><label for="fCode">Mã</label><input class="in" id="fCode" readonly style="background:#F4F6F8"><span class="hint">Tự đánh số, có thể đổi.</span></div>
+        <div class="f" id="gBank"><label>Ngân hàng <span class="req">*</span></label><div class="cb" id="cbBank"><input class="in" id="inBank" placeholder="Gõ tên hoặc tên viết tắt, ví dụ vietcom…" autocomplete="off" role="combobox" aria-expanded="false"><button type="button" class="arrow" tabindex="-1" aria-label="Mở danh sách">▾</button><ul role="listbox"></ul></div><span class="errmsg">Chọn ngân hàng.</span></div>
+      </div>
+      <div class="g2">
+        <div class="f" id="gNo"><label for="fNo">Số tài khoản <span class="req">*</span></label><input class="in num" id="fNo" inputmode="numeric" autocomplete="off" placeholder="Chỉ nhập chữ số"><span class="errmsg" id="eNo">Nhập số tài khoản.</span></div>
+        <div class="f" id="gHolder"><label for="fHolder">Chủ tài khoản <span class="req">*</span></label><input class="in" id="fHolder" autocomplete="off"><span class="errmsg">Nhập tên chủ tài khoản.</span></div>
+      </div>
+      <div class="f"><label for="fBranch">Chi nhánh / phòng giao dịch</label><input class="in" id="fBranch" autocomplete="off" placeholder="Ví dụ: Chi nhánh Thăng Long"></div>
+
+      <div class="sec">
+        <div class="t">Tài khoản kế toán gắn với tài khoản ngân hàng <span class="req">*</span></div>
+        <div class="seg" id="seg">
+          <label class="on"><input type="radio" name="mode" value="pick" checked><span><b>Chọn TK kế toán có sẵn</b><br><span class="hint">TK lá dưới 112 chưa gắn tài khoản ngân hàng nào</span></span></label>
+          <label><input type="radio" name="mode" value="new"><span><b>Tự tạo TK con mới</b><br><span class="hint">Tạo TK con dưới TK cha và gắn luôn</span></span></label>
+        </div>
+
+        <div id="pPick" class="f"><label>Tài khoản kế toán</label>
+          <div class="cb" id="cbGl"><input class="in" id="inGl" placeholder="Gõ số hoặc tên TK, ví dụ 11213 hoặc techcom…" autocomplete="off" role="combobox" aria-expanded="false"><button type="button" class="arrow" tabindex="-1" aria-label="Mở danh sách">▾</button><ul role="listbox"></ul></div>
+          <span class="errmsg" id="eGl">Chọn tài khoản kế toán.</span>
+          <span class="hint">Chỉ TK lá dưới 112 chọn được. TK đã gắn tài khoản khác hoặc còn TK con được làm mờ kèm lý do.</span>
+        </div>
+
+        <div id="pNew" style="display:none;flex-direction:column;gap:12px">
+          <div class="f" id="gParent"><label>TK cha</label>
+            <div class="cb" id="cbPar"><input class="in" id="inPar" placeholder="Chọn TK cha dưới 112…" autocomplete="off" role="combobox" aria-expanded="false"><button type="button" class="arrow" tabindex="-1" aria-label="Mở danh sách">▾</button><ul role="listbox"></ul></div>
+            <span class="errmsg">Chọn TK cha.</span>
+          </div>
+          <div class="prev" id="prev"><span style="color:#5B6673">Sẽ tạo:</span><span class="hint">chọn ngân hàng, nhập số tài khoản và chọn TK cha để xem trước.</span></div>
+          <div class="note info">TK con mới có nguồn <b>Người dùng</b>, kế thừa tính chất của TK cha. Số TK = số TK cha + số thứ tự kế tiếp. Chỉ tạo được dưới TK cha chưa có phát sinh hoặc số dư đầu kỳ; TK cha còn lại là TK tổng hợp, không ghi sổ trực tiếp nữa.</div>
+        </div>
+      </div>
+
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="fActive" checked> Đang sử dụng</label>
+    </div>
+    <div class="mf"><span class="hint" style="margin-right:auto">Phím tắt: Ctrl+Enter để lưu, Esc để đóng</span><button type="button" class="btn" id="mCancel">Hủy</button><button type="submit" class="btn pri" id="mSave">Lưu</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ---------- Dữ liệu mẫu ---------- */
+const BANKS = [["Agribank","Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam"],["ACB","Ngân hàng TMCP Á Châu"],["LPBank","Ngân hàng TMCP Lộc Phát Việt Nam"],["Vikki Bank","Ngân hàng TNHH Một thành viên số Vikki"],["Techcombank","Ngân hàng TMCP Kỹ thương Việt Nam"],["MB","Ngân hàng TMCP Quân đội"],["VIB","Ngân hàng TMCP Quốc tế Việt Nam"],["SHB","Ngân hàng TMCP Sài Gòn - Hà Nội"],["Sacombank","Ngân hàng TMCP Sài Gòn Tài Lộc"],["TPBank","Ngân hàng TMCP Tiên Phong"],["VPBank","Ngân hàng TMCP Việt Nam Thịnh Vượng"],["HDBank","Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh"],["MBV","Ngân hàng TNHH MTV Việt Nam Hiện Đại"],["GPBank","Ngân hàng Thương mại TNHH MTV Kỷ Nguyên Thịnh Vượng"],["ABBank","Ngân hàng TMCP An Bình"],["BAOVIET Bank","Ngân hàng TMCP Bảo Việt"],["BVBank","Ngân hàng TMCP Bản Việt"],["BacABank","Ngân hàng TMCP Bắc Á"],["Eximbank","Ngân hàng TMCP Xuất Nhập khẩu Việt Nam"],["KLB","Ngân hàng TMCP Kiên Long"],["MSB","Ngân hàng TMCP Hàng Hải Việt Nam"],["Nam A Bank","Ngân hàng TMCP Nam Á"],["NCB","Ngân hàng TMCP Quốc Dân"],["OCB","Ngân hàng TMCP Phương Đông"],["PGBank","Ngân hàng TMCP Thịnh vượng và Phát triển"],["PVcomBank","Ngân hàng TMCP Đại Chúng Việt Nam"],["SCB","Ngân hàng TMCP Sài Gòn"],["SeABank","Ngân hàng TMCP Đông Nam Á"],["SaigonBank/SGB","Ngân hàng TMCP Sài Gòn Công Thương"],["VietABank","Ngân hàng TMCP Việt Á"],["VietBank","Ngân hàng TMCP Việt Nam Thương Tín"],["VCBNeo","Ngân hàng Thương mại TNHH MTV Ngoại thương Công nghệ số"],["VietinBank","Ngân hàng TMCP Công thương Việt Nam"],["BIDV","Ngân hàng TMCP Đầu tư và Phát triển Việt Nam"],["Vietcombank","Ngân hàng TMCP Ngoại thương Việt Nam"],["ANZVL","Ngân hàng TNHH MTV ANZ Việt Nam"],["HLBVN","Ngân hàng TNHH MTV Hong Leong Việt Nam"],["HSBC","Ngân hàng TNHH MTV HSBC (Việt Nam)"],["SHBVN","Ngân hàng TNHH MTV Shinhan Việt Nam"],["SCBVL","Ngân hàng TNHH MTV Standard Chartered Bank Việt Nam"],["PBVN","Ngân hàng TNHH MTV Public Việt Nam"],["CIMB","Ngân hàng TNHH MTV CIMB Việt Nam"],["Woori","Ngân hàng TNHH MTV Woori Việt Nam"],["UOB","Ngân hàng TNHH MTV UOB Việt Nam"],["IBK","Industrial Bank of Korea (Viet Nam) Limited"],["IVB","Ngân hàng TNHH Indovina"],["VRB","Ngân hàng Liên doanh Việt - Nga"],["Co-opBank","Ngân hàng Hợp tác xã Việt Nam"],["VBSP","Ngân hàng Chính sách Xã hội Việt Nam"],["VDB","Ngân hàng Phát triển Việt Nam"]];   // danh mục ngân hàng dùng chung: [tên viết tắt hoặc tên, tên đầy đủ]
+// TK dưới 112 của đơn vị mẫu (TT99: doanh nghiệp tự mở TK con). posted = đã có phát sinh/số dư đầu kỳ.
+const GL = [
+  { id:'g1121',  no:'1121',  name:'Tiền gửi ngân hàng bằng đồng Việt Nam', posted:true },
+  { id:'g11211', no:'11211', name:'Vietcombank – 0011004567890',            parent:'1121', posted:true },
+  { id:'g11212', no:'11212', name:'BIDV – 21110001234567',                  parent:'1121', posted:true },
+  { id:'g11213', no:'11213', name:'Tiền gửi ngân hàng – dự phòng',          parent:'1121', posted:false },
+  { id:'g11214', no:'11214', name:'Techcombank – 19035566778899',           parent:'1121', posted:false },
+  { id:'g1122',  no:'1122',  name:'Tiền gửi ngân hàng bằng ngoại tệ',       posted:false },
+  { id:'g1123',  no:'1123',  name:'Tiền gửi ngân hàng bằng vàng',           posted:false },
+];
+let ACCOUNTS = [
+  { id:1, code:'TKNH001', bank:'Vietcombank', no:'0011004567890',  holder:'CÔNG TY TNHH TM MINH AN', branch:'CN Thăng Long',   gl:'g11211', bal:1840250300,  active:true },
+  { id:2, code:'TKNH002', bank:'BIDV',        no:'21110001234567', holder:'CÔNG TY TNHH TM MINH AN', branch:'CN Hà Thành',     gl:'g11212', bal:612480000,   active:true },
+  { id:3, code:'TKNH003', bank:'Techcombank', no:'19035566778899', holder:'CÔNG TY TNHH TM MINH AN', branch:'PGD Cầu Giấy',   gl:'g11214', bal:0,           active:true },
+  { id:4, code:'TKNH004', bank:'MB',          no:'0500123456789',  holder:'CÔNG TY TNHH TM MINH AN', branch:'',               gl:'g1123',  bal:0,           active:false },
+];
+// Chú ý: id 4 chỉ để minh họa trạng thái Ngừng; dòng này gắn 1123 nên 1123 hiển thị "đã gắn" trong combobox.
+
+/* ---------- Tiện ích dùng chung (mockup) ---------- */
+// Giống SearchText.Normalize: chữ thường, bỏ dấu, đ -> d. Tìm: mọi từ đều phải nằm trong chuỗi.
+const norm = s => (s||'').toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const terms = s => norm(s).split(/\s+/).filter(Boolean);
+const fmt = n => new Intl.NumberFormat('vi-VN').format(n);      // 1.039.309
+const glById = id => GL.find(g=>g.id===id);
+const linkedBy = glId => ACCOUNTS.find(a=>a.gl===glId && a.id!==editingId);
+const children = no => GL.filter(g=>g.parent===no);
+const isLeaf = g => children(g.no).length===0;
+const $ = id => document.getElementById(id);
+let editingId = null, selId = null;
+
+/* ---------- Thanh bên ---------- */
+const P = {home:'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',bank:'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',cart:'M3 4h2l2.5 11h11L21 7H7M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',tag:'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',inv:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',tool:'M14 7a4 4 0 0 1-5 5l-5 5 3 3 5-5a4 4 0 0 1 5-5l-2-2z',asset:'M4 20V9l8-5 8 5v11zM9 20v-6h6v6',pay:'M16 11a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0',tax:'M5 19L19 5M7 7h.01M17 17h.01',cost:'M4 20h16M7 16V9M12 16V5M17 16v-4',sum:'M5 4h14l-7 8 7 8H5',rep:'M4 4h16v16H4zM8 15v-3M12 15V9M16 15v-5',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z'};
+const items=[['Tổng quan','home',''],['Tiền mặt','cash','Nghiệp vụ'],['Tiền gửi','bank',''],['Mua hàng','cart',''],['Bán hàng','tag',''],['Hóa đơn điện tử','inv',''],['Kho','box',''],['Công cụ dụng cụ','tool',''],['Tài sản cố định','asset',''],['Tiền lương','pay',''],['Thuế','tax',''],['Giá thành','cost',''],['Tổng hợp','sum',''],['Báo cáo','rep','Báo cáo & hệ thống'],['Danh mục','list',''],['Hệ thống','gear','']];
+$('side').innerHTML = items.map(([l,ic,g])=>{const on=l==='Danh mục';return (g?`<div style="font-size:11px;font-weight:600;color:#6B7684;letter-spacing:.05em;text-transform:uppercase;padding:14px 10px 6px">${g}</div>`:'')+`<a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;font-size:14px;color:${on?'#174A96':'#2C3744'};background:${on?'#E8F0FB':'transparent'};font-weight:${on?600:400}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[ic]}"/></svg>${l}</a>`}).join('');
+
+/* ---------- Danh sách ---------- */
+function searchText(a){const g=glById(a.gl);return norm([a.code,a.bank,a.no,a.holder,a.branch,g.no,g.name].join(' '));}
+function renderList(){
+  const ts=terms($('q').value), showOff=false;
+  const rows=ACCOUNTS.filter(a=>(a.active||showOff||ts.length) && ts.every(t=>searchText(a).includes(t)));
+  $('rows').innerHTML = rows.map(a=>{const g=glById(a.gl);
+    return `<div class="row num" data-id="${a.id}" style="background:${a.id===selId?'#F2F7FE':'#fff'}">
+      <div style="padding:8px 10px"><input type="checkbox" ${a.id===selId?'checked':''} aria-label="Chọn ${a.code}"></div>
+      <div style="color:#1F5BB8;font-weight:500">${a.code}</div>
+      <div title="${BANKS.find(b=>b[0]===a.bank)?.[1]||''}"><b>${a.bank}</b></div>
+      <div>${a.no}</div><div>${a.holder}</div><div>${a.branch||'—'}</div>
+      <div><b>${g.no}</b> · ${g.name}</div>
+      <div style="text-align:right">${fmt(a.bal)}</div>
+      <div><span class="chip" style="background:${a.active?'#EAF6EF':'#F1F3F5'};color:${a.active?'#1E6B45':'#5B6673'}">${a.active?'Đang sử dụng':'Ngừng'}</span></div></div>`}).join('')
+    || `<div style="padding:28px;text-align:center;color:#5B6673;font-size:13px">Không có tài khoản ngân hàng phù hợp.</div>`;
+  $('count').textContent = `${rows.length} tài khoản ngân hàng`;
+  $('total').innerHTML = `Tổng số dư: <b>${fmt(rows.reduce((s,a)=>s+a.bal,0))}</b>`;
+  // TK lá dưới 112 chưa gắn tài khoản ngân hàng (chỉ cảnh báo khi đã có phát sinh)
+  const orphan = GL.filter(g=>isLeaf(g)&&g.parent&&!ACCOUNTS.some(a=>a.gl===g.id));
+  const u=$('unlinked'); u.style.display=orphan.length?'block':'none';
+  u.innerHTML = orphan.length?`<b>${orphan.length} TK lá dưới 112 chưa gắn tài khoản ngân hàng:</b> ${orphan.map(g=>`${g.no} – ${g.name}`).join('; ')}. Các TK này không ghi sổ được trên chứng từ ngân hàng. <a href="#" id="fixOrphan">Gắn ngay</a>`:'';
+  const btn=$('fixOrphan'); if(btn) btn.onclick=e=>{e.preventDefault();openModal(null)};
+  $('btnEdit').disabled=$('btnOff').disabled=!selId; $('btnEdit').style.opacity=$('btnOff').style.opacity=selId?1:.55;
+}
+$('q').oninput=renderList;
+$('rows').onclick=e=>{const r=e.target.closest('.row');if(!r)return;selId=+r.dataset.id;renderList()};
+$('rows').ondblclick=e=>{const r=e.target.closest('.row');if(r){selId=+r.dataset.id;openModal(selId)}};
+$('btnEdit').onclick=()=>openModal(selId);
+$('btnAdd').onclick=()=>openModal(null);
+$('btnOff').onclick=()=>{const a=ACCOUNTS.find(x=>x.id===selId);a.active=!a.active;toast(a.active?'Đã đưa vào sử dụng':'Đã ngừng sử dụng');renderList()};
+
+/* ---------- Combobox (gõ để lọc, bỏ dấu, phím ↑ ↓ Enter Esc) ---------- */
+function makeCombo(root, getItems, onPick){
+  const inp=root.querySelector('input'), ul=root.querySelector('ul'); let list=[], act=-1, picked=null;
+  const render=()=>{
+    const ts=terms(inp.value===(picked?.label||'')?'':inp.value);
+    list=getItems().filter(it=>ts.every(t=>norm(it.key).includes(t)));
+    // gõ chữ số: ưu tiên TK có số bắt đầu bằng chuỗi đó
+    ul.innerHTML=list.length?list.map((it,i)=>`<li role="option" data-i="${i}" class="${it.dis?'dis':''} ${i===act?'act':''}" aria-disabled="${!!it.dis}"><span style="min-width:0"><span class="p">${it.p}</span> <span class="s">${it.s||''}</span></span>${it.dis?`<span class="why">${it.dis}</span>`:(it.tag?`<span class="why" style="background:#EAF6EF;color:#1E6B45">${it.tag}</span>`:'')}</li>`).join(''):`<li class="none">Không tìm thấy.</li>`;
+  };
+  const open=()=>{render();root.classList.add('open');inp.setAttribute('aria-expanded','true')};
+  const close=()=>{root.classList.remove('open');inp.setAttribute('aria-expanded','false');act=-1;inp.value=picked?picked.label:''};
+  const pick=it=>{if(!it||it.dis)return;picked=it;inp.value=it.label;root.classList.remove('open');onPick(it)};
+  inp.onfocus=()=>{inp.select();open()};
+  inp.oninput=()=>{picked=null;act=list.length?0:-1;open();onPick(null)};
+  inp.onkeydown=e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!root.classList.contains('open'))open();
+      const n=list.length;if(!n)return;let i=act,k=0;do{i=(i+(e.key==='ArrowDown'?1:-1)+n)%n;k++}while(list[i].dis&&k<=n);act=i;render();ul.querySelector('.act')?.scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'&&root.classList.contains('open')){e.preventDefault();e.stopPropagation();pick(list[act]||list.find(x=>!x.dis))}
+    else if(e.key==='Escape'&&root.classList.contains('open')){e.stopPropagation();close()}
+  };
+  ul.onmousedown=e=>{e.preventDefault();const li=e.target.closest('li[data-i]');if(li)pick(list[+li.dataset.i])};
+  root.querySelector('.arrow').onmousedown=e=>{e.preventDefault();root.classList.contains('open')?close():(inp.focus(),open())};
+  inp.onblur=()=>setTimeout(close,100);
+  return {set(it){picked=it;inp.value=it?it.label:''},get:()=>picked,refresh:()=>root.classList.contains('open')&&render()};
+}
+
+/* ---------- Hộp thoại ---------- */
+const cbBank = makeCombo($('cbBank'),()=>BANKS.map(b=>({id:b[0],label:b[0],key:b[0]+' '+b[1],p:b[0],s:b[1]})),it=>{touch('gBank');preview()});
+const cbGl = makeCombo($('cbGl'),()=>GL.filter(g=>true).map(g=>{
+  const lk=linkedBy(g.id), leaf=isLeaf(g);
+  return {id:g.id,label:`${g.no} – ${g.name}`,key:g.no+' '+g.name+(lk?' '+lk.bank+' '+lk.no:''),p:g.no,s:g.name,
+    dis: !leaf?'Có TK con – chọn TK con': lk?`Đã gắn ${lk.code}`:''};
+}),it=>{bad('eGl',false)});
+const cbPar = makeCombo($('cbPar'),()=>GL.filter(g=>!g.parent).map(g=>{
+  const n=children(g.no).length;
+  return {id:g.id,label:`${g.no} – ${g.name}`,key:g.no+' '+g.name,p:g.no,s:g.name,
+    dis:g.posted&&n===0?'Đã có phát sinh':'', tag:n?`${n} TK con`:'chưa có TK con'};
+}),it=>{bad('gParent',false,true);preview()});
+
+function bad(id,on,grp){const el=$(id);const f=grp?el:el.closest('.f');f.classList.toggle('bad',on)}
+function touch(id){$(id).classList.remove('bad')}
+function mode(){return document.querySelector('input[name=mode]:checked').value}
+function setMode(m){
+  document.querySelectorAll('input[name=mode]').forEach(r=>{r.checked=r.value===m;r.closest('label').classList.toggle('on',r.checked)});
+  $('pPick').style.display=m==='pick'?'flex':'none'; $('pNew').style.display=m==='new'?'flex':'none'; preview();
+}
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>setMode(r.value));
+
+// số TK con kế tiếp: số TK cha + số thứ tự (bỏ qua số đã dùng)
+function nextChildNo(parNo){let n=children(parNo).length+1;while(GL.some(g=>g.no===parNo+n))n++;return parNo+n}
+function preview(){
+  const b=cbBank.get(), par=cbPar.get(), no=$('fNo').value.trim(), el=$('prev');
+  if(mode()!=='new')return;
+  if(!b||!no||!par){el.innerHTML='<span style="color:#5B6673">Sẽ tạo:</span><span class="hint">chọn ngân hàng, nhập số tài khoản và chọn TK cha để xem trước.</span>';return}
+  const p=GL.find(g=>g.id===par.id);
+  el.innerHTML=`<span style="color:#5B6673">Sẽ tạo:</span><span><b class="num">${nextChildNo(p.no)}</b> – ${b.label} – ${no}<br><span class="hint">dưới ${p.no} – ${p.name}</span></span>`;
+}
+// Số tài khoản: chỉ giữ chữ số; chặn trùng (ngân hàng + số tài khoản)
+$('fNo').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');touch('gNo');preview()};
+$('fHolder').oninput=()=>touch('gHolder');
+
+function openModal(id){
+  editingId=id; const a=id?ACCOUNTS.find(x=>x.id===id):null;
+  $('mTitle').textContent=a?`Sửa tài khoản ngân hàng ${a.code}`:'Thêm tài khoản ngân hàng';
+  $('fCode').value=a?a.code:'TKNH'+String(Math.max(0,...ACCOUNTS.map(x=>+x.code.slice(4)))+1).padStart(3,'0');
+  const b=a&&BANKS.find(x=>x[0]===a.bank); cbBank.set(b?{id:b[0],label:b[0]}:null);
+  $('fNo').value=a?a.no:''; $('fHolder').value=a?a.holder:'CÔNG TY TNHH TM MINH AN'; $('fBranch').value=a?a.branch:'';
+  $('fActive').checked=a?a.active:true;
+  const g=a&&glById(a.gl); cbGl.set(g?{id:g.id,label:`${g.no} – ${g.name}`}:null); cbPar.set(null);
+  document.querySelectorAll('.f.bad').forEach(f=>f.classList.remove('bad'));
+  setMode('pick');
+  document.querySelector('.seg').style.display=a?'none':'flex';    // khi sửa chỉ đổi sang TK lá khác, không tạo TK con mới
+  $('ov').classList.add('open'); setTimeout(()=>(a?$('fHolder'):$('inBank')).focus(),30);
+}
+function closeModal(){$('ov').classList.remove('open')}
+$('mClose').onclick=$('mCancel').onclick=closeModal;
+$('ov').addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.ctrlKey)$('frm').requestSubmit()});
+
+$('frm').onsubmit=e=>{
+  e.preventDefault(); let ok=true;
+  const b=cbBank.get(), no=$('fNo').value.trim(), holder=$('fHolder').value.trim();
+  bad('gBank',!b,true); bad('gHolder',!holder,true); if(!b||!holder)ok=false;
+  const dup=b&&no&&ACCOUNTS.some(a=>a.id!==editingId&&a.bank===b.id&&a.no===no);
+  $('eNo').textContent=dup?`Tài khoản ${b.id} số ${no} đã có trong danh mục.`:'Nhập số tài khoản.';
+  bad('gNo',!no||dup,true); if(!no||dup)ok=false;
+  let glId=null;
+  if(mode()==='pick'){const g=cbGl.get(); bad('eGl',!g); if(!g)ok=false; else glId=g.id}
+  else{const p=cbPar.get(); bad('gParent',!p,true); if(!p)ok=false}
+  if(!ok){document.querySelector('.f.bad')?.querySelector('input')?.focus();return}
+  if(mode()==='new'){const p=GL.find(g=>g.id===cbPar.get().id);const n=nextChildNo(p.no);
+    GL.push({id:'g'+n,no:n,name:`${b.id} – ${no}`,parent:p.no,posted:false}); glId='g'+n; toast(`Đã tạo TK ${n} và gắn với tài khoản ngân hàng`)}
+  else toast('Đã lưu tài khoản ngân hàng');
+  const rec={code:$('fCode').value,bank:b.id,no,holder,branch:$('fBranch').value.trim(),gl:glId,active:$('fActive').checked};
+  if(editingId)Object.assign(ACCOUNTS.find(a=>a.id===editingId),rec);
+  else{const r={id:Math.max(0,...ACCOUNTS.map(a=>a.id))+1,bal:0,...rec};ACCOUNTS.push(r);selId=r.id}
+  closeModal(); renderList();
+};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+renderList();
+if(location.hash==='#add')openModal(null);
+</script>
+</body>
+</html>
