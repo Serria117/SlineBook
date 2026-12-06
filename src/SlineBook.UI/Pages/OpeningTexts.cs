@@ -15,5 +15,9 @@ public static class OpeningPageTexts
     public const string Locked = "Kỳ đã khóa sổ, không sửa được số dư đầu kỳ.";
     public const string AccountUnknown = "Dòng {0}: chọn tài khoản trong danh sách.";
     public const string PartnerUnknown = "Dòng {0}: chọn đối tượng trong danh sách.";
+    public const string DownloadTemplate = "Tải file mẫu";
+    public const string ImportExcel = "Nhập từ Excel";
+    public const string ImportIssues = "{0} dòng trong file chưa nhập được. Sửa file rồi nhập lại, hoặc bổ sung trực tiếp trên màn hình.";
+    public const string ImportedRows = "Đã đọc {0} dòng từ file. Kiểm tra rồi bấm Lưu.";
     public const string Saved = "Đã lưu số dư đầu kỳ ({0} dòng)";
 }

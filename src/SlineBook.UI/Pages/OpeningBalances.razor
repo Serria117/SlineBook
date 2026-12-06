@@ -2,12 +2,16 @@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
 @using SlineBook.Application.Opening
+@using SlineBook.Application.Partners
 @using SlineBook.Application.Security
 @using SlineBook.Domain.Vouchers
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
 @inject IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>> GetSheet
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject ICommandHandler<SaveOpeningBalancesCommand, Result<int>> SaveSheet
+@inject IQueryHandler<GetOpeningTemplateQuery, Result<byte[]>> GetTemplate
+@inject ICommandHandler<ReadOpeningExcelCommand, Result<OpeningImportResult>> ReadExcel
+@inject IShellService Shell
 @inject Authorizer Authorizer
 @inject ToastService Toasts
 
@@ -19,6 +23,8 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@OpeningPageTexts.AddRow" Disabled="@(!CanEdit)" OnClick="AddRow" />
+            <SbToolbarButton Text="@OpeningPageTexts.DownloadTemplate" Disabled="@(!CanEdit)" OnClick="DownloadTemplateAsync" />
+            <SbToolbarButton Text="@OpeningPageTexts.ImportExcel" Disabled="@(!CanEdit)" OnClick="ImportAsync" />
             <SbToolbarButton Text="@UiText.Save" Primary="true" Disabled="@(!CanEdit || _saving)" OnClick="SaveAsync" />
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
         </SbToolbar>
@@ -86,6 +92,22 @@
         {
             <div class="sb-field-error sb-pad">@_formError</div>
         }
+
+        @if (_issues.Count > 0)
+        {
+            <div class="sb-issue-list">
+                <div class="sb-strong sb-pad">@string.Format(OpeningPageTexts.ImportIssues, _issues.Count)</div>
+                <table class="sb-table">
+                    <thead><tr><th style="width:70px">@UiText.Row</th><th>@UiText.Problem</th></tr></thead>
+                    <tbody>
+                        @foreach (var issue in _issues.Take(200))
+                        {
+                            <tr><td>@issue.RowNumber</td><td class="sb-text-danger">@issue.Message</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     }
 </div>
 
@@ -105,6 +127,7 @@
 @code {
     private OpeningOptions _options = new([], []);
     private readonly List<Row> _rows = [];
+    private IReadOnlyList<ImportIssue> _issues = [];
     private DateOnly _date;
     private string? _error, _formError;
     private bool _loading = true, _locked, _saving, _canManage;
@@ -146,6 +169,7 @@
     {
         _loading = true;
         _formError = null;
+        _issues = [];
         var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
         var sheet = await GetSheet.HandleAsync(new GetOpeningBalancesQuery());
         _loading = false;
@@ -175,6 +199,50 @@
         {
             AddRow();
         }
+    }
+
+    private async Task DownloadTemplateAsync()
+    {
+        var template = await GetTemplate.HandleAsync(new GetOpeningTemplateQuery());
+        if (template.IsFailure)
+        {
+            _formError = template.Error!.Message;
+            return;
+        }
+
+        await Shell.SaveFileAsync("mau_so_du_dau_ky.xlsx", template.Value);
+    }
+
+    private async Task ImportAsync()
+    {
+        var file = await Shell.PickFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        _formError = null;
+        var result = await ReadExcel.HandleAsync(new ReadOpeningExcelCommand(file.Content));
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return;
+        }
+
+        _issues = result.Value.Issues;
+        _rows.Clear();
+        foreach (var line in result.Value.Lines)
+        {
+            _rows.Add(new Row
+            {
+                AccountText = $"{line.AccountNumber} – {line.AccountName}",
+                PartnerText = line.PartnerCode is null ? string.Empty : $"{line.PartnerCode} – {line.PartnerName}",
+                Debit = line.Debit,
+                Credit = line.Credit,
+            });
+        }
+
+        Toasts.Show(string.Format(OpeningPageTexts.ImportedRows, result.Value.Lines.Count), result.Value.Errors == 0 ? ToastKind.Success : ToastKind.Error);
     }
 
     private void AddRow() => _rows.Add(new Row());

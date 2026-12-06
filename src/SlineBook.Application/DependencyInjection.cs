@@ -78,6 +78,8 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>>, GetOpeningBalancesHandler>();
         services.AddTransient<IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>>, GetOpeningOptionsHandler>();
         services.AddTransient<ICommandHandler<SaveOpeningBalancesCommand, Result<int>>, SaveOpeningBalancesHandler>();
+        services.AddTransient<IQueryHandler<GetOpeningTemplateQuery, Result<byte[]>>, GetOpeningTemplateHandler>();
+        services.AddTransient<ICommandHandler<ReadOpeningExcelCommand, Result<OpeningImportResult>>, ReadOpeningExcelHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
         services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
         services.AddTransient<ICommandHandler<MovePartnersToGroupCommand, Result<int>>, MovePartnersToGroupHandler>();
