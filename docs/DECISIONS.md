@@ -157,3 +157,44 @@ Giá trị mặc định chỉ lấy từ nhóm mà đối tượng thuộc tr�
   3. Khi biểu mẫu đã có tên/địa chỉ khác với dữ liệu tra cứu, luôn hỏi xác nhận trước khi ghi đè.
 - **Hệ quả:** Người dùng có thể thiết lập hai biến môi trường trên máy mà không cần sửa mã nguồn; hệ thống xử lý rõ các mã lỗi `401` (refresh token 1 lần), `404` và `429`.
 
+## ADR-032 · Mô hình chứng từ: dòng hạch toán là cặp đối ứng, sổ cái lưu TK đối ứng (2026-12-06)
+
+- **Bối cảnh:** cần đúng Nhật ký chung, Sổ cái, sổ chi tiết 111/112/131/331 và tránh bút toán nhiều Nợ nhiều Có không rõ cặp.
+- **Quyết định:** mỗi `voucher_line` có một TK Nợ và một TK Có; ghi sổ sinh hai dòng `ledger_entry`, mỗi dòng có `counter_account_id`. Hóa đơn có thuế sinh một dòng tiền hàng và một dòng thuế. Chứng từ có thể có dòng thuế (`vat_line`) hỗ trợ nhiều thuế suất và sửa tay tiền thuế, dòng kho (`inventory_line`, đợt 4). Chừa `currency_code` (VND) và `exchange_rate` (1). Số dư đầu kỳ là `ledger_entry` một bên (`is_opening`). Chi tiết: [VOUCHER_DESIGN.md](VOUCHER_DESIGN.md).
+
+## ADR-033 · Thanh toán ngay đi qua công nợ, tự sinh phiếu thu/chi và gạch nợ (2026-12-06, quyết định D1)
+
+Hóa đơn mua, bán luôn hạch toán qua `331`/`131`. Khi chọn thanh toán ngay, hệ thống sinh phiếu chi/thu hoặc báo nợ/báo có liên kết (`parent_voucher_id`) và gạch nợ 100% (`settlement.kind = AutoImmediate`). Lý do: công nợ đầy đủ theo đối tượng, có chứng từ để in và lên sổ quỹ, sổ ngân hàng.
+
+## ADR-034 · Gộp kho vào chứng từ, TK chi phí mặc định theo lĩnh vực (2026-12-06, D2)
+
+Phiếu nhập/xuất kho gộp vào chứng từ mua/bán hàng hóa, có tùy chọn "Không qua kho" cho dịch vụ và chi phí. TK chi phí mặc định: Thương mại, Dịch vụ: bán hàng `641` (TT133: `6421`), quản lý `642` (TT133: `6422`), giá vốn dịch vụ chọn `154` hoặc `632`. Sản xuất, Xây lắp: `154` (TT133) hoặc `621`/`622`/`627` kết chuyển `154` (TT200, TT99). Sửa được trên từng dòng.
+
+## ADR-035 · Ba ngày trên chứng từ (2026-12-06, D3)
+
+Ngày chứng từ, ngày hạch toán, ngày hóa đơn. Chính sách kế toán và khóa sổ theo ngày hạch toán. Kỳ kê khai thuế theo ngày hóa đơn, cho chọn lại khi hóa đơn về muộn.
+
+## ADR-036 · Thuế đầu vào: cờ "Được khấu trừ" do người dùng chọn (2026-12-06, D4)
+
+Bỏ tích thì cộng thuế vào giá trị hàng hoặc chi phí (`156`/`6xx`) và không ghi `1331`/`1332`. Không mã hóa ngưỡng thanh toán hay quy tắc phân bổ.
+
+## ADR-037 · Vai trò TK theo chế độ; TT99 giữ bản chất như TT200 (2026-12-06, D5, D7, D9, D10)
+
+- Bộ sinh bút toán dùng vai trò TK, map sang số TK theo chế độ (tệp `posting_roles` trong gói chế độ), doanh nghiệp ghi đè bằng TK chi tiết tự mở.
+- TT99 giữ bản chất hạch toán như TT200 cho `3387` (Doanh thu chờ phân bổ) và `242` (Chi phí chờ phân bổ), không có `611`/`631`; doanh nghiệp tự mở TK chi tiết dưới `511`, `521`, `641`, `642`, `156`.
+- Chi phí mua hàng tính thẳng vào giá nhập kho của dòng hàng; hoãn theo dõi riêng `1562` và phân bổ cuối kỳ.
+- Phí ngân hàng mặc định `642` (`6422` ở TT133; `642`/`6428` ở TT200, TT99), sửa được trên dòng.
+- Giảm trừ doanh thu theo workbook: TT133 ghi thẳng `511`, TT200 và TT99 dùng `521`/`521x`.
+
+## ADR-038 · Thuế GTGT trực tiếp theo nhóm tỷ lệ (2026-12-06, D6)
+
+Trong kỳ ghi `Nợ 131/111/112 / Có 511` (giá đã gồm thuế). Mỗi dòng bán gắn nhóm tỷ lệ từ danh mục `vat_direct_rate` do người dùng khai báo, nhiều nhóm trên một hóa đơn. Cuối kỳ tổng hợp theo nhóm và sinh chứng từ `Nợ 511 / Có 33311` với thuế = doanh thu × tỷ lệ %.
+
+## ADR-039 · Gạch nợ, ứng trước, bù trừ (2026-12-06, D8, D10)
+
+Gạch nợ chọn tay trên lưới, có nút gợi ý FIFO (hóa đơn cũ nhất trước). Đối trừ ứng trước/trả trước (dư Có 131, dư Nợ 331) vào hóa đơn mới không sinh bút toán. Không ép lập hóa đơn khi nhận tiền trước. Bù trừ công nợ đợt đầu chỉ cặp `131` và `331` cùng đối tượng, có số và ngày biên bản.
+
+## ADR-040 · Cảnh báo hạn mức, kết chuyển thuế cuối kỳ, hoãn (2026-12-06, D11, D12 và yêu cầu bổ sung)
+
+Vượt hạn mức nợ hoặc quá hạn nợ của khách hàng: cảnh báo và yêu cầu xác nhận khi ghi sổ, không chặn cứng. Kết chuyển thuế cuối kỳ: `Nợ 33311 / Có 1331, 1332`. Hoãn: ngoại tệ, nhập khẩu, dự phòng và xóa nợ khó đòi.
+
