@@ -8,6 +8,7 @@ using SlineBook.Application.Datasets;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
+using SlineBook.Application.Vouchers;
 using SlineBook.Regimes.Catalog;
 
 namespace SlineBook.Application;
@@ -61,6 +62,13 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<FindTaxCodeDuplicatesQuery, Result<TaxCodeCheckResult>>, FindTaxCodeDuplicatesHandler>();
         services.AddTransient<IQueryHandler<LookupTaxCodeQuery, Result<TaxCodeInfo?>>, LookupTaxCodeHandler>();
         services.AddTransient<ICommandHandler<SavePartnerCommand, Result<SavedPartner>>, SavePartnerHandler>();
+        services.AddScoped<IPartnerReferenceSource, VoucherPartnerReferenceSource>();
+        services.AddTransient<IQueryHandler<GetVoucherQuery, Result<VoucherDto>>, GetVoucherHandler>();
+        services.AddTransient<IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>>, ListVouchersHandler>();
+        services.AddTransient<ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>, SaveVoucherHandler>();
+        services.AddTransient<ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>, PostVoucherHandler>();
+        services.AddTransient<ICommandHandler<UnpostVoucherCommand, Result>, UnpostVoucherHandler>();
+        services.AddTransient<ICommandHandler<DeleteVoucherCommand, Result>, DeleteVoucherHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
         services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
         services.AddTransient<ICommandHandler<MovePartnersToGroupCommand, Result<int>>, MovePartnersToGroupHandler>();

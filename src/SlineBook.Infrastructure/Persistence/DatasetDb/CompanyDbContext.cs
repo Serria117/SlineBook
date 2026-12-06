@@ -44,6 +44,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<Voucher> Vouchers => Set<Voucher>();
 
+    public DbSet<VoucherLine> VoucherLines => Set<VoucherLine>();
+
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
 
     public DbSet<VoucherHistory> VoucherHistories => Set<VoucherHistory>();

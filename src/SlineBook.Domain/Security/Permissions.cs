@@ -22,6 +22,17 @@ public static class Permissions
     public const string CatalogView = "Catalog.View";
     public const string CatalogManage = "Catalog.Manage";
 
+    public const string VoucherView = "Voucher.View";
+    public const string VoucherCreate = "Voucher.Create";
+    public const string VoucherUpdate = "Voucher.Update";
+    public const string VoucherPost = "Voucher.Post";
+    public const string VoucherUnpost = "Voucher.Unpost";
+    public const string VoucherDelete = "Voucher.Delete";
+    public const string SettlementManage = "Settlement.Manage";
+    public const string OpeningManage = "Opening.Manage";
+    public const string BankAccountView = "BankAccount.View";
+    public const string BankAccountManage = "BankAccount.Manage";
+
     public const string DatasetCreate = "Dataset.Create";
     public const string DatasetUpgrade = "Dataset.Upgrade";
     public const string PeriodUnlock = "Period.Unlock";
@@ -33,6 +44,8 @@ public static class Permissions
         PartnerImport, PartnerExport, PartnerGroupManage,
         AccountView, AccountManage, PolicyChange,
         CatalogView, CatalogManage,
+        VoucherView, VoucherCreate, VoucherUpdate, VoucherPost, VoucherUnpost, VoucherDelete,
+        SettlementManage, OpeningManage, BankAccountView, BankAccountManage,
         DatasetCreate, DatasetUpgrade, PeriodUnlock, UserManage,
     ];
 }

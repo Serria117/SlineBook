@@ -39,6 +39,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<Voucher> Vouchers { get; }
 
+    DbSet<VoucherLine> VoucherLines { get; }
+
     DbSet<LedgerEntry> LedgerEntries { get; }
 
     DbSet<VoucherHistory> VoucherHistories { get; }
