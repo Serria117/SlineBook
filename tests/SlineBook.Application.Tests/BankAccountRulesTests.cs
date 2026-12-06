@@ -15,7 +15,7 @@ public sealed class BankAccountRulesTests
     [Fact]
     public void NextChildNumber_ReturnsNull_WhenAllTaken()
     {
-        var all = Enumerable.Range(1, 99).Select(i => "1121" + i.ToString("D2"));
+        var all = Enumerable.Range(1, 99).Select(i => "1121" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture));
         Assert.Null(BankAccountRules.NextChildNumber("1121", all));
     }
 

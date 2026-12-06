@@ -172,12 +172,12 @@ public sealed class SaveBankAccountHandler(IDatasetDbContextFactory dbFactory, A
 
             if (bank is null)
             {
-                bank = BankAccount.Create(command.Code, gl.Value.Id, command.Info);
+                bank = BankAccount.Create(command.Code ?? string.Empty, gl.Value.Id, command.Info);
                 db.BankAccounts.Add(bank);
             }
             else
             {
-                bank.SetCode(command.Code);
+                bank.SetCode(command.Code ?? string.Empty);
                 bank.Update(command.Info);
                 if (bank.GlAccountId != gl.Value.Id)
                 {
