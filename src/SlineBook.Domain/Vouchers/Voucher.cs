@@ -155,7 +155,7 @@ public sealed class Voucher : AuditableEntity
             throw new DomainException("voucher.already_posted", "Chứng từ đã được ghi sổ.");
         }
 
-        if (_lines.Count == 0)
+        if (_lines.Count == 0 && Type != VoucherType.Opening)
         {
             throw new DomainException("voucher.no_lines", "Chứng từ chưa có dòng hạch toán.");
         }

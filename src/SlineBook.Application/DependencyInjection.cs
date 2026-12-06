@@ -6,6 +6,7 @@ using SlineBook.Application.Banking;
 using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
+using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
@@ -74,6 +75,8 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<GetBankGlOptionsQuery, Result<BankGlOptions>>, GetBankGlOptionsHandler>();
         services.AddTransient<ICommandHandler<SaveBankAccountCommand, Result<SavedBankAccount>>, SaveBankAccountHandler>();
         services.AddTransient<ICommandHandler<SetBankAccountActiveCommand, Result>, SetBankAccountActiveHandler>();
+        services.AddTransient<IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>>, GetOpeningBalancesHandler>();
+        services.AddTransient<ICommandHandler<SaveOpeningBalancesCommand, Result<int>>, SaveOpeningBalancesHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
         services.AddTransient<ICommandHandler<DeletePartnerCommand, Result>, DeletePartnerHandler>();
         services.AddTransient<ICommandHandler<MovePartnersToGroupCommand, Result<int>>, MovePartnersToGroupHandler>();
