@@ -107,6 +107,102 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("account", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Banking.BankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountHolder")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_holder");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("account_number");
+
+                    b.Property<string>("BankCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bank_code");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<string>("Branch")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("branch");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CodeNormalized")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code_normalized");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GlAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gl_account_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("search_text");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_account");
+
+                    b.HasIndex("CodeNormalized")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_account_code_normalized");
+
+                    b.HasIndex("GlAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_account_gl_account_id");
+
+                    b.ToTable("bank_account", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Catalogs.CatalogItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -306,6 +402,83 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                             NextNumber = 1L,
                             Padding = 4,
                             Prefix = "NV"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.PurchaseInvoice",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "MH"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.SalesInvoice",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "BH"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.CashReceipt",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "PT"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.CashPayment",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "PC"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.BankCredit",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "BC"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.BankDebit",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "BN"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.General",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "NK"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.Offset",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "BT"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.Opening",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "DK"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.VatDirectClosing",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "TD"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.VatClosing",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "KC"
                         });
                 });
 
@@ -958,6 +1131,415 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("vat_direct_rate", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.LedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<Guid?>("CounterAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("counter_account_id");
+
+                    b.Property<bool>("IsOpening")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_opening");
+
+                    b.Property<Guid?>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateOnly>("PostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("posting_date");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("side");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.Property<Guid?>("VoucherLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_line_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ledger_entry");
+
+                    b.HasIndex("CounterAccountId")
+                        .HasDatabaseName("ix_ledger_entry_counter_account_id");
+
+                    b.HasIndex("VoucherId")
+                        .HasDatabaseName("ix_ledger_entry_voucher_id");
+
+                    b.HasIndex("VoucherLineId")
+                        .HasDatabaseName("ix_ledger_entry_voucher_line_id");
+
+                    b.HasIndex("AccountId", "PostingDate")
+                        .HasDatabaseName("ix_ledger_entry_account_id_posting_date");
+
+                    b.HasIndex("BankAccountId", "PostingDate")
+                        .HasDatabaseName("ix_ledger_entry_bank_account_id_posting_date");
+
+                    b.HasIndex("PartnerId", "AccountId")
+                        .HasDatabaseName("ix_ledger_entry_partner_id_account_id");
+
+                    b.ToTable("ledger_entry", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ledger_entry_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_ledger_entry_counter", "is_opening or counter_account_id is not null");
+                        });
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.PostingRoleSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("role");
+
+                    b.HasKey("Id")
+                        .HasName("pk_posting_role_override");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_posting_role_override_account_id");
+
+                    b.HasIndex("Role", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_posting_role_override_role_effective_from");
+
+                    b.ToTable("posting_role_override", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<DateOnly?>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<bool>("IsAutoGenerated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_auto_generated");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("ParentVoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_voucher_id");
+
+                    b.Property<Guid?>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<decimal>("PaymentAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("payment_amount");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("PostedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("posted_by");
+
+                    b.Property<DateOnly>("PostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("posting_date");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("search_text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly>("VoucherDate")
+                        .HasColumnType("date")
+                        .HasColumnName("voucher_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_voucher");
+
+                    b.HasIndex("BankAccountId")
+                        .HasDatabaseName("ix_voucher_bank_account_id");
+
+                    b.HasIndex("ParentVoucherId")
+                        .HasDatabaseName("ix_voucher_parent_voucher_id");
+
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_voucher_partner_id");
+
+                    b.HasIndex("PostingDate")
+                        .HasDatabaseName("ix_voucher_posting_date");
+
+                    b.HasIndex("Status", "PostingDate")
+                        .HasDatabaseName("ix_voucher_status_posting_date");
+
+                    b.HasIndex("Type", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_voucher_type_number");
+
+                    b.ToTable("voucher", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_voucher_amounts", "total_amount >= 0 and payment_amount >= 0");
+
+                            t.HasCheckConstraint("ck_voucher_currency", "currency_code = 'VND' and exchange_rate = 1");
+                        });
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VoucherHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("by");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("summary");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_voucher_history");
+
+                    b.HasIndex("VoucherId", "At")
+                        .HasDatabaseName("ix_voucher_history_voucher_id_at");
+
+                    b.ToTable("voucher_history", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VoucherLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("CostItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_item_id");
+
+                    b.Property<Guid>("CreditAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credit_account_id");
+
+                    b.Property<Guid?>("CreditBankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credit_bank_account_id");
+
+                    b.Property<Guid>("DebitAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debit_account_id");
+
+                    b.Property<Guid?>("DebitBankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debit_bank_account_id");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid?>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_voucher_line");
+
+                    b.HasIndex("CreditAccountId")
+                        .HasDatabaseName("ix_voucher_line_credit_account_id");
+
+                    b.HasIndex("CreditBankAccountId")
+                        .HasDatabaseName("ix_voucher_line_credit_bank_account_id");
+
+                    b.HasIndex("DebitAccountId")
+                        .HasDatabaseName("ix_voucher_line_debit_account_id");
+
+                    b.HasIndex("DebitBankAccountId")
+                        .HasDatabaseName("ix_voucher_line_debit_bank_account_id");
+
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_voucher_line_partner_id");
+
+                    b.HasIndex("VoucherId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_voucher_line_voucher_id_line_no");
+
+                    b.ToTable("voucher_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
+
+                            t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Accounts.Account", b =>
                 {
                     b.HasOne("SlineBook.Domain.Accounts.Account", null)
@@ -965,6 +1547,16 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_account_account_parent_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Banking.BankAccount", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("GlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_account_account_gl_account_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Partners.PartnerBankAccount", b =>
@@ -1028,6 +1620,130 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasConstraintName("fk_partner_role_partner_partner_id");
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.LedgerEntry", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ledger_entry_account_account_id");
+
+                    b.HasOne("SlineBook.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ledger_entry_bank_account_bank_account_id");
+
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CounterAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ledger_entry_account_counter_account_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ledger_entry_partner_partner_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ledger_entry_voucher_voucher_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.VoucherLine", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_ledger_entry_voucher_line_voucher_line_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.PostingRoleSetting", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_posting_role_override_account_account_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_bank_account_bank_account_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("ParentVoucherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_voucher_parent_voucher_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_partner_partner_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VoucherHistory", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_history_voucher_voucher_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VoucherLine", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreditAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_line_account_credit_account_id");
+
+                    b.HasOne("SlineBook.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CreditBankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_line_bank_account_credit_bank_account_id");
+
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DebitAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_line_account_debit_account_id");
+
+                    b.HasOne("SlineBook.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("DebitBankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_line_bank_account_debit_bank_account_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voucher_line_partner_partner_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_line_vouchers_voucher_id");
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Partners.Partner", b =>
                 {
                     b.Navigation("BankAccounts");
@@ -1037,6 +1753,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.Navigation("DeliveryAddresses");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }
