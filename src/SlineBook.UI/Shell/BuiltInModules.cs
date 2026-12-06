@@ -118,6 +118,12 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
+        yield return new ModuleDefinition("settlement", SettlementPageTexts.Title, "sum", UiText.GroupBusiness, typeof(SettlementPage), Permissions.VoucherView,
+            ["gạch nợ", "công nợ", "đối trừ", "131", "331", "fifo"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
         yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
         {
             Order = order++,

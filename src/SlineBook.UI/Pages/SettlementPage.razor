@@ -1,0 +1,342 @@
+@* "Gạch nợ" (7.3): pick a partner and a debt account, tick the payments to use, enter how much of each debt to
+   pay (or press the FIFO suggestion), then settle. Settling writes no ledger rows (ADR-033). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Security
+@using SlineBook.Application.Settlements
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<GetOpenDebtsQuery, Result<OpenDebts>> GetDebts
+@inject IQueryHandler<ListSettlementsQuery, Result<IReadOnlyList<SettlementDto>>> ListSettlements
+@inject ICommandHandler<SettleCommand, Result<int>> Settle
+@inject ICommandHandler<UnsettleCommand, Result> Unsettle
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@SettlementPageTexts.Title</h1>
+            <div class="sb-subtitle">@SettlementPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@SettlementPageTexts.Fifo" Disabled="@(!CanSettle || _debts is null)" OnClick="SuggestFifo" />
+            <SbToolbarButton Text="@SettlementPageTexts.DoSettle" Primary="true" Disabled="@(!CanSettle || _debts is null || _busy)" OnClick="SettleAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@SettlementPageTexts.Partner">
+            <input list="sb-st-partners" @bind="_partnerText" @bind:after="LoadAsync" autocomplete="off" />
+        </SbFormField>
+        <SbFormField Label="@SettlementPageTexts.Account">
+            <input list="sb-st-accounts" @bind="_accountText" @bind:after="LoadAsync" autocomplete="off" />
+        </SbFormField>
+        <SbFormField Label="@SettlementPageTexts.SettledOn">
+            <SbDateInput Value="_settledOn" ValueChanged="d => _settledOn = d" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-field-error sb-pad">@_error</div>
+    }
+
+    @if (_debts is not null)
+    {
+        <div class="sb-section-header sb-mt">@SettlementPageTexts.Debts</div>
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th style="width:130px">@VoucherPageTexts.Number</th>
+                        <th style="width:130px">@SettlementPageTexts.RefNumber</th>
+                        <th style="width:110px">@SettlementPageTexts.Date</th>
+                        <th style="width:150px" class="num">@SettlementPageTexts.Original</th>
+                        <th style="width:150px" class="num">@SettlementPageTexts.Remaining</th>
+                        <th style="width:170px" class="num">@SettlementPageTexts.Pay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _debts.Increases)
+                    {
+                        <tr>
+                            <td class="sb-strong">@d.VoucherNumber</td>
+                            <td>@d.RefNumber</td>
+                            <td>@((d.RefDate ?? d.PostingDate).ToString("dd/MM/yyyy"))</td>
+                            <td class="num">@SbFormat.Number(d.Amount, 0)</td>
+                            <td class="num">@SbFormat.Number(d.Remaining, 0)</td>
+                            <td class="num"><SbNumberInput Value="Wanted(d.EntryId)" ValueChanged="v => SetWanted(d.EntryId, v)" Disabled="@(!CanSettle)" /></td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="4">@SettlementPageTexts.TotalToPay</td>
+                        <td class="num"></td>
+                        <td class="num">@SbFormat.Number(_wanted.Values.Sum(), 0)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="sb-section-header sb-mt">@SettlementPageTexts.Payments</div>
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th style="width:50px"></th>
+                        <th style="width:130px">@VoucherPageTexts.Number</th>
+                        <th style="width:110px">@SettlementPageTexts.Date</th>
+                        <th style="width:150px" class="num">@SettlementPageTexts.Original</th>
+                        <th style="width:150px" class="num">@SettlementPageTexts.Remaining</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _debts.Decreases)
+                    {
+                        <tr>
+                            <td><input type="checkbox" checked="@_picked.Contains(d.EntryId)" @onchange="e => TogglePicked(d.EntryId, e.Value is true)" /></td>
+                            <td class="sb-strong">@d.VoucherNumber</td>
+                            <td>@d.PostingDate.ToString("dd/MM/yyyy")</td>
+                            <td class="num">@SbFormat.Number(d.Amount, 0)</td>
+                            <td class="num">@SbFormat.Number(d.Remaining, 0)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="4">@SettlementPageTexts.TotalAvailable</td>
+                        <td class="num">@SbFormat.Number(PickedTotal(), 0)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        @if (_history.Count > 0)
+        {
+            <div class="sb-section-header sb-mt">@SettlementPageTexts.History</div>
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th style="width:110px">@SettlementPageTexts.SettledOn</th>
+                            <th style="width:130px">@SettlementPageTexts.Debts</th>
+                            <th style="width:130px">@SettlementPageTexts.Payments</th>
+                            <th style="width:150px" class="num">@VoucherPageTexts.Amount</th>
+                            <th style="width:100px"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in _history)
+                        {
+                            <tr>
+                                <td>@h.SettledOn.ToString("dd/MM/yyyy")</td>
+                                <td>@h.IncreaseVoucherNumber @h.IncreaseRefNumber</td>
+                                <td>@h.DecreaseVoucherNumber</td>
+                                <td class="num">@SbFormat.Number(h.Amount, 0)</td>
+                                <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanSettle)" @onclick="() => UnsettleAsync(h)">@SettlementPageTexts.Undo</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+<datalist id="sb-st-partners">
+    @foreach (var p in _options.Partners)
+    {
+        <option value="@PartnerLabel(p)"></option>
+    }
+</datalist>
+<datalist id="sb-st-accounts">
+    @foreach (var a in _options.Accounts.Where(a => a.NeedsPartner))
+    {
+        <option value="@AccountLabel(a)"></option>
+    }
+</datalist>
+
+@code {
+    private OpeningOptions _options = new([], []);
+    private OpenDebts? _debts;
+    private IReadOnlyList<SettlementDto> _history = [];
+    private readonly Dictionary<Guid, decimal> _wanted = [];
+    private readonly HashSet<Guid> _picked = [];
+    private string _partnerText = string.Empty, _accountText = string.Empty;
+    private string? _error;
+    private DateOnly? _settledOn = DateOnly.FromDateTime(DateTime.Today);
+    private bool _canManage, _busy;
+
+    private bool CanSettle => _canManage;
+
+    private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
+
+    private static string PartnerLabel(OpeningPartnerOption p) => $"{p.Code} – {p.Name}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.SettlementManage) is null;
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        if (options.IsFailure)
+        {
+            _error = options.Error!.Message;
+            return;
+        }
+
+        _options = options.Value;
+    }
+
+    private decimal? Wanted(Guid id) => _wanted.TryGetValue(id, out var v) ? v : null;
+
+    private void SetWanted(Guid id, decimal? value)
+    {
+        if (value is > 0)
+        {
+            _wanted[id] = value.Value;
+        }
+        else
+        {
+            _wanted.Remove(id);
+        }
+    }
+
+    private void TogglePicked(Guid id, bool on)
+    {
+        if (on)
+        {
+            _picked.Add(id);
+        }
+        else
+        {
+            _picked.Remove(id);
+        }
+    }
+
+    private decimal PickedTotal() => _debts?.Decreases.Where(d => _picked.Contains(d.EntryId)).Sum(d => d.Remaining) ?? 0m;
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _debts = null;
+        _history = [];
+        _wanted.Clear();
+        _picked.Clear();
+        var partner = _options.Partners.FirstOrDefault(p => PartnerLabel(p) == _partnerText || p.Code == _partnerText.Trim());
+        var account = _options.Accounts.FirstOrDefault(a => AccountLabel(a) == _accountText || a.Number == _accountText.Trim());
+        if (partner is null || account is null)
+        {
+            return;
+        }
+
+        var debts = await GetDebts.HandleAsync(new GetOpenDebtsQuery(partner.Id, account.Id));
+        var history = await ListSettlements.HandleAsync(new ListSettlementsQuery(partner.Id, account.Id));
+        if (debts.IsFailure || history.IsFailure)
+        {
+            _error = (debts.Error ?? history.Error)!.Message;
+            return;
+        }
+
+        _debts = debts.Value;
+        _history = history.Value;
+    }
+
+    private IReadOnlyList<OpenItem> PickedItems() =>
+        _debts!.Decreases.Where(d => _picked.Contains(d.EntryId)).Select(d => new OpenItem(d.EntryId, d.PostingDate, d.Seq, d.Remaining)).ToList();
+
+    private void SuggestFifo()
+    {
+        if (_debts is null)
+        {
+            return;
+        }
+
+        var sources = _picked.Count > 0
+            ? PickedItems()
+            : _debts.Decreases.Select(d => new OpenItem(d.EntryId, d.PostingDate, d.Seq, d.Remaining)).ToList();
+        var debts = _debts.Increases.Select(d => new OpenItem(d.EntryId, d.RefDate ?? d.PostingDate, d.Seq, d.Remaining));
+        _wanted.Clear();
+        foreach (var allocation in SettlementPlanner.Fifo(debts, sources))
+        {
+            _wanted[allocation.IncreaseEntryId] = _wanted.GetValueOrDefault(allocation.IncreaseEntryId) + allocation.Amount;
+        }
+
+        if (_picked.Count == 0)
+        {
+            foreach (var d in _debts.Decreases)
+            {
+                _picked.Add(d.EntryId);
+            }
+        }
+    }
+
+    private async Task SettleAsync()
+    {
+        if (_debts is null || _busy)
+        {
+            return;
+        }
+
+        _error = null;
+        if (_settledOn is null)
+        {
+            _error = SettlementPageTexts.NeedDate;
+            return;
+        }
+
+        var wanted = _debts.Increases.Where(d => _wanted.ContainsKey(d.EntryId)).Select(d => (d.EntryId, _wanted[d.EntryId])).ToList();
+        var allocations = SettlementPlanner.Match(wanted, PickedItems().OrderBy(d => d.Date).ThenBy(d => d.Seq).ToList());
+        if (allocations.Count == 0)
+        {
+            _error = SettlementPageTexts.NothingChosen;
+            return;
+        }
+
+        if (allocations.Sum(a => a.Amount) < wanted.Sum(w => w.Item2))
+        {
+            _error = SettlementPageTexts.NotEnough;
+            return;
+        }
+
+        var partner = _options.Partners.First(p => PartnerLabel(p) == _partnerText || p.Code == _partnerText.Trim());
+        _busy = true;
+        try
+        {
+            var result = await Settle.HandleAsync(new SettleCommand(partner.Id, _debts.AccountId, allocations, _settledOn.Value));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(SettlementPageTexts.Done, result.Value), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UnsettleAsync(SettlementDto item)
+    {
+        if (!await Shell.ConfirmAsync(SettlementPageTexts.ConfirmUndo))
+        {
+            return;
+        }
+
+        var result = await Unsettle.HandleAsync(new UnsettleCommand(item.Id));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        await LoadAsync();
+    }
+}
