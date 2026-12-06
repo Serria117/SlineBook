@@ -10,7 +10,7 @@ public sealed record VoucherHeader(
     Guid? PartnerId = null,
     string? Description = null,
     PaymentMethod PaymentMethod = PaymentMethod.None,
-    Guid? PaymentBankAccountId = null,
+    Guid? BankAccountId = null,
     decimal PaymentAmount = 0m,
     string CurrencyCode = Voucher.BaseCurrency,
     decimal ExchangeRate = 1m,
@@ -55,8 +55,11 @@ public sealed class Voucher : AuditableEntity
 
     public PaymentMethod PaymentMethod { get; private set; }
 
-    /// <summary>Own bank account used when <see cref="PaymentMethod"/> is <see cref="PaymentMethod.Bank"/>.</summary>
-    public Guid? PaymentBankAccountId { get; private set; }
+    /// <summary>
+    /// Own bank account of a bank voucher (Báo có, Báo nợ), or of an invoice paid by bank on entry
+    /// (<see cref="PaymentMethod"/> is <see cref="PaymentMethod.Bank"/>). Null otherwise.
+    /// </summary>
+    public Guid? BankAccountId { get; private set; }
 
     /// <summary>Amount paid on entry (D1); the rest stays as debt. Zero when <see cref="PaymentMethod"/> is None.</summary>
     public decimal PaymentAmount { get; private set; }
@@ -197,11 +200,22 @@ public sealed class Voucher : AuditableEntity
             throw new DomainException("voucher.description_too_long", $"Diễn giải tối đa {DescriptionMaxLength} ký tự.");
         }
 
+        var isBankVoucher = Type is VoucherType.BankCredit or VoucherType.BankDebit;
+        if (isBankVoucher && header.BankAccountId is null)
+        {
+            throw new DomainException("voucher.bank_required", "Chưa chọn tài khoản ngân hàng.");
+        }
+
         if (header.PaymentMethod == PaymentMethod.None)
         {
-            if (header.PaymentAmount != 0m || header.PaymentBankAccountId is not null)
+            if (header.PaymentAmount != 0m)
             {
-                throw new DomainException("voucher.payment_not_chosen", "Chưa chọn phương thức thanh toán nhưng có số tiền hoặc tài khoản ngân hàng.");
+                throw new DomainException("voucher.payment_not_chosen", "Chưa chọn phương thức thanh toán nhưng có số tiền thanh toán.");
+            }
+
+            if (!isBankVoucher && header.BankAccountId is not null)
+            {
+                throw new DomainException("voucher.bank_unexpected", "Chứng từ này không dùng tài khoản ngân hàng.");
             }
         }
         else
@@ -216,12 +230,12 @@ public sealed class Voucher : AuditableEntity
                 throw new DomainException("voucher.payment_amount_invalid", "Số tiền thanh toán phải lớn hơn 0.");
             }
 
-            if (header.PaymentMethod == PaymentMethod.Bank && header.PaymentBankAccountId is null)
+            if (header.PaymentMethod == PaymentMethod.Bank && header.BankAccountId is null)
             {
                 throw new DomainException("voucher.payment_bank_required", "Chưa chọn tài khoản ngân hàng.");
             }
 
-            if (header.PaymentMethod == PaymentMethod.Cash && header.PaymentBankAccountId is not null)
+            if (header.PaymentMethod == PaymentMethod.Cash && header.BankAccountId is not null)
             {
                 throw new DomainException("voucher.payment_bank_unexpected", "Thanh toán tiền mặt không có tài khoản ngân hàng.");
             }
@@ -235,7 +249,7 @@ public sealed class Voucher : AuditableEntity
         PartnerId = header.PartnerId;
         Description = string.IsNullOrEmpty(description) ? null : description;
         PaymentMethod = header.PaymentMethod;
-        PaymentBankAccountId = header.PaymentBankAccountId;
+        BankAccountId = header.BankAccountId;
         PaymentAmount = header.PaymentAmount;
         CurrencyCode = header.CurrencyCode;
         ExchangeRate = header.ExchangeRate;

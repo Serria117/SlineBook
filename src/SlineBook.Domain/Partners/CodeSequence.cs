@@ -99,6 +99,15 @@ public sealed class CodeSequence
         new(Supplier, "NCC", 4),
         new(Employee, "NV", 4),
     ];
+
+    /// <summary>Entity type of the number sequence of a voucher type.</summary>
+    public static string ForVoucher(Vouchers.VoucherType type) => "voucher." + type;
+
+    /// <summary>Voucher numbers: type prefix + 5 digits, not reset by year (e.g. PC00125).</summary>
+    public static IReadOnlyList<CodeSequence> VoucherDefaults() =>
+        Enum.GetValues<Vouchers.VoucherType>()
+            .Select(t => new CodeSequence(ForVoucher(t), Vouchers.VoucherTypeInfo.DefaultPrefix(t), 5))
+            .ToList();
 }
 
 /// <summary>A named filter of a list screen saved by a user.</summary>

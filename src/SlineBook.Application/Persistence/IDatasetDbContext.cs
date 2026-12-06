@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Domain.Accounts;
+using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
+using SlineBook.Domain.Vouchers;
 
 namespace SlineBook.Application.Persistence;
 
@@ -34,6 +36,16 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
     DbSet<SavedFilter> SavedFilters { get; }
 
     DbSet<CatalogItem> CatalogItems { get; }
+
+    DbSet<Voucher> Vouchers { get; }
+
+    DbSet<LedgerEntry> LedgerEntries { get; }
+
+    DbSet<VoucherHistory> VoucherHistories { get; }
+
+    DbSet<BankAccount> BankAccounts { get; }
+
+    DbSet<PostingRoleSetting> PostingRoleSettings { get; }
 
     /// <summary>Transactions (code numbering, group default changes).</summary>
     Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }

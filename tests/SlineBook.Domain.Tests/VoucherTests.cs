@@ -14,7 +14,7 @@ public class VoucherTests
         PaymentMethod method = PaymentMethod.None,
         decimal paid = 0m,
         Guid? bank = null) =>
-        new(Day, Day, PaymentMethod: method, PaymentAmount: paid, PaymentBankAccountId: bank);
+        new(Day, Day, PaymentMethod: method, PaymentAmount: paid, BankAccountId: bank);
 
     private static Voucher Invoice(VoucherHeader? header = null) =>
         Voucher.Create(VoucherType.PurchaseInvoice, "MH00001", header ?? Header());
@@ -77,12 +77,21 @@ public class VoucherTests
         Should.Throw<DomainException>(() => Invoice(Header(PaymentMethod.Cash, 1m, Guid.CreateVersion7()))).Code.ShouldBe("voucher.payment_bank_unexpected");
         Should.Throw<DomainException>(() => Invoice(Header(PaymentMethod.Cash, 0m))).Code.ShouldBe("voucher.payment_amount_invalid");
         Should.Throw<DomainException>(() => Invoice(Header(paid: 5m))).Code.ShouldBe("voucher.payment_not_chosen");
+        Should.Throw<DomainException>(() => Invoice(Header(bank: Guid.CreateVersion7()))).Code.ShouldBe("voucher.bank_unexpected");
 
         var voucher = Invoice(Header(PaymentMethod.Cash, 11_000_000m));
         Should.Throw<DomainException>(() => voucher.ReplaceLines([new VoucherLineInput(A, B, 10_000_000m)]))
             .Code.ShouldBe("voucher.payment_exceeds_total");
         voucher.ReplaceLines([new VoucherLineInput(A, B, 10_000_000m), new VoucherLineInput(C, B, 1_000_000m, Kind: VoucherLineKind.Tax)]);
         voucher.TotalAmount.ShouldBe(11_000_000m);
+    }
+
+    [Fact]
+    public void Bank_vouchers_need_a_bank_account()
+    {
+        Should.Throw<DomainException>(() => Voucher.Create(VoucherType.BankDebit, "BN00001", Header())).Code.ShouldBe("voucher.bank_required");
+        var voucher = Voucher.Create(VoucherType.BankCredit, "BC00001", Header(bank: Guid.CreateVersion7()));
+        voucher.BankAccountId.ShouldNotBeNull();
     }
 
     [Fact]

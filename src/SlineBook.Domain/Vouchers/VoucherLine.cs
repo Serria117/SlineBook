@@ -12,7 +12,9 @@ public sealed record VoucherLineInput(
     Guid? CostItemId = null,
     Guid? DepartmentId = null,
     string? Description = null,
-    VoucherLineKind Kind = VoucherLineKind.Main);
+    VoucherLineKind Kind = VoucherLineKind.Main,
+    Guid? DebitBankAccountId = null,
+    Guid? CreditBankAccountId = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -46,6 +48,12 @@ public sealed class VoucherLine : Entity
     public Guid? CostItemId { get; private set; }
 
     public Guid? DepartmentId { get; private set; }
+
+    /// <summary>Own bank account of the debit side when that account is a bank (112x) account (ADR-041).</summary>
+    public Guid? DebitBankAccountId { get; private set; }
+
+    /// <summary>Own bank account of the credit side when that account is a bank (112x) account.</summary>
+    public Guid? CreditBankAccountId { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -89,6 +97,8 @@ public sealed class VoucherLine : Entity
             ItemId = input.ItemId,
             CostItemId = input.CostItemId,
             DepartmentId = input.DepartmentId,
+            DebitBankAccountId = input.DebitBankAccountId,
+            CreditBankAccountId = input.CreditBankAccountId,
             Description = string.IsNullOrEmpty(description) ? null : description,
         };
     }

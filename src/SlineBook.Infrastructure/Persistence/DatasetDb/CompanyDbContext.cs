@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Persistence;
 using SlineBook.Domain.Accounts;
+using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Master;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
+using SlineBook.Domain.Vouchers;
 
 namespace SlineBook.Infrastructure.Persistence.DatasetDb;
 
@@ -39,6 +41,16 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
 
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
+
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+
+    public DbSet<VoucherHistory> VoucherHistories => Set<VoucherHistory>();
+
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<PostingRoleSetting> PostingRoleSettings => Set<PostingRoleSetting>();
 
     public Task<CodeSequence?> LockCodeSequenceAsync(string entityType, CancellationToken cancellationToken = default) =>
         CodeSequences.FromSql($"select * from code_sequence where entity_type = {entityType} for update")
@@ -203,7 +215,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasKey(s => s.EntityType);
             b.Property(s => s.EntityType).HasMaxLength(50);
             b.Property(s => s.Prefix).HasMaxLength(10);
-            b.HasData(CodeSequence.Defaults());
+            b.HasData(CodeSequence.Defaults().Concat(CodeSequence.VoucherDefaults()));
         });
 
         modelBuilder.Entity<SavedFilter>(b =>
@@ -230,6 +242,124 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.SearchText).HasMaxLength(CatalogItem.SearchTextMaxLength).IsRequired();
             b.HasIndex(x => new { x.CatalogType, x.CodeNormalized }).IsUnique();
             b.HasIndex(x => new { x.CatalogType, x.IsActive });
+        });
+
+        modelBuilder.Entity<BankAccount>(b =>
+        {
+            b.ToTable("bank_account");
+            b.ConfigureAuditable();
+            b.Property(x => x.Code).HasMaxLength(BankAccount.CodeMaxLength).IsRequired();
+            b.Property(x => x.CodeNormalized).HasMaxLength(BankAccount.CodeMaxLength).IsRequired();
+            b.HasIndex(x => x.CodeNormalized).IsUnique();
+            b.Property(x => x.AccountNumber).HasMaxLength(BankAccount.AccountNumberMaxLength).IsRequired();
+            b.Property(x => x.AccountHolder).HasMaxLength(200);
+            b.Property(x => x.BankCode).HasMaxLength(20);
+            b.Property(x => x.BankName).HasMaxLength(300);
+            b.Property(x => x.Branch).HasMaxLength(200);
+            b.Property(x => x.SearchText).HasMaxLength(1000).IsRequired();
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.GlAccountId).OnDelete(DeleteBehavior.Restrict);
+            // ADR-041: one bank account per leaf account.
+            b.HasIndex(x => x.GlAccountId).IsUnique();
+        });
+
+        modelBuilder.Entity<PostingRoleSetting>(b =>
+        {
+            b.ToTable("posting_role_override");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Role).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.CreatedBy).HasMaxLength(100);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.Role, x.EffectiveFrom }).IsUnique();
+        });
+
+        modelBuilder.Entity<Voucher>(b =>
+        {
+            b.ToTable("voucher", t =>
+            {
+                t.HasCheckConstraint("ck_voucher_amounts", "total_amount >= 0 and payment_amount >= 0");
+                t.HasCheckConstraint("ck_voucher_currency", "currency_code = 'VND' and exchange_rate = 1");
+            });
+            b.ConfigureAuditable();
+            b.Property(v => v.Type).HasConversion<string>().HasMaxLength(30);
+            b.Property(v => v.Number).HasMaxLength(Voucher.NumberMaxLength).IsRequired();
+            b.HasIndex(v => new { v.Type, v.Number }).IsUnique();
+            b.Property(v => v.Description).HasMaxLength(Voucher.DescriptionMaxLength);
+            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(10);
+            b.Property(v => v.PaymentMethod).HasConversion<string>().HasMaxLength(10);
+            b.Property(v => v.PaymentAmount).HasPrecision(20, 2);
+            b.Property(v => v.TotalAmount).HasPrecision(20, 2);
+            b.Property(v => v.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+            b.Property(v => v.ExchangeRate).HasPrecision(18, 6);
+            b.Property(v => v.PostedBy).HasMaxLength(100);
+            b.Property(v => v.SearchText).HasMaxLength(Voucher.SearchTextMaxLength).IsRequired();
+            b.HasOne<Partner>().WithMany().HasForeignKey(v => v.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(v => v.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Voucher>().WithMany().HasForeignKey(v => v.ParentVoucherId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(v => v.Lines).WithOne().HasForeignKey(l => l.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(v => v.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.HasIndex(v => v.PostingDate);
+            b.HasIndex(v => v.PartnerId);
+            b.HasIndex(v => v.ParentVoucherId);
+            b.HasIndex(v => new { v.Status, v.PostingDate });
+        });
+
+        modelBuilder.Entity<VoucherLine>(b =>
+        {
+            b.ToTable("voucher_line", t =>
+            {
+                t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0");
+                t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
+            });
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(10);
+            b.Property(l => l.Amount).HasPrecision(20, 2);
+            b.Property(l => l.Description).HasMaxLength(VoucherLine.DescriptionMaxLength);
+            b.HasOne<Account>().WithMany().HasForeignKey(l => l.DebitAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(l => l.CreditAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Partner>().WithMany().HasForeignKey(l => l.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.DebitBankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.CreditBankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(l => new { l.VoucherId, l.LineNo }).IsUnique();
+            b.HasIndex(l => l.DebitAccountId);
+            b.HasIndex(l => l.CreditAccountId);
+            b.HasIndex(l => l.PartnerId);
+        });
+
+        modelBuilder.Entity<LedgerEntry>(b =>
+        {
+            b.ToTable("ledger_entry", t =>
+            {
+                t.HasCheckConstraint("ck_ledger_entry_amount", "amount > 0");
+                t.HasCheckConstraint("ck_ledger_entry_counter", "is_opening or counter_account_id is not null");
+            });
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Side).HasConversion<string>().HasMaxLength(6);
+            b.Property(e => e.Amount).HasPrecision(20, 2);
+            b.HasOne<Voucher>().WithMany().HasForeignKey(e => e.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<VoucherLine>().WithMany().HasForeignKey(e => e.VoucherLineId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(e => e.CounterAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Partner>().WithMany().HasForeignKey(e => e.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(e => e.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(e => new { e.AccountId, e.PostingDate });
+            b.HasIndex(e => new { e.PartnerId, e.AccountId });
+            b.HasIndex(e => new { e.BankAccountId, e.PostingDate });
+            b.HasIndex(e => e.VoucherId);
+        });
+
+        modelBuilder.Entity<VoucherHistory>(b =>
+        {
+            b.ToTable("voucher_history");
+            b.HasKey(h => h.Id);
+            b.Property(h => h.Id).ValueGeneratedNever();
+            b.Property(h => h.By).HasMaxLength(100);
+            b.Property(h => h.Action).HasMaxLength(VoucherHistory.ActionMaxLength).IsRequired();
+            b.Property(h => h.Summary).HasMaxLength(VoucherHistory.SummaryMaxLength);
+            b.HasOne<Voucher>().WithMany().HasForeignKey(h => h.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(h => new { h.VoucherId, h.At });
         });
     }
 }
