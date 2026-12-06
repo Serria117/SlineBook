@@ -84,5 +84,18 @@ These apply to every task unless the owner says otherwise in that task.
     - Dates are always `dd/MM/yyyy`; date inputs accept and show that format only.
     Use the shared helpers (`SbFormat` and its number/date input components) instead of ad hoc `ToString` formats.
     Existing screens that do not follow this yet are fixed when touched.
+12. **Keyword search** (added 2026-12-06, owner decision). Search is case-insensitive, diacritic-insensitive and
+    matches parts of words ("da nang", "ĐÀ NẴNG" and "Đà Nẵng" give the same rows). Implementation:
+    - Normalize with `SlineBook.Domain.Common.SearchText.Normalize` (lower case, Vietnamese diacritics removed,
+      `đ` becomes `d`) and split the query with `SearchText.Terms`. Never write another normalizer.
+    - Entities searched in SQL (partners, and any list that may grow large) store a derived `search_text` column
+      built from their searchable fields (code, name, short name, tax code, phone…) and refreshed whenever one of
+      those fields changes. A query keeps rows where **every term** is contained in `search_text`. Do not search the
+      raw columns with `ILIKE`, `lower()` or collations.
+    - Small lists held in memory (accounts, banks, modules) are filtered in C# with the same `Normalize`/`Terms`.
+    - Code and number fields keep a separate exact-match rule where needed (e.g. an account number typed as digits
+      matches by prefix); unique codes use a normalized column (`code_normalized`).
+    - No `pg_trgm`, `citext` or custom collation for now; adding any of them needs the owner's approval (ADR).
+    Column types stay `varchar(n)`; search behaviour never depends on the database collation.
 
 <!-- Add new global rules above this line, numbered, with the date they were added. -->
