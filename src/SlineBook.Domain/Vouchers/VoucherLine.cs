@@ -1,0 +1,95 @@
+using SlineBook.Domain.Common;
+
+namespace SlineBook.Domain.Vouchers;
+
+/// <summary>Values of one posting line, as entered or produced by the posting engine.</summary>
+public sealed record VoucherLineInput(
+    Guid DebitAccountId,
+    Guid CreditAccountId,
+    decimal Amount,
+    Guid? PartnerId = null,
+    Guid? ItemId = null,
+    Guid? CostItemId = null,
+    Guid? DepartmentId = null,
+    string? Description = null,
+    VoucherLineKind Kind = VoucherLineKind.Main);
+
+/// <summary>
+/// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
+/// writes two ledger rows per line, each carrying the other account as its counter account.
+/// </summary>
+public sealed class VoucherLine : Entity
+{
+    public const int DescriptionMaxLength = 500;
+
+    private VoucherLine()
+    {
+    }
+
+    public Guid VoucherId { get; private set; }
+
+    public int LineNo { get; private set; }
+
+    public VoucherLineKind Kind { get; private set; }
+
+    public Guid DebitAccountId { get; private set; }
+
+    public Guid CreditAccountId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    /// <summary>Required (by the Application layer) when either account is a debt account such as 131 or 331.</summary>
+    public Guid? PartnerId { get; private set; }
+
+    public Guid? ItemId { get; private set; }
+
+    public Guid? CostItemId { get; private set; }
+
+    public Guid? DepartmentId { get; private set; }
+
+    public string? Description { get; private set; }
+
+    internal static VoucherLine Create(Guid voucherId, int lineNo, VoucherLineInput input)
+    {
+        if (input.DebitAccountId == Guid.Empty || input.CreditAccountId == Guid.Empty)
+        {
+            throw new DomainException("voucher.line_account_required", $"Dòng {lineNo}: chưa chọn TK Nợ hoặc TK Có.");
+        }
+
+        if (input.DebitAccountId == input.CreditAccountId)
+        {
+            throw new DomainException("voucher.line_same_account", $"Dòng {lineNo}: TK Nợ và TK Có không được trùng nhau.");
+        }
+
+        if (input.Amount <= 0m)
+        {
+            throw new DomainException("voucher.line_amount_invalid", $"Dòng {lineNo}: số tiền phải lớn hơn 0.");
+        }
+
+        if (!Enum.IsDefined(input.Kind))
+        {
+            throw new DomainException("voucher.line_kind_invalid", $"Dòng {lineNo}: loại dòng không hợp lệ.");
+        }
+
+        var description = input.Description?.Trim();
+        if (description is { Length: > DescriptionMaxLength })
+        {
+            throw new DomainException("voucher.line_description_too_long", $"Dòng {lineNo}: diễn giải tối đa {DescriptionMaxLength} ký tự.");
+        }
+
+        return new VoucherLine
+        {
+            VoucherId = voucherId,
+            LineNo = lineNo,
+            Kind = input.Kind,
+            DebitAccountId = input.DebitAccountId,
+            CreditAccountId = input.CreditAccountId,
+            Amount = input.Amount,
+            PartnerId = input.PartnerId,
+            ItemId = input.ItemId,
+            CostItemId = input.CostItemId,
+            DepartmentId = input.DepartmentId,
+            Description = string.IsNullOrEmpty(description) ? null : description,
+        };
+    }
+}
