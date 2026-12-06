@@ -14,6 +14,17 @@ Trạng thái: **chờ chủ dự án duyệt kế hoạch**, chưa có mã. Ph�
 8. **Gạch nợ không sinh bút toán**: bảng `settlement` nối hai dòng sổ cái cùng đối tượng, cùng TK.
 9. Tuân thủ quy tắc chung: số và ngày theo định dạng VN (rule 11), tìm kiếm qua `search_text` (rule 12), quyền kiểm ở tầng Application, không tự chạy test hồi quy (rule 10), mọi thay đổi schema bằng migration mới của dataset context.
 
+### 1a. Tài khoản chi tiết và tài khoản ngân hàng (ADR-041, đề xuất chờ duyệt)
+
+1. **Chỉ ghi sổ vào TK lá.** TK còn TK con đang dùng thì không ghi sổ trực tiếp (chặn cứng, thông báo "chọn TK chi tiết"). TK cha chỉ có số dư tổng hợp (cộng từ các TK con theo tiền tố số TK trên báo cáo). Nếu mọi TK con bị ngừng dùng, TK cha ghi sổ được trở lại.
+2. **Thêm TK con vào TK đã có phát sinh hoặc số dư đầu kỳ thì bị chặn** cho tới khi có công cụ "chuyển phát sinh và số dư sang TK con" (làm sau). Doanh nghiệp nên mở TK con trước khi nhập liệu.
+3. **Vai trò TK với TK có con.** Bộ giải vai trò: ghi đè của bộ dữ liệu, rồi TK mặc định của chế độ nếu là TK lá. Nếu TK mặc định không phải TK lá thì kết quả là "chưa xác định": dòng bắt buộc chọn một TK con, ô chọn chỉ hiện các TK con của TK mặc định. Người dùng đặt TK con mặc định lâu dài bằng `posting_role_override`.
+4. **Danh mục tài khoản ngân hàng của đơn vị** (`bank_account`): mỗi tài khoản ngân hàng gắn **một TK kế toán lá** dưới 112 (1121 cho VND ở TT133, TT200; TT99 theo TK con doanh nghiệp tự mở). Ràng buộc 1-1: một TK lá chỉ gắn một tài khoản ngân hàng. Khi tạo tài khoản ngân hàng, có tùy chọn **tự tạo TK con** dưới TK cha người dùng chọn (số TK = số TK cha cộng số thứ tự, tên = ngân hàng và số tài khoản, nguồn `User`) và gắn luôn.
+5. **Chứng từ ngân hàng chọn tài khoản ngân hàng, không chọn TK.** TK 112x của dòng lấy từ `gl_account_id`. Dòng có bên Nợ hoặc bên Có là TK ngân hàng lưu `debit_bank_account_id` hoặc `credit_bank_account_id`; chuyển tiền giữa hai tài khoản (T10) có cả hai. Sổ cái ghi `bank_account_id` theo từng bên, nên sổ tiền gửi và đối chiếu ngân hàng theo từng tài khoản. TK lá dưới 112 chưa gắn tài khoản ngân hàng thì không ghi sổ được trên chứng từ ngân hàng, và cảnh báo trên chứng từ khác.
+6. **Quỹ tiền mặt** theo cùng nguyên tắc (nhiều quỹ, mỗi quỹ một TK lá dưới 111) nhưng chưa làm; chừa chỗ, không thêm bảng bây giờ.
+7. **Đối tượng 131, 331 theo `partner_id`**, không mở TK con cho từng đối tượng. Nếu doanh nghiệp tự mở TK con dưới 131 hoặc 331 (ví dụ trong nước, nước ngoài) thì áp dụng điều 3.
+8. Hệ quả cho kế hoạch: bảng `bank_account`, danh mục và màn hình tài khoản ngân hàng dời lên **đợt 6** (trước số dư đầu kỳ, vì số dư ngân hàng nhập theo từng tài khoản). Domain 6.1 đổi `PaymentBankAccountId` thành `BankAccountId` dùng cho cả chứng từ ngân hàng lẫn hóa đơn thanh toán chuyển khoản.
+
 ## 2. Schema đề xuất (dataset context `CompanyDbContext`)
 
 Khóa chính UUIDv7 (`Entity`), cột kiểm toán và `xmin` theo `AuditableEntity`, chuỗi là `varchar(n)`, tiền `numeric(20,2)` (VND, số thập phân theo `business_profile`), số lượng `numeric(20,4)`.
@@ -21,11 +32,11 @@ Khóa chính UUIDv7 (`Entity`), cột kiểm toán và `xmin` theo `AuditableEnt
 | Bảng | Cột chính | Ghi chú |
 |---|---|---|
 | `voucher` | `voucher_type` varchar(30), `number` varchar(30), `voucher_date`, `posting_date`, `invoice_date` null, `partner_id` null, `description`, `status` (Draft, Posted), `payment_method` (None, Cash, Bank), `payment_cash_or_bank_id` null, `payment_amount`, `parent_voucher_id` null, `is_auto_generated`, `currency_code` varchar(3) = `VND`, `exchange_rate` numeric(18,6) = 1, `total_amount`, `posted_at`, `posted_by`, `search_text` | Duy nhất (`voucher_type`, `number`). Số lấy từ `code_sequence` (ADR-025). Chỉ mục `posting_date`, `partner_id`, `parent_voucher_id`. |
-| `voucher_line` | `voucher_id`, `line_no`, `debit_account_id`, `credit_account_id`, `amount`, `partner_id` null (đối tượng của dòng), `item_id` null, `cost_item_id` null, `department_id` null, `description`, `vat_line_id` null | Dòng là cặp đối ứng. Đối tượng bắt buộc khi một trong hai TK là TK công nợ (131, 331, 141, 334, 138, 338…). |
-| `ledger_entry` | `voucher_id`, `voucher_line_id`, `posting_date`, `side` (D, C), `account_id`, `counter_account_id` (null chỉ khi `is_opening`), `amount`, `partner_id` null, `bank_account_id` null, `currency_code`, `exchange_rate`, `is_opening`, `seq` | Chỉ ghi khi ghi sổ; bỏ ghi sổ thì xóa. Chỉ mục (`account_id`, `posting_date`), (`partner_id`, `account_id`), `voucher_id`. |
+| `voucher_line` | `voucher_id`, `line_no`, `debit_account_id`, `credit_account_id`, `debit_bank_account_id` null, `credit_bank_account_id` null, `amount`, `partner_id` null (đối tượng của dòng), `item_id` null, `cost_item_id` null, `department_id` null, `description`, `vat_line_id` null | Dòng là cặp đối ứng. Đối tượng bắt buộc khi một trong hai TK là TK công nợ (131, 331, 141, 334, 138, 338…). |
+| `ledger_entry` | `voucher_id`, `voucher_line_id`, `posting_date`, `side` (D, C), `account_id` (luôn là TK lá), `counter_account_id` (null chỉ khi `is_opening`), `amount`, `partner_id` null, `bank_account_id` null (lấy từ bên Nợ hoặc Có tương ứng của dòng), `currency_code`, `exchange_rate`, `is_opening`, `seq` | Chỉ ghi khi ghi sổ; bỏ ghi sổ thì xóa. Chỉ mục (`account_id`, `posting_date`), (`partner_id`, `account_id`), `voucher_id`. |
 | `settlement` | `partner_id`, `account_id`, `increase_entry_id`, `decrease_entry_id`, `amount` > 0, `settled_on`, `kind` (Manual, Fifo, AutoImmediate, Advance, Offset) | `increase_entry_id` là dòng làm phát sinh nợ (Nợ 131, Có 331), `decrease_entry_id` là dòng thanh toán. Ứng trước/trả trước (dư Có 131, dư Nợ 331) cũng là `decrease_entry`/`increase_entry` chưa gạch hết. Ràng buộc cùng đối tượng, cùng TK, không vượt số còn lại: kiểm ở Application và test tích hợp. |
 | `vat_line` | `voucher_id`, `direction` (Input, Output), `invoice_series`, `invoice_no`, `invoice_date`, `partner_tax_code`, `goods_amount`, `vat_rate_percent` numeric(5,2), `vat_amount`, `is_vat_amount_manual`, `is_deductible`, `filing_period_start`, `direct_rate_id` null (khối `vat_direct_rate`) | Nhiều dòng thuế suất trên một hóa đơn; tiền thuế sửa tay được khi lệch làm tròn. Thuế suất là dữ liệu người dùng nhập, không nạp sẵn. |
-| `bank_account` | `code`, `bank_id` (master), `account_no`, `account_name`, `branch`, `gl_account_id` (112x), `is_active` | TK ngân hàng của chính đơn vị (cần xác nhận, mục 5). |
+| `bank_account` | `code`, `bank_id` (master), `account_no`, `account_name`, `branch`, `gl_account_id` (TK lá dưới 112, duy nhất), `is_active` | Tài khoản ngân hàng của chính đơn vị, gắn 1-1 với một TK kế toán lá (mục 1a). |
 | `posting_role_override` | `role_code`, `account_id`, `effective_from` | Chỉ thêm dòng, không sửa (như `accounting_policy`). |
 | `voucher_history` | `voucher_id`, `at`, `by`, `action`, `summary` | Lịch sử hiển thị ở mockup Phiếu chi. |
 | `inventory_line` (đợt 4) | `voucher_id`, `item_id`, `warehouse_id`, `direction`, `quantity`, `unit_price`, `amount`, `cost_amount`, `is_cost_provisional` | Cùng bảng vật tư, kho (chưa có, làm ở đợt 4). |
@@ -45,15 +56,16 @@ Mỗi bước nhỏ: build sạch với `-warnaserror`, viết test cho quy tắ
 |---|---|---|
 | 6.1 | Domain: `Voucher`, `VoucherLine`, enum loại chứng từ, `PostingRole`, quy tắc làm tròn. | không |
 | 6.2 | Gói chế độ: tệp `posting_roles` cho ba chế độ (chủ dự án duyệt bảng map), `IPostingRoleResolver`. | không |
-| 6.3 | Migration `LedgerFoundation`: `voucher`, `voucher_line`, `ledger_entry`, `voucher_history`, `posting_role_override`; cấu hình EF; chỉ mục. | có |
+| 6.3 | Migration `LedgerFoundation`: `voucher`, `voucher_line`, `ledger_entry`, `voucher_history`, `posting_role_override`, `bank_account`; cấu hình EF; chỉ mục. | có |
 | 6.4 | Application: lưu nháp, ghi sổ, bỏ ghi sổ, xóa; đánh số qua `code_sequence`; kiểm khóa sổ, hiệu lực TK, cặp đối ứng; quyền; đăng ký `IPartnerReferenceSource` cho chứng từ. | không |
-| 6.5 | Số dư đầu kỳ: màn hình và nhập Excel cho quỹ, ngân hàng, công nợ từng hóa đơn của 131, 331 (`is_opening`). | không |
+| 6.5a | Danh mục tài khoản ngân hàng của đơn vị: màn hình, gắn TK kế toán lá, tự tạo TK con, kiểm tra TK lá (mục 1a). | không |
+| 6.5 | Số dư đầu kỳ: màn hình và nhập Excel cho quỹ, từng tài khoản ngân hàng, công nợ từng hóa đơn của 131, 331 (`is_opening`). | không |
 | 6.6 | UI khung dùng chung: lưới danh sách chứng từ, khung form (đầu phiếu, lưới dòng, bút toán xem trước, kiểm tra, lịch sử, Ctrl+S, F9). | không |
 
 ### Đợt 7. Thu chi và gạch nợ
 | Bước | Nội dung | Migration |
 |---|---|---|
-| 7.1 | Migration `SettlementAndBankAccounts`: `settlement`, `bank_account`; danh mục TK ngân hàng của đơn vị. | có |
+| 7.1 | Migration `Settlement`: bảng `settlement`. | có |
 | 7.2 | Phiếu thu, phiếu chi, báo có, báo nợ, chuyển tiền giữa hai tài khoản ngân hàng, thu chi khác. | không |
 | 7.3 | Gạch nợ: dòng nợ còn lại theo đối tượng, gạch tay trên lưới, nút gợi ý FIFO, đối trừ ứng trước và trả trước, bỏ gạch. | không |
 | 7.4 | Chứng từ bù trừ 131 và 331 cùng đối tượng (số, ngày biên bản). Chứng từ nghiệp vụ khác. | không |
@@ -79,7 +91,7 @@ Ngoại tệ và nhập khẩu (cột `currency_code`, `exchange_rate` đã ch�
 ## 5. Giả định cần chủ dự án xác nhận khi duyệt
 
 1. **Số dư đầu kỳ** lưu một bên trong `ledger_entry` (không có TK đối ứng), không dùng TK đối ứng giả. Chỉ dùng ở ngày bắt đầu hạch toán của bộ dữ liệu.
-2. **TK ngân hàng của đơn vị** là bảng mới `bank_account` gắn với TK con của 112; danh mục ngân hàng master giữ nguyên.
+2. **TK ngân hàng của đơn vị** là bảng mới `bank_account` gắn 1-1 với một TK kế toán lá dưới 112 (mục 1a); danh mục ngân hàng master giữ nguyên.
 3. **Thanh toán một phần ngay**: ô số tiền thanh toán ngay mặc định bằng tổng, sửa được; phần còn lại là nợ.
 4. **Phiếu tự sinh** (D1): không sửa riêng được số tiền, đối tượng; sửa ngày, quỹ hoặc tài khoản ngân hàng trên hóa đơn gốc rồi sinh lại. Bỏ ghi sổ hoặc xóa hóa đơn thì kéo theo phiếu.
 5. **Đánh số** theo mockup (`PC00125`): tiền tố theo loại chứng từ cộng 5 chữ số, không reset theo năm; chủ dự án đổi được nếu muốn.
