@@ -1,0 +1,157 @@
+@* "Sổ chi tiết tài khoản" (7.6): cash book (111), bank book (a bank account's own account under 112) and debt ledgers
+   (131, 331… with a partner). Balance = debit minus credit; a credit balance shows as negative. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Ledger
+@using SlineBook.Application.Opening
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<GetAccountLedgerQuery, Result<AccountLedger>> GetLedger
+@inject IShellService Shell
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@LedgerPageTexts.Title</h1>
+            <div class="sb-subtitle">@LedgerPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" Primary="true" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@LedgerPageTexts.Account" Required="true">
+            <input list="sb-lg-accounts" @bind="_accountText" @bind:after="LoadAsync" autocomplete="off" />
+        </SbFormField>
+        <SbFormField Label="@LedgerPageTexts.Partner" Hint="@LedgerPageTexts.PartnerHint">
+            <input list="sb-lg-partners" @bind="_partnerText" @bind:after="LoadAsync" autocomplete="off" />
+        </SbFormField>
+        <SbFormField Label="@LedgerPageTexts.From">
+            <SbDateInput Value="_from" ValueChanged="d => { _from = d; _ = LoadAsync(); }" />
+        </SbFormField>
+        <SbFormField Label="@LedgerPageTexts.To">
+            <SbDateInput Value="_to" ValueChanged="d => { _to = d; _ = LoadAsync(); }" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-field-error sb-pad">@_error</div>
+    }
+
+    @if (_ledger is not null)
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th style="width:110px">@LedgerPageTexts.Date</th>
+                        <th style="width:130px">@VoucherPageTexts.Number</th>
+                        <th>@VoucherPageTexts.Description</th>
+                        <th style="width:200px">@VoucherPageTexts.Partner</th>
+                        <th style="width:100px">@LedgerPageTexts.Counter</th>
+                        <th style="width:140px" class="num">@VoucherPageTexts.DebitAccount</th>
+                        <th style="width:140px" class="num">@VoucherPageTexts.CreditAccount</th>
+                        <th style="width:150px" class="num">@LedgerPageTexts.Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="sb-strong">
+                        <td colspan="7">@LedgerPageTexts.Opening</td>
+                        <td class="num">@SbFormat.Number(_ledger.OpeningBalance, 0)</td>
+                    </tr>
+                    @foreach (var r in _ledger.Rows)
+                    {
+                        <tr>
+                            <td>@r.PostingDate.ToString("dd/MM/yyyy")</td>
+                            <td class="sb-strong">@r.VoucherNumber</td>
+                            <td>@r.Description</td>
+                            <td>@r.PartnerName</td>
+                            <td>@r.CounterAccountNumber</td>
+                            <td class="num">@(r.Debit == 0m ? null : SbFormat.Number(r.Debit, 0))</td>
+                            <td class="num">@(r.Credit == 0m ? null : SbFormat.Number(r.Credit, 0))</td>
+                            <td class="num">@SbFormat.Number(r.Balance, 0)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="5">@LedgerPageTexts.Total</td>
+                        <td class="num">@SbFormat.Number(_ledger.TotalDebit, 0)</td>
+                        <td class="num">@SbFormat.Number(_ledger.TotalCredit, 0)</td>
+                        <td class="num">@SbFormat.Number(_ledger.ClosingBalance, 0)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+<datalist id="sb-lg-accounts">
+    @foreach (var a in _options.Accounts)
+    {
+        <option value="@AccountLabel(a)"></option>
+    }
+</datalist>
+<datalist id="sb-lg-partners">
+    @foreach (var p in _options.Partners)
+    {
+        <option value="@PartnerLabel(p)"></option>
+    }
+</datalist>
+
+@code {
+    private OpeningOptions _options = new([], []);
+    private AccountLedger? _ledger;
+    private string _accountText = string.Empty, _partnerText = string.Empty;
+    private string? _error;
+    private DateOnly? _from = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly? _to = DateOnly.FromDateTime(DateTime.Today);
+
+    private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
+
+    private static string PartnerLabel(OpeningPartnerOption p) => $"{p.Code} – {p.Name}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        if (options.IsFailure)
+        {
+            _error = options.Error!.Message;
+            return;
+        }
+
+        _options = options.Value;
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _ledger = null;
+        var account = _options.Accounts.FirstOrDefault(a => AccountLabel(a) == _accountText || a.Number == _accountText.Trim());
+        if (account is null || _from is null || _to is null)
+        {
+            return;
+        }
+
+        Guid? partnerId = null;
+        if (!string.IsNullOrWhiteSpace(_partnerText))
+        {
+            partnerId = _options.Partners.FirstOrDefault(p => PartnerLabel(p) == _partnerText || p.Code == _partnerText.Trim())?.Id;
+            if (partnerId is null)
+            {
+                _error = LedgerPageTexts.PartnerUnknown;
+                return;
+            }
+        }
+
+        var result = await GetLedger.HandleAsync(new GetAccountLedgerQuery(account.Id, _from.Value, _to.Value, partnerId));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _ledger = result.Value;
+    }
+}

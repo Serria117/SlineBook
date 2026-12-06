@@ -131,6 +131,12 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
+        yield return new ModuleDefinition("account-ledger", LedgerPageTexts.Title, "rep", UiText.GroupReportsSystem, typeof(AccountLedgerPage), Permissions.VoucherView,
+            ["sổ chi tiết", "sổ quỹ", "sổ tiền gửi", "sổ công nợ", "111", "112", "131", "331"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuReports,
+        };
         yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
         {
             Order = order++,

@@ -6,6 +6,7 @@ using SlineBook.Application.Banking;
 using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
+using SlineBook.Application.Ledger;
 using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
@@ -84,6 +85,7 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<ListSettlementsQuery, Result<IReadOnlyList<SettlementDto>>>, ListSettlementsHandler>();
         services.AddTransient<ICommandHandler<SettleCommand, Result<int>>, SettleHandler>();
         services.AddTransient<ICommandHandler<UnsettleCommand, Result>, UnsettleHandler>();
+        services.AddTransient<IQueryHandler<GetAccountLedgerQuery, Result<AccountLedger>>, GetAccountLedgerHandler>();
         services.AddTransient<IQueryHandler<GetOpeningTemplateQuery, Result<byte[]>>, GetOpeningTemplateHandler>();
         services.AddTransient<ICommandHandler<ReadOpeningExcelCommand, Result<OpeningImportResult>>, ReadOpeningExcelHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
