@@ -10,6 +10,7 @@ using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
+using SlineBook.Application.Settlements;
 using SlineBook.Application.Vouchers;
 using SlineBook.Regimes.Catalog;
 
@@ -79,6 +80,10 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<GetOpeningBalancesQuery, Result<OpeningBalanceSheet>>, GetOpeningBalancesHandler>();
         services.AddTransient<IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>>, GetOpeningOptionsHandler>();
         services.AddTransient<ICommandHandler<SaveOpeningBalancesCommand, Result<int>>, SaveOpeningBalancesHandler>();
+        services.AddTransient<IQueryHandler<GetOpenDebtsQuery, Result<OpenDebts>>, GetOpenDebtsHandler>();
+        services.AddTransient<IQueryHandler<ListSettlementsQuery, Result<IReadOnlyList<SettlementDto>>>, ListSettlementsHandler>();
+        services.AddTransient<ICommandHandler<SettleCommand, Result<int>>, SettleHandler>();
+        services.AddTransient<ICommandHandler<UnsettleCommand, Result>, UnsettleHandler>();
         services.AddTransient<IQueryHandler<GetOpeningTemplateQuery, Result<byte[]>>, GetOpeningTemplateHandler>();
         services.AddTransient<ICommandHandler<ReadOpeningExcelCommand, Result<OpeningImportResult>>, ReadOpeningExcelHandler>();
         services.AddTransient<ICommandHandler<SetPartnersActiveCommand, Result<int>>, SetPartnersActiveHandler>();
