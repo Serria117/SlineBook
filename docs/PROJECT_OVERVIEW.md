@@ -75,5 +75,14 @@ These apply to every task unless the owner says otherwise in that task.
    step with the code, and add new global rules to this section.
 10. **No automatic regression tests** (added 2026-12-06). Do not run regression tests (`dotnet test` or any test
     suite) on your own after a code change. Run them only when the owner specifically asks for it.
+11. **Number and date formats** (added 2026-12-06). Everywhere in the UI, in screens, grids, reports, exports and
+    messages, as well as in input fields:
+    - Numbers use the Vietnamese format: `.` groups thousands and `,` is the decimal separator (`1.039.309`,
+      `1.039.309,25`).
+    - Number inputs format as the user types (the thousands separators appear while typing and the caret stays
+      put); the value is parsed back with the same culture (vi-VN), never with the machine's current culture.
+    - Dates are always `dd/MM/yyyy`; date inputs accept and show that format only.
+    Use the shared helpers (`SbFormat` and its number/date input components) instead of ad hoc `ToString` formats.
+    Existing screens that do not follow this yet are fixed when touched.
 
 <!-- Add new global rules above this line, numbered, with the date they were added. -->
