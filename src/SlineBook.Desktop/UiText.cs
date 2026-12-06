@@ -128,4 +128,11 @@ public static class UiText
     public const string PolicyConsistencyHint = "Phương pháp hạch toán tồn kho, giá xuất kho, thuế GTGT và tỷ giá xuất chỉ đổi được từ đầu năm tài chính mới (nguyên tắc nhất quán). Các thiết lập xem và sửa ở Hệ thống › Tùy chọn.";
     public const string Tt99PeriodicHint = "TT99: theo danh mục tài khoản v2, TK 611/631 bãi bỏ nên chưa có lựa chọn kiểm kê định kỳ.";
     public const string CreateDataset = "Tạo dữ liệu";
+
+    public const string LookupTaxCode = "Lấy thông tin từ MST";
+    public const string LookingUpTaxCode = "Đang tra cứu…";
+    public const string TaxLookupNotFound = "Không tìm thấy thông tin doanh nghiệp theo mã số thuế này.";
+    public const string TaxLookupApplied = "Đã lấy thông tin doanh nghiệp từ MST.";
+    public const string TaxLookupInactiveWarning = "Đã lấy thông tin. Lưu ý trạng thái MST: {0}";
+    public const string ConfirmOverwriteFromTaxCode = "Đã có tên hoặc địa chỉ doanh nghiệp. Bạn có muốn ghi đè bằng dữ liệu tra cứu từ MST không?";
 }

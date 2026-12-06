@@ -1,0 +1,127 @@
+@* "Danh mục": hub page grouping all catalog screens into ribbon-style cards. *@
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Policies
+@inject IModuleRegistry Modules
+@inject IDatasetContext Dataset
+@inject ICurrentSession CurrentSession
+@inject IShellService Shell
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.Catalogs</h1>
+            <div class="sb-subtitle">@UiText.CatalogHubSubtitle</div>
+        </div>
+        <input class="sb-input sb-search" placeholder="@UiText.FilterCatalogs" @bind="SearchText" @bind:event="oninput" />
+    </div>
+
+    @if (_visibleGroups.Count == 0)
+    {
+        <SbEmptyState Title="@UiText.NoData" Text="@UiText.NoCatalogItemsDetail" Icon="list" />
+    }
+    else
+    {
+        <div class="sb-catalog-grid">
+            @foreach (var group in _visibleGroups)
+            {
+                <div class="sb-card sb-catalog-card">
+                    <h2>@group.Title</h2>
+                    <div class="sb-catalog-list">
+                        @foreach (var module in group.Modules)
+                        {
+                            <button type="button" class="sb-catalog-link" @onclick="() => Shell.OpenModule(module.Id)">
+                                @module.Title
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record CatalogGroupSpec(string Title, string[] ModuleIds);
+    private sealed record VisibleGroup(string Title, IReadOnlyList<ModuleDefinition> Modules);
+
+    private static readonly CatalogGroupSpec[] Groups =
+    [
+        new(UiText.CatalogGroupPartners, ["customers", "suppliers", "employees", "partner-groups"]),
+        new(UiText.CatalogGroupInventory, ["catalog-items", "catalog-warehouses", "catalog-item-groups", "catalog-units"]),
+        new(UiText.CatalogGroupAccounts, ["accounts", "catalog-transfer-accounts", "catalog-default-accounts"]),
+        new(UiText.CatalogGroupCosting, ["catalog-cost-objects", "catalog-cost-items", "catalog-projects", "catalog-project-types"]),
+        new(UiText.CatalogGroupBank, ["catalog-banks", "catalog-bank-accounts"]),
+        new(UiText.CatalogGroupOrg, ["catalog-org-units"]),
+        new(UiText.CatalogGroupAssets, ["catalog-tool-types", "catalog-asset-types"]),
+        new(UiText.CatalogGroupTax, ["catalog-excise-tax", "catalog-resource-tax"]),
+        new(UiText.CatalogGroupOther, ["catalog-payment-terms", "catalog-cashflow-items", "catalog-stat-codes", "catalog-currencies", "catalog-voucher-types"]),
+        new(UiText.CatalogGroupPayroll, ["catalog-attendance-codes", "catalog-income-tax-brackets"]),
+    ];
+
+    private string _search = string.Empty;
+    private Dictionary<string, ModuleDefinition> _visibleById = [];
+    private List<VisibleGroup> _visibleGroups = [];
+
+    protected override void OnInitialized()
+    {
+        var permissions = CurrentSession.User?.IsSystemAdmin == true
+            ? null
+            : Dataset.Session?.Permissions ?? new HashSet<string>();
+        var sectors = Dataset.Session?.Sectors ?? BusinessSector.None;
+
+        _visibleById = Modules.Visible(permissions, sectors).ToDictionary(m => m.Id);
+        RebuildGroups();
+    }
+
+    protected override void OnParametersSet() => RebuildGroups();
+
+    private void RebuildGroups()
+    {
+        var terms = ModuleRegistry.Normalize(_search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var result = new List<VisibleGroup>();
+
+        foreach (var group in Groups)
+        {
+            var groupNorm = ModuleRegistry.Normalize(group.Title);
+            var matched = new List<ModuleDefinition>();
+
+            foreach (var id in group.ModuleIds)
+            {
+                if (!_visibleById.TryGetValue(id, out var module))
+                {
+                    continue;
+                }
+
+                if (terms.Length == 0)
+                {
+                    matched.Add(module);
+                    continue;
+                }
+
+                var haystack = ModuleRegistry.Normalize(string.Join(' ', [module.Title, groupNorm, .. module.Keywords ?? []]));
+                if (terms.All(t => haystack.Contains(t, StringComparison.Ordinal)))
+                {
+                    matched.Add(module);
+                }
+            }
+
+            if (matched.Count > 0)
+            {
+                result.Add(new VisibleGroup(group.Title, matched));
+            }
+        }
+
+        _visibleGroups = result;
+    }
+
+    private string SearchText
+    {
+        get => _search;
+        set
+        {
+            _search = value;
+            RebuildGroups();
+        }
+    }
+}

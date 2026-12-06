@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Persistence;
 using SlineBook.Domain.Accounts;
+using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Master;
 using SlineBook.Domain.Partners;
@@ -36,6 +37,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<CodeSequence> CodeSequences => Set<CodeSequence>();
 
     public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
+
+    public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
 
     public Task<CodeSequence?> LockCodeSequenceAsync(string entityType, CancellationToken cancellationToken = default) =>
         CodeSequences.FromSql($"select * from code_sequence where entity_type = {entityType} for update")
@@ -213,6 +216,20 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(f => f.Name).HasMaxLength(100).IsRequired();
             b.Property(f => f.Json).HasColumnType("jsonb").IsRequired();
             b.HasIndex(f => new { f.Screen, f.Owner, f.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<CatalogItem>(b =>
+        {
+            b.ToTable("catalog_item");
+            b.ConfigureAuditable();
+            b.Property(x => x.CatalogType).HasMaxLength(CatalogItem.TypeMaxLength).IsRequired();
+            b.Property(x => x.Code).HasMaxLength(CatalogItem.CodeMaxLength).IsRequired();
+            b.Property(x => x.CodeNormalized).HasMaxLength(CatalogItem.CodeMaxLength).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(CatalogItem.NameMaxLength).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(CatalogItem.DescriptionMaxLength);
+            b.Property(x => x.SearchText).HasMaxLength(CatalogItem.SearchTextMaxLength).IsRequired();
+            b.HasIndex(x => new { x.CatalogType, x.CodeNormalized }).IsUnique();
+            b.HasIndex(x => new { x.CatalogType, x.IsActive });
         });
     }
 }

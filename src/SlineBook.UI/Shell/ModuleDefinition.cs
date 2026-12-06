@@ -28,6 +28,12 @@ public sealed record ModuleDefinition(
     /// <summary>Menu bar entry the module belongs to (Nghiệp vụ, Báo cáo, Tiện ích…).</summary>
     public string MenuGroup { get; init; } = Group;
 
+    /// <summary>Whether the module appears in the left sidebar.</summary>
+    public bool ShowInSidebar { get; init; } = true;
+
+    /// <summary>Whether the module appears in the top menu bar.</summary>
+    public bool ShowInMenu { get; init; } = true;
+
     /// <summary>
     /// The module is shown when the dataset has at least one of these business sectors; <c>None</c> = always
     /// (business-settings analysis 2026-12-05: Kho hidden for service-only businesses, Giá thành for trade/service).

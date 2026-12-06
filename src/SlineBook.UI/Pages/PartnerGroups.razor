@@ -1,4 +1,4 @@
-@* "Nhóm khách hàng, nhà cung cấp" (mockup 09): tree grid per role type, edit panel, apply-mode choice when defaults change. *@
+@* "Nhóm khách hàng, nhà cung cấp" (mockup 09): tree grid per role type, modal create/edit dialog, apply-mode choice when defaults change. *@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
 @using SlineBook.Application.Partners
@@ -28,8 +28,9 @@
             <span class="sb-toolbar-sep"></span>
             <SbToolbarButton Text="@UiText.AddGroup" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canManage)" OnClick="() => StartNew(null)" />
             <SbToolbarButton Text="@UiText.AddSubgroup" Disabled="@(!_canManage || _selected is null || _selected.Level >= PartnerGroup.MaxLevel)" OnClick="() => StartNew(_selected)" />
+            <SbToolbarButton Text="@UiText.Edit" Disabled="@(!_canManage || _selected is null)" OnClick="() => { if (_selected is not null) OpenEdit(_selected); }" />
             <SbToolbarButton Text="@(_selected?.IsActive == false ? UiText.ResumeTracking : UiText.StopTracking)" Disabled="@(!_canManage || _selected is null)" OnClick="ToggleActiveAsync" />
-            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(!_canManage || _selected is null)" OnClick="DeleteAsync" />
+            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(!_canManage || _selected is null)" OnClick="() => DeleteAsync(_selected)" />
             <span class="sb-toolbar-spacer"></span>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
         </div>
@@ -51,12 +52,13 @@
                             <th style="width:90px" class="num">@UiText.PaymentTerm</th>
                             <th style="width:140px" class="num">@UiText.CreditLimit</th>
                             <th style="width:120px">@UiText.Status</th>
+                            <th style="width:150px" class="num">@UiText.Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var row in _rows)
                         {
-                            <tr class="@(row.Group.Id == _selected?.Id ? "selected" : null)" @onclick="() => Select(row.Group)">
+                            <tr class="@(row.Group.Id == _selected?.Id ? "selected" : null)" @onclick="() => Select(row.Group)" @ondblclick="() => OpenEdit(row.Group)">
                                 <td><span style="padding-left:@((row.Group.Level - 1) * 16)px">@row.Group.Code</span></td>
                                 <td class="@(row.Group.Level == 1 ? "sb-strong" : null)">@row.Group.Name</td>
                                 <td class="num">@row.Members.ToString("N0", SbFormat.Culture)</td>
@@ -64,6 +66,12 @@
                                 <td class="num">@row.Group.DefaultPaymentTermDays</td>
                                 <td class="num">@row.Group.DefaultCreditLimit?.ToString("N0", SbFormat.Culture)</td>
                                 <td><span class="sb-badge @(row.Group.IsActive ? "sb-badge-success" : "sb-badge-muted")">@(row.Group.IsActive ? UiText.InUseStatus : UiText.Inactive)</span></td>
+                                <td class="num">
+                                    <div class="sb-row-actions" @onclick:stopPropagation="true">
+                                        <button type="button" class="sb-btn" disabled="@(!_canManage)" @onclick="() => OpenEdit(row.Group)">@UiText.Edit</button>
+                                        <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canManage)" @onclick="() => DeleteAsync(row.Group)">@UiText.Delete</button>
+                                    </div>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -72,16 +80,13 @@
             <div class="sb-muted sb-small sb-pad">@UiText.GroupLevelsHint</div>
         }
     </div>
+</div>
 
-    <aside class="sb-detail-panel">
-        @if (_form is null)
+<SbDialog @bind-IsOpen="_dialogOpen" Title="@(_form?.Id is null ? UiText.NewGroup : $"{UiText.Editing} · {_form.OriginalCode}")" Width="540px">
+    <ChildContent>
+        @if (_form is not null)
         {
-            <div class="sb-muted">@UiText.SelectGroupHint</div>
-        }
-        else
-        {
-            <section class="sb-card">
-                <div class="sb-section-header">@(_form.Id is null ? UiText.NewGroup : $"{UiText.Editing} · {_form.OriginalCode}")</div>
+            <div class="sb-form-grid">
                 <SbFormField Label="@UiText.GroupCode" Required="true">
                     <input @bind="_form.Code" @bind:event="oninput" maxlength="20" />
                 </SbFormField>
@@ -128,14 +133,14 @@
                 {
                     <div class="sb-field-error">@_formError</div>
                 }
-                <div class="sb-actions sb-mt">
-                    <button class="sb-btn" @onclick="Cancel">@UiText.Cancel</button>
-                    <button class="sb-btn sb-btn-primary" disabled="@(_saving || !_canManage)" @onclick="SaveAsync">@UiText.SaveGroup</button>
-                </div>
-            </section>
+            </div>
         }
-    </aside>
-</div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="Cancel">@UiText.Cancel</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_saving || !_canManage)" @onclick="SaveAsync">@UiText.SaveGroup</button>
+    </Footer>
+</SbDialog>
 
 <datalist id="sb-group-accounts">
     @foreach (var account in _accounts)
@@ -156,6 +161,7 @@
     private GroupDefaultsApplyMode _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
     private string? _formError;
     private bool _loading = true;
+    private bool _dialogOpen;
     private bool _saving;
     private bool _canManage;
 
@@ -252,11 +258,19 @@
         _role = role;
         _selected = null;
         _form = null;
+        _dialogOpen = false;
         await LoadAsync();
     }
 
-    private void Select(PartnerGroupDto group)
+    private void Select(PartnerGroupDto group) => _selected = group;
+
+    private void OpenEdit(PartnerGroupDto group)
     {
+        if (!_canManage)
+        {
+            return;
+        }
+
         _selected = group;
         _form = new GroupForm
         {
@@ -273,6 +287,7 @@
         _preview = null;
         _formError = null;
         _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
+        _dialogOpen = true;
     }
 
     private void StartNew(PartnerGroupDto? parent)
@@ -291,10 +306,13 @@
         };
         _preview = null;
         _formError = null;
+        _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
+        _dialogOpen = true;
     }
 
     private void Cancel()
     {
+        _dialogOpen = false;
         _form = null;
         _preview = null;
     }
@@ -329,9 +347,12 @@
             }
 
             Toasts.Show(string.Format(UiText.GroupSaved, result.Value.Code), ToastKind.Success);
+            _dialogOpen = false;
+            _form = null;
+            _preview = null;
             Events.Raise();
             await LoadAsync();
-            Select(_groups.FirstOrDefault(g => g.Id == result.Value.Id) ?? result.Value);
+            _selected = _groups.FirstOrDefault(g => g.Id == result.Value.Id) ?? result.Value;
         }
         finally
         {
@@ -356,30 +377,35 @@
         Events.Raise();
     }
 
-    private async Task DeleteAsync()
+    private async Task DeleteAsync(PartnerGroupDto? target)
     {
-        if (_selected is null || !await Shell.ConfirmAsync(string.Format(UiText.ConfirmDeleteGroup, $"{_selected.Code} – {_selected.Name}")))
+        if (target is null || !await Shell.ConfirmAsync(string.Format(UiText.ConfirmDeleteGroup, $"{target.Code} – {target.Name}")))
         {
             return;
         }
 
-        var result = await DeleteGroup.HandleAsync(new DeletePartnerGroupCommand(_selected.Id));
+        var result = await DeleteGroup.HandleAsync(new DeletePartnerGroupCommand(target.Id));
         if (result.IsFailure)
         {
             Toasts.Show(result.Error!.Message, ToastKind.Error, 6000);
             return;
         }
 
-        _selected = null;
+        if (_selected?.Id == target.Id)
+        {
+            _selected = null;
+        }
+
         _form = null;
+        _dialogOpen = false;
         Events.Raise();
     }
 
     private Task OnShortcut(Shortcut shortcut) => shortcut switch
     {
-        Shortcut.New => InvokeAsync(() => StartNew(null)),
-        Shortcut.Save when _form is not null => InvokeAsync(SaveAsync),
-        Shortcut.Escape when _form is not null => InvokeAsync(Cancel),
+        Shortcut.New when !_dialogOpen => InvokeAsync(() => StartNew(null)),
+        Shortcut.Save when _dialogOpen && _form is not null => InvokeAsync(SaveAsync),
+        Shortcut.Escape when _dialogOpen => InvokeAsync(Cancel),
         _ => Task.CompletedTask,
     };
 

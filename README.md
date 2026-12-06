@@ -99,3 +99,10 @@ docs/     brief, kiến trúc, ADR, mockup giao diện, file danh mục tài kho
 ```
 
 Không đưa mật khẩu hoặc chuỗi kết nối thật vào repo: dùng `appsettings.Development.json` (đã gitignore) hoặc user-secrets.
+
+## Tra cứu mã số thuế (Casso Open Platform)
+
+Để bật nút **Lấy thông tin từ MST** (ở hộp thoại Thêm doanh nghiệp và form Đối tượng), khai báo hai biến môi trường (Process hoặc User):
+
+- `SLINEBOOK_CASSO_APP_ID`
+- `SLINEBOOK_CASSO_APP_SECRET`

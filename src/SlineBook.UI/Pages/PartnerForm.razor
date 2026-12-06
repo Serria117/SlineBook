@@ -47,10 +47,13 @@ else if (_lookups is null)
 }
 else
 {
-    <div class="sb-split" @oninput="MarkDirty" @onchange="MarkDirty">
+    <div class="@(IsDialog ? "sb-split sb-split-dialog" : "sb-split")" @oninput="MarkDirty" @onchange="MarkDirty">
         <div class="sb-split-main sb-form-scroll">
             <div class="sb-form-head">
-                <h1>@(PartnerId is null ? UiText.NewPartner : $"{UiText.EditPartner} · {_code}")</h1>
+                @if (!IsDialog)
+                {
+                    <h1>@(PartnerId is null ? UiText.NewPartner : $"{UiText.EditPartner} · {_code}")</h1>
+                }
                 <div class="sb-segmented">
                     <button class="@(_kind == PartnerKind.Organization ? "active" : null)" @onclick="() => SetKind(PartnerKind.Organization)">@UiText.Organization</button>
                     <button class="@(_kind == PartnerKind.Individual ? "active" : null)" @onclick="() => SetKind(PartnerKind.Individual)">@UiText.Individual</button>
@@ -71,7 +74,10 @@ else
                     <SbFormField Label="@UiText.TaxCode" Error="@_taxError" Class="sb-span-2">
                         <div class="sb-input-group">
                             <input @bind="_info.TaxCode" @bind:after="CheckTaxAsync" maxlength="14" inputmode="numeric" />
-                            <button class="sb-btn" title="@(_lookups.TaxLookupAvailable ? null : UiText.TaxLookupUnavailable)" @onclick="LookupAsync">@UiText.LookupTaxCode</button>
+                            <button type="button" class="sb-btn" disabled="@(_lookingUp || string.IsNullOrWhiteSpace(_info.TaxCode))"
+                                    title="@(_lookups.TaxLookupAvailable ? null : UiText.TaxLookupUnavailable)" @onclick="LookupAsync">
+                                @(_lookingUp ? UiText.LookingUpTaxCode : UiText.LookupTaxCode)
+                            </button>
                         </div>
                     </SbFormField>
                     <SbFormField Label="@UiText.PartnerName" Required="true" Class="sb-span-2" Error="@_errors.GetValueOrDefault("name")">
@@ -314,11 +320,18 @@ else
     private int _tab;
     private bool _saving;
     private bool _canSave;
+    private bool _lookingUp;
 
     [Parameter] public Guid? PartnerId { get; set; }
 
     /// <summary>Role ticked on a new partner (the list it was opened from).</summary>
     [Parameter] public PartnerRoleType Role { get; set; } = PartnerRoleType.Customer;
+
+    [Parameter] public bool IsDialog { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public EventCallback<SavedPartner> OnSaved { get; set; }
 
     public static void OpenNew(IShellService shell, PartnerRoleType role)
     {
@@ -494,8 +507,11 @@ else
         _addresses = d.DeliveryAddresses.Select(a => new AddressRow { Address = a.Address, Recipient = a.Recipient, Phone = a.Phone, IsDefault = a.IsDefault }).ToList();
         await LoadWardsAsync();
         await CheckTaxAsync();
-        Tab.SetTitle(TitleOf(d.Code, d.Info.Name));
-        Tab.SetDirty(false);
+        if (!IsDialog)
+        {
+            Tab.SetTitle(TitleOf(d.Code, d.Info.Name));
+            Tab.SetDirty(false);
+        }
     }
 
     private async Task ResetNewAsync()
@@ -518,7 +534,10 @@ else
         _taxCheck = null;
         _tab = 0;
         await SuggestAsync();
-        Tab.SetDirty(false);
+        if (!IsDialog)
+        {
+            Tab.SetDirty(false);
+        }
     }
 
     private PartnerRoleType FirstRole => _order.Count > 0 ? _order[0] : _roles.Keys.FirstOrDefault(Role);
@@ -600,21 +619,63 @@ else
 
     private async Task LookupAsync()
     {
-        if (string.IsNullOrWhiteSpace(_info.TaxCode))
+        if (_lookingUp || string.IsNullOrWhiteSpace(_info.TaxCode))
         {
             return;
         }
 
-        var result = await LookupTaxCode.HandleAsync(new LookupTaxCodeQuery(_info.TaxCode));
-        if (result.IsFailure || result.Value is null)
+        _lookingUp = true;
+        try
         {
-            Toasts.Show(UiText.TaxLookupUnavailable, ToastKind.Warning);
-            return;
-        }
+            var result = await LookupTaxCode.HandleAsync(new LookupTaxCodeQuery(_info.TaxCode));
+            if (result.IsFailure)
+            {
+                Toasts.Show(result.Error!.Message, ToastKind.Warning, 5000);
+                return;
+            }
 
-        _info.Name = result.Value.Name;
-        _info.Address = result.Value.Address ?? _info.Address;
-        MarkDirty();
+            var info = result.Value;
+            if (info is null)
+            {
+                Toasts.Show(UiText.TaxLookupNotFound, ToastKind.Warning, 5000);
+                return;
+            }
+
+            var wouldOverwrite =
+                (!string.IsNullOrWhiteSpace(_info.Name) && !string.Equals(_info.Name.Trim(), info.Name.Trim(), StringComparison.Ordinal)) ||
+                (!string.IsNullOrWhiteSpace(_info.ShortName) && !string.IsNullOrWhiteSpace(info.ShortName) && !string.Equals(_info.ShortName.Trim(), info.ShortName.Trim(), StringComparison.Ordinal)) ||
+                (!string.IsNullOrWhiteSpace(_info.Address) && !string.IsNullOrWhiteSpace(info.Address) && !string.Equals(_info.Address.Trim(), info.Address.Trim(), StringComparison.Ordinal));
+
+            if (wouldOverwrite && !await Shell.ConfirmAsync(UiText.ConfirmOverwriteFromTaxCode, UiText.LookupTaxCode))
+            {
+                return;
+            }
+
+            _info.Name = info.Name;
+            if (!string.IsNullOrWhiteSpace(info.ShortName))
+            {
+                _info.ShortName = info.ShortName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.Address))
+            {
+                _info.Address = info.Address;
+            }
+
+            MarkDirty();
+            if (!string.IsNullOrWhiteSpace(info.Status) && !info.Status.Contains("đang hoạt động", StringComparison.OrdinalIgnoreCase))
+            {
+                Toasts.Show(string.Format(UiText.TaxLookupInactiveWarning, info.Status), ToastKind.Warning, 6000);
+            }
+            else
+            {
+                Toasts.Show(UiText.TaxLookupApplied, ToastKind.Success);
+            }
+        }
+        finally
+        {
+            _lookingUp = false;
+        }
     }
 
     private IEnumerable<PartnerGroupDto> GroupsOf(PartnerRoleType role) => role switch
@@ -682,7 +743,13 @@ else
         }
     }
 
-    private void MarkDirty() => Tab.SetDirty(true);
+    private void MarkDirty()
+    {
+        if (!IsDialog)
+        {
+            Tab.SetDirty(true);
+        }
+    }
 
     private SavePartnerCommand BuildCommand(bool confirmTax) => new(
         PartnerId,
@@ -749,31 +816,51 @@ else
             }
 
             Toasts.Show(string.Format(UiText.PartnerSaved, result.Value.Code), ToastKind.Success);
-            Tab.SetDirty(false);
-            Events.Raise();
-            var wasNew = PartnerId is null;
-            if (andNew)
+            if (!IsDialog)
             {
-                Role = FirstRole;
-                if (wasNew)
+                Tab.SetDirty(false);
+            }
+
+            Events.Raise();
+            if (IsDialog)
+            {
+                await OnSaved.InvokeAsync(result.Value);
+                if (andNew)
                 {
+                    Role = FirstRole;
                     await ResetNewAsync();
                 }
                 else
                 {
-                    OpenNew(Shell, Role);
-                    await LoadAsync(result.Value.Id);
+                    await OnClose.InvokeAsync();
                 }
-            }
-            else if (wasNew)
-            {
-                // Re-open as "partner:{id}" so the lists find this partner's tab later.
-                OpenExisting(Shell, result.Value.Id, result.Value.Code, _info.Name);
-                await Tab.CloseAsync();
             }
             else
             {
-                await LoadAsync(result.Value.Id);
+                var wasNew = PartnerId is null;
+                if (andNew)
+                {
+                    Role = FirstRole;
+                    if (wasNew)
+                    {
+                        await ResetNewAsync();
+                    }
+                    else
+                    {
+                        OpenNew(Shell, Role);
+                        await LoadAsync(result.Value.Id);
+                    }
+                }
+                else if (wasNew)
+                {
+                    // Re-open as "partner:{id}" so the lists find this partner's tab later.
+                    OpenExisting(Shell, result.Value.Id, result.Value.Code, _info.Name);
+                    await Tab.CloseAsync();
+                }
+                else
+                {
+                    await LoadAsync(result.Value.Id);
+                }
             }
         }
         finally
@@ -782,12 +869,13 @@ else
         }
     }
 
-    private Task CloseAsync() => Tab.CloseAsync();
+    private Task CloseAsync() => IsDialog ? OnClose.InvokeAsync() : Tab.CloseAsync();
 
     private Task OnShortcut(Shortcut shortcut) => shortcut switch
     {
         Shortcut.Save => InvokeAsync(() => SaveAsync(false)),
         Shortcut.New => InvokeAsync(() => SaveAsync(true)),
+        Shortcut.Escape when IsDialog => InvokeAsync(CloseAsync),
         _ => Task.CompletedTask,
     };
 

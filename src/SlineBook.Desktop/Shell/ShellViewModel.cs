@@ -112,13 +112,13 @@ public sealed partial class ShellViewModel : ObservableObject
         _allItems = _modules.Visible(_shell.Permissions, session.Sectors).Select(m => new NavItem(m)).ToList();
 
         NavGroups.Clear();
-        foreach (var group in _allItems.GroupBy(i => i.Module.Group))
+        foreach (var group in _allItems.Where(i => i.Module.ShowInSidebar).GroupBy(i => i.Module.Group))
         {
             NavGroups.Add(new NavGroup(group.Key, group.ToList()));
         }
 
         MenuGroups.Clear();
-        foreach (var group in _allItems.GroupBy(i => i.Module.MenuGroup))
+        foreach (var group in _allItems.Where(i => i.Module.ShowInMenu).GroupBy(i => i.Module.MenuGroup))
         {
             MenuGroups.Add(new MenuGroup(group.Key, group.ToList()));
         }

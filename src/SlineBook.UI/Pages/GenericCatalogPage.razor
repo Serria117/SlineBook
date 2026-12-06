@@ -1,0 +1,352 @@
+@* Generic CRUD screen for catalogs backed by dataset table catalog_item. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.Security
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListHandler
+@inject ICommandHandler<CreateCatalogItemCommand, Result<CatalogItemDto>> CreateHandler
+@inject ICommandHandler<UpdateCatalogItemCommand, Result<CatalogItemDto>> UpdateHandler
+@inject ICommandHandler<DeleteCatalogItemCommand, Result> DeleteHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+@inject ShortcutService Shortcuts
+@implements IDisposable
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@Title</h1>
+            <div class="sb-subtitle">@_rows.Count @UiText.CatalogItemUnit</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.AddNew" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canManage)" OnClick="OpenCreate" />
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@UiText.SearchCatalogItems" value="@_search" @oninput="OnSearchAsync" />
+        <label class="sb-check">
+            <input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" />
+            @UiText.ShowInactive
+        </label>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_rows.Count == 0 && string.IsNullOrWhiteSpace(_search))
+    {
+        <SbEmptyState Title="@UiText.NoCatalogItems" Text="@UiText.NoCatalogItemsDetail" Icon="list" />
+    }
+    else
+    {
+        <SbDataGrid @ref="_grid" TItem="CatalogItemDto" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected"
+                    DefaultSortKey="code" OnRowDoubleClick="OpenView" Height="calc(100vh - 190px)">
+            <Columns>
+                <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Code" SortKey="code" Value="x => x.Code" Width="160px">
+                    <Template>
+                        <span class="sb-strong @(context.IsActive ? null : "sb-inactive")">@context.Code</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Name" SortKey="name" Value="x => x.Name">
+                    <Template>
+                        <span class="@(context.IsActive ? null : "sb-inactive")" title="@context.Name">@context.Name</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Description" Value="x => x.Description" />
+                <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Status" Width="140px">
+                    <Template>
+                        <span class="sb-badge @(context.IsActive ? "sb-badge-success" : "sb-badge-muted")">
+                            @(context.IsActive ? UiText.InUseStatus : UiText.Inactive)
+                        </span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Actions" Width="210px" Align="ColumnAlign.Right">
+                    <Template>
+                        <div class="sb-row-actions" @onclick:stopPropagation="true">
+                            <button type="button" class="sb-btn" @onclick="() => OpenView(context)">@UiText.View</button>
+                            <button type="button" class="sb-btn" disabled="@(!_canManage)" @onclick="() => OpenEdit(context)">@UiText.Edit</button>
+                            <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canManage)" @onclick="() => DeleteAsync(context)">@UiText.Delete</button>
+                        </div>
+                    </Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_dialogOpen" Title="@DialogTitle" Width="520px">
+    <ChildContent>
+        <div class="sb-form-grid">
+            <SbFormField Label="@UiText.Code" Required="@(_mode != DialogMode.View)">
+                <input @bind="_formCode" @bind:event="oninput" maxlength="50" readonly="@(_mode == DialogMode.View)" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Name" Required="@(_mode != DialogMode.View)">
+                <input @bind="_formName" @bind:event="oninput" maxlength="255" readonly="@(_mode == DialogMode.View)" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Description">
+                <textarea @bind="_formDescription" @bind:event="oninput" maxlength="1000" readonly="@(_mode == DialogMode.View)"></textarea>
+            </SbFormField>
+            @if (_mode == DialogMode.Edit)
+            {
+                <label class="sb-check" style="margin-left:0">
+                    <input type="checkbox" @bind="_formIsActive" />
+                    @UiText.InUseStatus
+                </label>
+            }
+            else if (_mode == DialogMode.View && _editing is not null)
+            {
+                <div class="sb-field-hint">
+                    <span class="sb-badge @(_editing.IsActive ? "sb-badge-success" : "sb-badge-muted")">
+                        @(_editing.IsActive ? UiText.InUseStatus : UiText.Inactive)
+                    </span>
+                    <span style="margin-left:8px">
+                        @string.Format(UiText.CreatedInfo, _editing.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture), _editing.CreatedBy ?? "—")
+                    </span>
+                    @if (_editing.UpdatedAt is { } updatedAt)
+                    {
+                        <span> · @string.Format(UiText.UpdatedInfo, updatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture), _editing.UpdatedBy ?? "—")</span>
+                    }
+                </div>
+            }
+            @if (_formError is not null)
+            {
+                <div class="sb-field-error">@_formError</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (_mode == DialogMode.View)
+        {
+            @if (_canManage && _editing is not null)
+            {
+                <button type="button" class="sb-btn" @onclick="() => SwitchToEdit()">@UiText.Edit</button>
+            }
+            <button type="button" class="sb-btn sb-btn-primary" @onclick="() => _dialogOpen = false">@UiText.Close</button>
+        }
+        else
+        {
+            <button type="button" class="sb-btn" @onclick="() => _dialogOpen = false">@UiText.Cancel</button>
+            <button type="button" class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+        }
+    </Footer>
+</SbDialog>
+
+@code {
+    private enum DialogMode { View, Create, Edit }
+
+    [Parameter, EditorRequired] public string CatalogType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    private SbDataGrid<CatalogItemDto>? _grid;
+    private List<CatalogItemDto> _rows = [];
+    private CatalogItemDto? _selected;
+    private CatalogItemDto? _editing;
+    private string _search = string.Empty;
+    private bool _showInactive = true;
+    private bool _loading = true;
+    private bool _canManage;
+    private string? _error;
+
+    private bool _dialogOpen;
+    private DialogMode _mode;
+    private bool _saving;
+    private string _formCode = string.Empty;
+    private string _formName = string.Empty;
+    private string? _formDescription;
+    private bool _formIsActive = true;
+    private string? _formError;
+
+    private string DialogTitle => _mode switch
+    {
+        DialogMode.View => UiText.ViewRecord,
+        DialogMode.Edit => UiText.EditRecord,
+        _ => UiText.NewRecord,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.CatalogManage) is null;
+        Shortcuts.Pressed += OnShortcut;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await ListHandler.HandleAsync(new ListCatalogItemsQuery(CatalogType, _search, _showInactive));
+        _loading = false;
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _rows = result.Value.ToList();
+        _selected = _selected is null ? null : _rows.FirstOrDefault(x => x.Id == _selected.Id);
+        StateHasChanged();
+        if (_grid is not null)
+        {
+            await _grid.RefreshAsync();
+        }
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        return LoadAsync();
+    }
+
+    private Task ToggleInactiveAsync(ChangeEventArgs e)
+    {
+        _showInactive = e.Value is true;
+        return LoadAsync();
+    }
+
+    private void OpenCreate()
+    {
+        if (!_canManage)
+        {
+            return;
+        }
+
+        _mode = DialogMode.Create;
+        _editing = null;
+        _formCode = string.Empty;
+        _formName = string.Empty;
+        _formDescription = null;
+        _formIsActive = true;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void OpenView(CatalogItemDto item)
+    {
+        _selected = item;
+        _editing = item;
+        _mode = DialogMode.View;
+        _formCode = item.Code;
+        _formName = item.Name;
+        _formDescription = item.Description;
+        _formIsActive = item.IsActive;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void OpenEdit(CatalogItemDto item)
+    {
+        if (!_canManage)
+        {
+            return;
+        }
+
+        _selected = item;
+        _editing = item;
+        _mode = DialogMode.Edit;
+        _formCode = item.Code;
+        _formName = item.Name;
+        _formDescription = item.Description;
+        _formIsActive = item.IsActive;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void SwitchToEdit()
+    {
+        if (_canManage && _editing is not null)
+        {
+            _mode = DialogMode.Edit;
+            _formError = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var result = _mode == DialogMode.Create
+                ? await CreateHandler.HandleAsync(new CreateCatalogItemCommand(CatalogType, _formCode, _formName, _formDescription))
+                : await UpdateHandler.HandleAsync(new UpdateCatalogItemCommand(_editing!.Id, _formCode, _formName, _formDescription, _formIsActive, _editing.RowVersion));
+
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            _dialogOpen = false;
+            _selected = result.Value;
+            Toasts.Show(
+                _mode == DialogMode.Create
+                    ? string.Format(UiText.CatalogItemCreated, result.Value.Code)
+                    : UiText.Saved,
+                ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(CatalogItemDto item)
+    {
+        if (!_canManage)
+        {
+            return;
+        }
+
+        var confirmed = await Shell.ConfirmAsync(string.Format(UiText.ConfirmDeleteCatalogItem, item.Name), Title);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteCatalogItemCommand(item.Id));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        if (_selected?.Id == item.Id)
+        {
+            _selected = null;
+        }
+
+        Toasts.Show(string.Format(UiText.CatalogItemDeleted, item.Code), ToastKind.Success);
+        await LoadAsync();
+    }
+
+    private Task OnShortcut(Shortcut shortcut)
+    {
+        if (shortcut == Shortcut.New && !_dialogOpen && _canManage)
+        {
+            OpenCreate();
+        }
+        else if (shortcut == Shortcut.Escape && _dialogOpen)
+        {
+            _dialogOpen = false;
+        }
+        else if (shortcut == Shortcut.Save && _dialogOpen && _mode != DialogMode.View)
+        {
+            return InvokeAsync(SaveAsync);
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+}

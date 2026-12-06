@@ -101,4 +101,29 @@ public class ModuleRegistryTests
         registry.Search("nha cung cap", permissions: null)[0].Id.ShouldBe("suppliers");
         registry.Search("nhom kh", permissions: null).Select(m => m.Id).ShouldContain("partner-groups");
     }
+
+    [Fact]
+    public void Catalog_hub_is_in_reports_and_system_while_child_catalogs_stay_searchable()
+    {
+        var registry = Registry();
+
+        var catalogsHub = registry.Find("catalogs");
+        catalogsHub.ShouldNotBeNull();
+        catalogsHub.Group.ShouldBe(UiText.GroupReportsSystem);
+        catalogsHub.ShowInSidebar.ShouldBeTrue();
+        catalogsHub.ShowInMenu.ShouldBeTrue();
+
+        foreach (var id in new[] { "customers", "accounts", "catalog-warehouses" })
+        {
+            var module = registry.Find(id);
+            module.ShouldNotBeNull();
+            module.ShowInSidebar.ShouldBeFalse();
+            module.ShowInMenu.ShouldBeFalse();
+        }
+
+        registry.Search("khach hang", permissions: null).Select(m => m.Id).ShouldContain("customers");
+        registry.Search("tai khoan", permissions: null).Select(m => m.Id).ShouldContain("accounts");
+        registry.Search("kho", permissions: null, sectors: BusinessSector.Trade).Select(m => m.Id).ShouldContain("catalog-warehouses");
+        registry.Search("kho", permissions: null, sectors: BusinessSector.Service).Select(m => m.Id).ShouldNotContain("catalog-warehouses");
+    }
 }

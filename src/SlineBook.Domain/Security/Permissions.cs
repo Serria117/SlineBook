@@ -19,6 +19,9 @@ public static class Permissions
     public const string AccountManage = "Account.Manage";
     public const string PolicyChange = "Policy.Change";
 
+    public const string CatalogView = "Catalog.View";
+    public const string CatalogManage = "Catalog.Manage";
+
     public const string DatasetCreate = "Dataset.Create";
     public const string DatasetUpgrade = "Dataset.Upgrade";
     public const string PeriodUnlock = "Period.Unlock";
@@ -29,6 +32,7 @@ public static class Permissions
         PartnerView, PartnerCreate, PartnerUpdate, PartnerDeactivate, PartnerDelete,
         PartnerImport, PartnerExport, PartnerGroupManage,
         AccountView, AccountManage, PolicyChange,
+        CatalogView, CatalogManage,
         DatasetCreate, DatasetUpgrade, PeriodUnlock, UserManage,
     ];
 }

@@ -55,7 +55,7 @@ P1 có `schema_info` và `period_lock` (ngày khóa sổ, một dòng). P3 thêm
 | `accounting_policy` | Chính sách kế toán có hiệu lực theo ngày: (loại, giá trị, hiệu lực từ). Giá trị đang áp dụng tại ngày D là dòng có `effective_from` ≤ D mới nhất |
 | `vat_direct_rate` | Danh mục tỷ lệ % GTGT trực tiếp theo nhóm ngành nghề/nghiệp vụ do người dùng khai báo; không nạp sẵn |
 
-Danh mục đối tượng thêm ở P4.
+Danh mục đối tượng thêm ở P4. Sau P5, bổ sung `catalog_item` (`CatalogType`, `Code`, `CodeNormalized`, `Name`, `Description`, `IsActive`, `SearchText`) cho các danh mục dùng chung chưa có bảng chuyên biệt.
 
 ### 3.3 Tạo bộ dữ liệu
 
@@ -105,7 +105,7 @@ Sidebar và menu lọc phân hệ theo lĩnh vực: Kho cho Thương mại/Sản
 
 ### 6.2 Module registry
 
-`SlineBook.UI.Shell.ModuleDefinition` (id, tiêu đề, icon, nhóm sidebar, nhóm menu, component gốc, quyền cần có, từ khóa tìm kiếm). `IModuleRegistry` lọc theo quyền (quản trị hệ thống thấy hết) và tìm kiếm không phân biệt hoa thường, không dấu ("tien mat" khớp "Tiền mặt"; từ khóa gồm cả số hiệu tài khoản như 111, 331). Các phân hệ chưa làm mở trang "Đang phát triển".
+`SlineBook.UI.Shell.ModuleDefinition` (id, tiêu đề, icon, nhóm sidebar, nhóm menu, cờ `ShowInSidebar`/`ShowInMenu`, component gốc, quyền cần có, từ khóa tìm kiếm). `IModuleRegistry` lọc theo quyền (quản trị hệ thống thấy hết) và tìm kiếm không phân biệt hoa thường, không dấu ("tien mat" khớp "Tiền mặt"; từ khóa gồm cả số hiệu tài khoản như 111, 331). Sidebar và menu chỉ hiện mục có `ShowInSidebar`/`ShowInMenu` = true; mục **Danh mục** nằm trong nhóm "Báo cáo & hệ thống" và mở `CatalogHub` (nhóm thẻ theo lĩnh vực, mở từng màn hình danh mục riêng hoặc `GenericCatalogPage` dùng `catalog_item`, vẫn tìm được qua Ctrl+K). Các phân hệ chưa làm mở trang "Đang phát triển".
 
 ### 6.3 Tab và scope
 
@@ -146,14 +146,14 @@ Giá trị hiệu lực = giá trị riêng ?? mặc định của nhóm ?? mặ
 
 - **Sinh mã:** form gợi ý mã kế tiếp theo vai trò được tích đầu tiên. Người dùng không sửa mã thì số được lấy trong transaction lúc lưu (`SELECT … FOR UPDATE` trên `code_sequence`), nên lưu đồng thời không trùng số. Mã gõ tay đúng mẫu tiền tố thì đẩy số tiếp theo qua nó; trùng thì báo kèm mã gợi ý mới.
 - **Khóa mã:** `IPartnerUsageChecker` cộng số tham chiếu từ mọi `IPartnerReferenceSource` đã đăng ký. Mỗi phân hệ chứng từ sau này đăng ký nguồn của mình; P4 chưa có nguồn nào. Có tham chiếu thì không đổi mã, không xóa, chỉ ngừng theo dõi. Gộp đối tượng gọi `ReassignAsync` của từng nguồn rồi ngừng theo dõi đối tượng bị gộp.
-- **MST:** chỉ kiểm tra định dạng; hàm số kiểm tra (`TaxCodeChecksum`) có sẵn nhưng chưa nối vào validate (ADR-028). Trùng MST chỉ cảnh báo, người dùng xác nhận thì vẫn lưu. `ITaxCodeLookupService` mới là bản stub.
+- **MST:** chỉ kiểm tra định dạng; hàm số kiểm tra (`TaxCodeChecksum`) có sẵn nhưng chưa nối vào validate (ADR-028). Trùng MST chỉ cảnh báo, người dùng xác nhận thì vẫn lưu. `ITaxCodeLookupService` được triển khai bởi `CassoTaxCodeLookupService` (gọi API Casso Open Platform `open.casso.vn`, đọc `SLINEBOOK_CASSO_APP_ID` / `SLINEBOOK_CASSO_APP_SECRET` từ biến môi trường, xem ADR-031) và gắn trên cả form đối tượng lẫn hộp thoại thêm doanh nghiệp.
 - **TK công nợ** phải có và đang sử dụng trong hệ thống tài khoản của bộ dữ liệu.
 - **Đổi mặc định của nhóm:** "Chỉ áp dụng cho đối tượng mới" chép giá trị cũ vào các đối tượng đang kế thừa trước khi đổi; "Cập nhật cả N đối tượng" chỉ đổi nhóm.
 - **Danh mục dùng chung** (đơn vị hành chính, ngân hàng) ở master, nạp từ hai file JSON chủ dự án cung cấp trong `docs/` (nhúng vào app, tự nạp khi bảng trống; DevTool `import-admin-units`, `import-banks` nạp file mới). Ngân hàng không có trong danh mục vẫn gõ tên tự do được.
 
 ### 7.3 Màn hình
 
-Khách hàng, Nhà cung cấp, Nhân viên dùng chung `PartnerList` (lọc theo vai trò): cây nhóm kèm số lượng, bộ lọc đã lưu, lưới phân trang phía server, thẻ tóm tắt bên phải (ẩn khi cửa sổ hẹp). Form đối tượng mở trong tab `partner:{id}`. Nhóm KH/NCC có panel sửa và hộp chọn cách áp dụng. Nhập/xuất Excel dùng một mẫu cột; nhập có chạy thử, báo lỗi từng dòng và file báo cáo lỗi; còn lỗi thì không ghi dòng nào. Các tab nghe `PartnerEvents` để tự tải lại khi danh mục đổi ở tab khác.
+Khách hàng, Nhà cung cấp, Nhân viên dùng chung `PartnerList` (lọc theo vai trò): lưới phân trang phía server, thẻ tóm tắt bên phải (ẩn khi cửa sổ hẹp). Thêm/sửa đối tượng (`PartnerForm`) và thêm/sửa nhóm KH/NCC (`PartnerGroups`) mở trong hộp thoại modal (`SbDialog`) trên cùng trang danh sách. Nhập/xuất Excel dùng một mẫu cột; nhập có chạy thử, báo lỗi từng dòng và file báo cáo lỗi; còn lỗi thì không ghi dòng nào. Các tab nghe `PartnerEvents` để tự tải lại khi danh mục đổi ở tab khác.
 
 ## 8. Phân quyền
 

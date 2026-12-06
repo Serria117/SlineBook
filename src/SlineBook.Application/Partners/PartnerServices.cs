@@ -1,3 +1,4 @@
+using SlineBook.Application.Common;
 using SlineBook.Application.Persistence;
 using SlineBook.Domain.TaxCodes;
 
@@ -39,22 +40,28 @@ public sealed class PartnerUsageChecker(IEnumerable<IPartnerReferenceSource> sou
 }
 
 /// <summary>Information about a business found from its tax code.</summary>
-public sealed record TaxCodeInfo(string TaxCode, string Name, string? Address, string? Status);
+public sealed record TaxCodeInfo(
+    string TaxCode,
+    string Name,
+    string? Address,
+    string? Status,
+    string? ShortName = null,
+    string? TaxDepartment = null);
 
-/// <summary>Looks up a business by tax code. P4 ships a stub only (no external service is called).</summary>
+/// <summary>Looks up a business by tax code.</summary>
 public interface ITaxCodeLookupService
 {
     bool IsAvailable { get; }
 
-    Task<TaxCodeInfo?> LookupAsync(string taxCode, CancellationToken cancellationToken = default);
+    Task<Result<TaxCodeInfo?>> LookupAsync(string taxCode, CancellationToken cancellationToken = default);
 }
 
 public sealed class StubTaxCodeLookupService : ITaxCodeLookupService
 {
     public bool IsAvailable => false;
 
-    public Task<TaxCodeInfo?> LookupAsync(string taxCode, CancellationToken cancellationToken = default) =>
-        Task.FromResult<TaxCodeInfo?>(null);
+    public Task<Result<TaxCodeInfo?>> LookupAsync(string taxCode, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure<TaxCodeInfo?>(new Error("tax_lookup.unconfigured", AppMessages.TaxLookupNotConfigured)));
 }
 
 /// <summary>

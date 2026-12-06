@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Accounts;
 using SlineBook.Application.Auth;
+using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
 using SlineBook.Application.Partners;
@@ -75,6 +76,12 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<ExportPartnersQuery, Result<byte[]>>, ExportPartnersHandler>();
         services.AddTransient<IQueryHandler<GetPartnerTemplateQuery, Result<byte[]>>, GetPartnerTemplateHandler>();
         services.AddTransient<ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>>, ImportPartnersHandler>();
+
+        // Generic catalogs.
+        services.AddTransient<IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>>, ListCatalogItemsHandler>();
+        services.AddTransient<ICommandHandler<CreateCatalogItemCommand, Result<CatalogItemDto>>, CreateCatalogItemHandler>();
+        services.AddTransient<ICommandHandler<UpdateCatalogItemCommand, Result<CatalogItemDto>>, UpdateCatalogItemHandler>();
+        services.AddTransient<ICommandHandler<DeleteCatalogItemCommand, Result>, DeleteCatalogItemHandler>();
 
         return services;
     }

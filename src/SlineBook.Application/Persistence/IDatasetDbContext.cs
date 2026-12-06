@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Domain.Accounts;
+using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
@@ -31,6 +32,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
     DbSet<CodeSequence> CodeSequences { get; }
 
     DbSet<SavedFilter> SavedFilters { get; }
+
+    DbSet<CatalogItem> CatalogItems { get; }
 
     /// <summary>Transactions (code numbering, group default changes).</summary>
     Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }

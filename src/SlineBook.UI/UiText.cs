@@ -181,7 +181,12 @@ public static class UiText
     public const string PartnerName = "Tên đối tượng";
     public const string ShortName = "Tên viết tắt";
     public const string LookupTaxCode = "Lấy thông tin từ MST";
-    public const string TaxLookupUnavailable = "Chưa kết nối dịch vụ tra cứu mã số thuế.";
+    public const string LookingUpTaxCode = "Đang tra cứu…";
+    public const string TaxLookupUnavailable = "Chưa cấu hình biến môi trường SLINEBOOK_CASSO_APP_ID và SLINEBOOK_CASSO_APP_SECRET.";
+    public const string TaxLookupNotFound = "Không tìm thấy thông tin doanh nghiệp theo mã số thuế này.";
+    public const string TaxLookupApplied = "Đã lấy thông tin doanh nghiệp từ MST.";
+    public const string TaxLookupInactiveWarning = "Đã lấy thông tin. Lưu ý trạng thái MST: {0}";
+    public const string ConfirmOverwriteFromTaxCode = "Biểu mẫu đã có thông tin (tên/địa chỉ). Bạn có muốn ghi đè bằng dữ liệu tra cứu từ MST không?";
     public const string BudgetUnitCode = "Mã ĐVQHNS";
     public const string Address = "Địa chỉ (theo đăng ký thuế)";
     public const string Province = "Tỉnh/Thành phố";
@@ -259,4 +264,58 @@ public static class UiText
     public const string Padding = "Số chữ số";
     public const string NextNumber = "Số tiếp theo";
     public const string Example = "Ví dụ";
+
+    // Catalogs hub & generic catalog CRUD
+    public const string CatalogHubSubtitle = "Quản lý toàn bộ danh mục dùng chung theo từng nhóm nghiệp vụ";
+    public const string FilterCatalogs = "Tìm nhanh danh mục…";
+    public const string CatalogGroupPartners = "Đối tượng";
+    public const string CatalogGroupInventory = "Vật tư hàng hóa";
+    public const string CatalogGroupAccounts = "Tài khoản";
+    public const string CatalogGroupCosting = "Chi phí";
+    public const string CatalogGroupBank = "Ngân hàng";
+    public const string CatalogGroupOrg = "Chi nhánh, phòng ban";
+    public const string CatalogGroupAssets = "Tài sản";
+    public const string CatalogGroupTax = "Thuế";
+    public const string CatalogGroupOther = "Khác";
+    public const string CatalogGroupPayroll = "Tiền lương";
+
+    public const string CatalogItems = "Vật tư hàng hóa";
+    public const string CatalogWarehouses = "Kho";
+    public const string CatalogItemGroups = "Nhóm vật tư, hàng hóa, dịch vụ";
+    public const string CatalogUnits = "Đơn vị tính";
+    public const string CatalogTransferAccounts = "Tài khoản kết chuyển";
+    public const string CatalogDefaultAccounts = "Tài khoản ngầm định";
+    public const string CatalogCostObjects = "Đối tượng tập hợp chi phí";
+    public const string CatalogCostItems = "Khoản mục chi phí";
+    public const string CatalogProjects = "Công trình";
+    public const string CatalogProjectTypes = "Loại công trình";
+    public const string CatalogBanks = "Ngân hàng";
+    public const string CatalogBankAccounts = "Tài khoản ngân hàng";
+    public const string CatalogOrgUnits = "Cơ cấu tổ chức";
+    public const string CatalogToolTypes = "Loại công cụ dụng cụ";
+    public const string CatalogAssetTypes = "Loại tài sản cố định";
+    public const string CatalogExciseTax = "Biểu thuế tiêu thụ đặc biệt";
+    public const string CatalogResourceTax = "Biểu thuế tài nguyên";
+    public const string CatalogPaymentTerms = "Điều khoản thanh toán";
+    public const string CatalogCashflowItems = "Mục thu/chi";
+    public const string CatalogStatCodes = "Mã thống kê";
+    public const string CatalogCurrencies = "Loại tiền";
+    public const string CatalogVoucherTypes = "Loại chứng từ";
+    public const string CatalogAttendanceCodes = "Ký hiệu chấm công";
+    public const string CatalogIncomeTaxBrackets = "Biểu tính thuế thu nhập";
+
+    public const string AddNew = "+ Thêm mới";
+    public const string View = "Xem";
+    public const string Description = "Mô tả";
+    public const string Actions = "Thao tác";
+    public const string ConfirmDeleteCatalogItem = "Xóa bản ghi \"{0}\"? Không khôi phục được.";
+    public const string CatalogItemCreated = "Đã thêm {0}.";
+    public const string CatalogItemDeleted = "Đã xóa {0}.";
+    public const string SearchCatalogItems = "Tìm theo mã, tên, mô tả…";
+    public const string NoCatalogItems = "Chưa có dữ liệu";
+    public const string NoCatalogItemsDetail = "Bấm \"+ Thêm mới\" để tạo bản ghi đầu tiên.";
+    public const string ViewRecord = "Xem chi tiết";
+    public const string EditRecord = "Sửa bản ghi";
+    public const string NewRecord = "Thêm bản ghi mới";
+    public const string CatalogItemUnit = "bản ghi";
 }

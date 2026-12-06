@@ -65,12 +65,15 @@ These apply to every task unless the owner says otherwise in that task.
 6. **Secrets.** Never commit or print passwords, connection strings or real company data. `login.json`,
    `appsettings.Development.json` and similar files stay git-ignored. Read `SLINEBOOK_TEST_PG` from the Windows
    User environment; mask `Password=` in any output.
-7. **Quality gate.** Before a commit: `dotnet build SlineBook.sln -c Release -warnaserror` is clean and
-   `dotnet test --solution SlineBook.sln` is green (integration tests need `SLINEBOOK_TEST_PG`).
-   Business rules required by the brief get tests.
+7. **Quality gate.** Before a commit: `dotnet build SlineBook.sln -c Release -warnaserror` is clean. When the
+   owner asks to commit, ask whether to run the tests (`dotnet test --solution SlineBook.sln`; integration tests
+   need `SLINEBOOK_TEST_PG`) or to skip them, and follow that choice; it is final, so do not re-ask or override it.
+   If tests are run, they must be green before committing. Business rules required by the brief get tests.
 8. **Git.** Phase work is committed and pushed directly to `main` (ADR-009). Commit messages describe the change;
    never commit generated build output (`bin/`, `obj/`, `artifacts/`, `TestResults/`).
 9. **Documentation.** Record non-obvious choices as ADRs in DECISIONS.md, keep ARCHITECTURE.md and README.md in
    step with the code, and add new global rules to this section.
+10. **No automatic regression tests** (added 2026-12-06). Do not run regression tests (`dotnet test` or any test
+    suite) on your own after a code change. Run them only when the owner specifically asks for it.
 
 <!-- Add new global rules above this line, numbered, with the date they were added. -->

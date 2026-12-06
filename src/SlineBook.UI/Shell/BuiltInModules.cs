@@ -49,6 +49,23 @@ public static class BuiltInModules
             {
                 Order = order++,
                 MenuGroup = UiText.MenuUtilities,
+                ShowInSidebar = false,
+                ShowInMenu = false,
+            };
+
+        ModuleDefinition GenericCatalog(string id, string catalogType, string title, string icon, string[] keywords, BusinessSector sectors = BusinessSector.None) =>
+            new(id, title, icon, UiText.GroupCatalogs, typeof(GenericCatalogPage), Permissions.CatalogView, keywords,
+                new Dictionary<string, object?>
+                {
+                    [nameof(GenericCatalogPage.CatalogType)] = catalogType,
+                    [nameof(GenericCatalogPage.Title)] = title,
+                })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuUtilities,
+                ShowInSidebar = false,
+                ShowInMenu = false,
+                Sectors = sectors,
             };
 
         yield return PartnerList("customers", UiText.Customers, "users", PartnerRoleType.Customer, ["khách hàng", "kh", "131", "đối tượng", "danh mục"]);
@@ -58,13 +75,23 @@ public static class BuiltInModules
         {
             Order = order++,
             MenuGroup = UiText.MenuUtilities,
+            ShowInSidebar = false,
+            ShowInMenu = false,
             Keywords = ["nhóm khách hàng", "nhóm nhà cung cấp", "nhóm kh", "nhóm ncc", "danh mục"],
         };
         yield return Pending("reports", UiText.Reports, "rep", UiText.GroupReportsSystem, UiText.MenuReports) with { Keywords = ["bctc", "cân đối"] };
-        yield return new ModuleDefinition("accounts", UiText.ChartOfAccounts, "sum", UiText.GroupReportsSystem, typeof(ChartOfAccounts), Permissions.AccountView)
+        yield return new ModuleDefinition("catalogs", UiText.Catalogs, "list", UiText.GroupReportsSystem, typeof(CatalogHub))
         {
             Order = order++,
             MenuGroup = UiText.MenuUtilities,
+            Keywords = ["danh mục", "khách hàng", "nhà cung cấp", "tài khoản", "vật tư", "kho"],
+        };
+        yield return new ModuleDefinition("accounts", UiText.ChartOfAccounts, "sum", UiText.GroupCatalogs, typeof(ChartOfAccounts), Permissions.AccountView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            ShowInSidebar = false,
+            ShowInMenu = false,
             Keywords = ["tài khoản", "hệ thống tài khoản", "danh mục", "tk", "111", "131", "331"],
         };
         yield return new ModuleDefinition("options", UiText.Options, "gear", UiText.GroupReportsSystem, typeof(BusinessOptions), Permissions.AccountView)
@@ -74,6 +101,37 @@ public static class BuiltInModules
             Keywords = ["tùy chọn", "thiết lập", "lĩnh vực", "giá xuất kho", "thuế gtgt", "khấu hao", "chính sách kế toán"],
         };
         yield return Pending("system", UiText.System, "gear", UiText.GroupReportsSystem, UiText.MenuUtilities) with { Keywords = ["chế độ kế toán", "người dùng", "phân quyền"] };
+
+        // Generic catalogs opened from Danh mục hub or Ctrl+K.
+        var inventorySectors = BusinessSector.Trade | BusinessSector.Manufacturing | BusinessSector.Construction;
+        yield return GenericCatalog("catalog-items", "items", UiText.CatalogItems, "box", ["vật tư", "hàng hóa", "dịch vụ", "danh mục"], inventorySectors);
+        yield return GenericCatalog("catalog-warehouses", "warehouses", UiText.CatalogWarehouses, "box", ["kho", "152", "156", "danh mục"], inventorySectors);
+        yield return GenericCatalog("catalog-item-groups", "item-groups", UiText.CatalogItemGroups, "folder", ["nhóm vật tư", "nhóm hàng hóa", "danh mục"], inventorySectors);
+        yield return GenericCatalog("catalog-units", "units", UiText.CatalogUnits, "list", ["đơn vị tính", "đvt", "danh mục"], inventorySectors);
+
+        yield return GenericCatalog("catalog-transfer-accounts", "transfer-accounts", UiText.CatalogTransferAccounts, "sum", ["tài khoản kết chuyển", "kết chuyển", "danh mục"]);
+        yield return GenericCatalog("catalog-default-accounts", "default-accounts", UiText.CatalogDefaultAccounts, "sum", ["tài khoản ngầm định", "ngầm định", "danh mục"]);
+
+        var costingSectors = BusinessSector.Manufacturing | BusinessSector.Construction;
+        yield return GenericCatalog("catalog-cost-objects", "cost-objects", UiText.CatalogCostObjects, "cost", ["đối tượng tập hợp chi phí", "154", "danh mục"], costingSectors);
+        yield return GenericCatalog("catalog-cost-items", "cost-items", UiText.CatalogCostItems, "cost", ["khoản mục chi phí", "chi phí", "danh mục"], costingSectors);
+        yield return GenericCatalog("catalog-projects", "projects", UiText.CatalogProjects, "cost", ["công trình", "dự án", "danh mục"], costingSectors);
+        yield return GenericCatalog("catalog-project-types", "project-types", UiText.CatalogProjectTypes, "folder", ["loại công trình", "danh mục"], costingSectors);
+
+        yield return GenericCatalog("catalog-banks", "banks", UiText.CatalogBanks, "bank", ["ngân hàng", "danh mục"]);
+        yield return GenericCatalog("catalog-bank-accounts", "bank-accounts", UiText.CatalogBankAccounts, "bank", ["tài khoản ngân hàng", "112", "danh mục"]);
+        yield return GenericCatalog("catalog-org-units", "org-units", UiText.CatalogOrgUnits, "users", ["cơ cấu tổ chức", "chi nhánh", "phòng ban", "danh mục"]);
+        yield return GenericCatalog("catalog-tool-types", "tool-types", UiText.CatalogToolTypes, "tool", ["loại công cụ dụng cụ", "ccdc", "153", "242", "danh mục"]);
+        yield return GenericCatalog("catalog-asset-types", "asset-types", UiText.CatalogAssetTypes, "asset", ["loại tài sản cố định", "tscđ", "211", "danh mục"]);
+        yield return GenericCatalog("catalog-excise-tax", "excise-tax", UiText.CatalogExciseTax, "tax", ["biểu thuế tiêu thụ đặc biệt", "ttđb", "danh mục"]);
+        yield return GenericCatalog("catalog-resource-tax", "resource-tax", UiText.CatalogResourceTax, "tax", ["biểu thuế tài nguyên", "tài nguyên", "danh mục"]);
+        yield return GenericCatalog("catalog-payment-terms", "payment-terms", UiText.CatalogPaymentTerms, "list", ["điều khoản thanh toán", "hạn nợ", "danh mục"]);
+        yield return GenericCatalog("catalog-cashflow-items", "cashflow-items", UiText.CatalogCashflowItems, "cash", ["mục thu chi", "thu chi", "danh mục"]);
+        yield return GenericCatalog("catalog-stat-codes", "stat-codes", UiText.CatalogStatCodes, "list", ["mã thống kê", "danh mục"]);
+        yield return GenericCatalog("catalog-currencies", "currencies", UiText.CatalogCurrencies, "cash", ["loại tiền", "ngoại tệ", "danh mục"]);
+        yield return GenericCatalog("catalog-voucher-types", "voucher-types", UiText.CatalogVoucherTypes, "inv", ["loại chứng từ", "chứng từ", "danh mục"]);
+        yield return GenericCatalog("catalog-attendance-codes", "attendance-codes", UiText.CatalogAttendanceCodes, "pay", ["ký hiệu chấm công", "chấm công", "danh mục"]);
+        yield return GenericCatalog("catalog-income-tax-brackets", "income-tax-brackets", UiText.CatalogIncomeTaxBrackets, "tax", ["biểu tính thuế thu nhập", "thuế tncn", "danh mục"]);
 
         if (includeDeveloperPages)
         {

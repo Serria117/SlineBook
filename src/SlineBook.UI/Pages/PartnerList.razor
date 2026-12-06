@@ -1,5 +1,4 @@
-@* "Khách hàng" / "Nhà cung cấp" / "Nhân viên" (mockups 06, 07): group tree, saved filters, paged grid, summary card. *@
-@using System.Text.Json
+@* "Khách hàng" / "Nhà cung cấp" / "Nhân viên" (mockups 06, 07): paged grid and summary card. *@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
 @using SlineBook.Application.Partners
@@ -9,9 +8,6 @@
 @inject IQueryHandler<ListPartnersQuery, Result<PagedResult<PartnerListItemDto>>> ListPartners
 @inject IQueryHandler<ListPartnerGroupsQuery, Result<PartnerGroupTree>> ListGroups
 @inject IQueryHandler<GetPartnerQuery, Result<PartnerDetailDto>> GetPartner
-@inject IQueryHandler<ListSavedFiltersQuery, Result<IReadOnlyList<SavedFilterDto>>> ListFilters
-@inject ICommandHandler<SaveFilterCommand, Result<SavedFilterDto>> SaveFilter
-@inject ICommandHandler<DeleteSavedFilterCommand, Result> DeleteFilter
 @inject ICommandHandler<SetPartnersActiveCommand, Result<int>> SetActive
 @inject ICommandHandler<DeletePartnerCommand, Result> DeletePartner
 @inject ICommandHandler<MovePartnersToGroupCommand, Result<int>> MoveToGroup
@@ -25,27 +21,10 @@
 @implements IDisposable
 
 <div class="sb-split">
-    @if (HasGroups)
-    {
-        <nav class="sb-side-panel" aria-label="@GroupsTitle">
-            <div class="sb-side-title"><span>@GroupsTitle</span><a href="#" @onclick="OpenGroups" @onclick:preventDefault="true">@UiText.Manage</a></div>
-            <SbTree TNode="GroupNode" Roots="_tree" Children="n => n.Children" Text="n => n.Title" Count="n => n.Count" NodeKey="n => n.Key"
-                    SelectedNode="_selectedNode" SelectedNodeChanged="SelectNodeAsync" ExpandDepth="2" />
-            <div class="sb-side-title sb-side-sep"><span>@UiText.SavedFilters</span></div>
-            @SavedFilterLinks
-        </nav>
-    }
-    else
-    {
-        <nav class="sb-side-panel" aria-label="@UiText.SavedFilters">
-            <div class="sb-side-title"><span>@UiText.SavedFilters</span></div>
-            @SavedFilterLinks
-        </nav>
-    }
-
     <div class="sb-split-main">
         <div class="sb-command-bar">
             <SbToolbarButton Text="@string.Format(UiText.AddPartnerOf, RoleTitle.ToLowerInvariant())" Primary="true" Tooltip="Ctrl+N" Disabled="@(!_canCreate)" OnClick="OpenNew" />
+            <SbToolbarButton Text="@UiText.Edit" Disabled="@(!_canUpdate || _selected is null)" OnClick="OpenSelectedForEdit" />
             <SbToolbarButton Text="@UiText.ImportExcel" Disabled="@(!_canImport)" OnClick="() => _importOpen = true" />
             <SbToolbarButton Text="@UiText.ExportExcel" Disabled="@(!_canExport)" OnClick="ExportAsync" />
             <span class="sb-toolbar-sep"></span>
@@ -151,30 +130,16 @@
     </Footer>
 </SbDialog>
 
-<SbDialog @bind-IsOpen="_filterOpen" Title="@UiText.SaveCurrentFilter.TrimStart('+', ' ')" Width="380px">
-    <ChildContent>
-        <SbFormField Label="@UiText.FilterName" Required="true" Error="@_filterError">
-            <input @bind="_filterName" @bind:event="oninput" maxlength="100" />
-        </SbFormField>
-    </ChildContent>
-    <Footer>
-        <button class="sb-btn" @onclick="() => _filterOpen = false">@UiText.Cancel</button>
-        <button class="sb-btn sb-btn-primary" @onclick="SaveFilterAsync">@UiText.Save</button>
-    </Footer>
-</SbDialog>
-
 <PartnerImportDialog @bind-IsOpen="_importOpen" Role="Role" OnImported="ReloadAsync" />
 
-@code {
-    private const string AllKey = "all";
-    private const string UngroupedKey = "ungrouped";
+<SbDialog @bind-IsOpen="_formOpen" Title="@(_formPartnerId is null ? UiText.NewPartner : UiText.EditPartner)" Width="1160px" Dismissible="false">
+    <PartnerForm @key="_formKey" PartnerId="_formPartnerId" Role="Role" IsDialog="true" OnClose="CloseForm" OnSaved="OnFormSavedAsync" />
+</SbDialog>
 
+@code {
     private SbDataGrid<PartnerListItemDto>? _grid;
     private PartnerFilter _filter = new(PartnerRoleType.Customer);
-    private List<GroupNode> _tree = [];
-    private GroupNode? _selectedNode;
     private List<PartnerGroupDto> _groups = [];
-    private List<SavedFilterDto> _savedFilters = [];
     private PartnerListItemDto? _selected;
     private PartnerDetailDto? _detail;
     private HashSet<Guid> _checked = [];
@@ -182,12 +147,12 @@
     private CancellationTokenSource? _searchDelay;
 
     private bool _canCreate, _canUpdate, _canDeactivate, _canDelete, _canImport, _canExport;
-    private bool _moveOpen, _mergeOpen, _filterOpen, _importOpen;
+    private bool _moveOpen, _mergeOpen, _importOpen, _formOpen;
+    private Guid? _formPartnerId;
+    private int _formKey;
     private string _moveTarget = string.Empty;
     private List<PartnerListItemDto> _mergeCandidates = [];
     private Guid? _mergeKeep;
-    private string _filterName = string.Empty;
-    private string? _filterError;
 
     [Parameter] public PartnerRoleType Role { get; set; } = PartnerRoleType.Customer;
 
@@ -195,16 +160,8 @@
 
     private string RoleTitle => PartnerTexts.Role(Role);
 
-    private string GroupsTitle => Role == PartnerRoleType.Supplier ? UiText.SupplierGroups : UiText.CustomerGroups;
-
-    private string Screen => $"partners.{Role}";
-
     /// <summary>Checked rows, or the selected row when nothing is checked.</summary>
     private IReadOnlyCollection<Guid> Targets => _checked.Count > 0 ? _checked : _selected is null ? [] : [_selected.Id];
-
-    private sealed record GroupNode(string Key, Guid? Id, string Title, int Count, List<GroupNode> Children);
-
-    private sealed record FilterState(string? Search, PartnerStatusFilter Status, bool MissingTaxCode, Guid? GroupId, bool Ungrouped);
 
     protected override async Task OnInitializedAsync()
     {
@@ -217,7 +174,7 @@
         _canExport = Authorizer.Require(PermissionCodes.PartnerExport) is null;
         Shortcuts.Pressed += OnShortcut;
         Events.Changed += OnPartnersChanged;
-        await Task.WhenAll(LoadGroupsAsync(), LoadFiltersAsync());
+        await LoadGroupsAsync();
     }
 
     private async ValueTask<GridPage<PartnerListItemDto>> ProvideAsync(GridRequest request)
@@ -252,28 +209,6 @@
         }
 
         _groups = result.Value.Groups.ToList();
-        List<GroupNode> Build(Guid? parent) => _groups
-            .Where(g => g.ParentId == parent)
-            .Select(g =>
-            {
-                var children = Build(g.Id);
-                return new GroupNode(g.Id.ToString(), g.Id, g.IsActive ? g.Name : $"{g.Name} ({UiText.StatusInactive.ToLowerInvariant()})", g.MemberCount + children.Sum(c => c.Count), children);
-            })
-            .ToList();
-
-        _tree =
-        [
-            new GroupNode(AllKey, null, $"{UiText.AllPartners} {RoleTitle.ToLowerInvariant()}", result.Value.TotalCount, []),
-            .. Build(null),
-            new GroupNode(UngroupedKey, null, UiText.Ungrouped, result.Value.UngroupedCount, []),
-        ];
-        _selectedNode = _tree.FirstOrDefault(n => n.Key == (_filter.Ungrouped ? UngroupedKey : _filter.GroupId?.ToString() ?? AllKey)) ?? _tree[0];
-    }
-
-    private async Task LoadFiltersAsync()
-    {
-        var result = await ListFilters.HandleAsync(new ListSavedFiltersQuery(Screen));
-        _savedFilters = result.IsSuccess ? result.Value.ToList() : [];
     }
 
     private async Task ReloadAsync()
@@ -300,17 +235,6 @@
     }
 
     private void OnPartnersChanged() => _ = InvokeAsync(ReloadAsync);
-
-    private async Task SelectNodeAsync(GroupNode? node)
-    {
-        _selectedNode = node;
-        _filter = _filter with
-        {
-            GroupId = node?.Id,
-            Ungrouped = node?.Key == UngroupedKey,
-        };
-        await RefreshGridAsync();
-    }
 
     private async Task OnSearch(ChangeEventArgs e)
     {
@@ -356,13 +280,21 @@
 
     private void OnChecked(IReadOnlyCollection<object> keys) => _checked = keys.OfType<Guid>().ToHashSet();
 
-    private void OpenGroups() => Shell.OpenModule("partner-groups");
-
     private void OpenNew()
     {
         if (_canCreate)
         {
-            PartnerForm.OpenNew(Shell, Role);
+            _formPartnerId = null;
+            _formKey++;
+            _formOpen = true;
+        }
+    }
+
+    private void OpenSelectedForEdit()
+    {
+        if (_canUpdate && _selected is not null)
+        {
+            OpenEditById(_selected.Id, _selected.Code, _selected.Name);
         }
     }
 
@@ -370,8 +302,20 @@
 
     private Task OpenEditById(Guid id, string code, string name)
     {
-        PartnerForm.OpenExisting(Shell, id, code, name);
+        _formPartnerId = id;
+        _formKey++;
+        _formOpen = true;
         return Task.CompletedTask;
+    }
+
+    private void CloseForm() => _formOpen = false;
+
+    private async Task OnFormSavedAsync(SavedPartner saved)
+    {
+        if (_selected?.Id == saved.Id)
+        {
+            await LoadDetailAsync(saved.Id);
+        }
     }
 
     private async Task ExportAsync()
@@ -486,70 +430,9 @@
         }
     }
 
-    private async Task ApplyBuiltInAsync(bool missingTax, PartnerStatusFilter status)
-    {
-        _filter = new PartnerFilter(Role, Status: status, MissingTaxCode: missingTax);
-        _selectedNode = _tree.FirstOrDefault();
-        await RefreshGridAsync();
-    }
-
-    private async Task ApplySavedAsync(SavedFilterDto saved)
-    {
-        var state = JsonSerializer.Deserialize<FilterState>(saved.Json);
-        if (state is null)
-        {
-            return;
-        }
-
-        _filter = new PartnerFilter(Role, state.GroupId, state.Ungrouped, state.Search, state.Status, state.MissingTaxCode);
-        _selectedNode = _tree.FirstOrDefault(n => n.Key == (state.Ungrouped ? UngroupedKey : state.GroupId?.ToString() ?? AllKey));
-        await RefreshGridAsync();
-    }
-
-    private void OpenSaveFilter()
-    {
-        _filterName = string.Empty;
-        _filterError = null;
-        _filterOpen = true;
-    }
-
-    private async Task SaveFilterAsync()
-    {
-        var json = JsonSerializer.Serialize(new FilterState(_filter.Search, _filter.Status, _filter.MissingTaxCode, _filter.GroupId, _filter.Ungrouped));
-        var result = await SaveFilter.HandleAsync(new SaveFilterCommand(Screen, _filterName, json));
-        if (result.IsFailure)
-        {
-            _filterError = result.Error!.Message;
-            return;
-        }
-
-        _filterOpen = false;
-        await LoadFiltersAsync();
-    }
-
-    private async Task DeleteSavedAsync(SavedFilterDto saved)
-    {
-        await DeleteFilter.HandleAsync(new DeleteSavedFilterCommand(saved.Id));
-        await LoadFiltersAsync();
-    }
-
-    private RenderFragment SavedFilterLinks => __builder =>
-    {
-        <a href="#" class="sb-side-link" @onclick="() => ApplyBuiltInAsync(true, PartnerStatusFilter.Active)" @onclick:preventDefault="true">@UiText.FilterMissingTaxCode</a>
-        <a href="#" class="sb-side-link" @onclick="() => ApplyBuiltInAsync(false, PartnerStatusFilter.Inactive)" @onclick:preventDefault="true">@UiText.FilterInactive</a>
-        @foreach (var saved in _savedFilters)
-        {
-            <div class="sb-side-link-row">
-                <a href="#" class="sb-side-link" @onclick="() => ApplySavedAsync(saved)" @onclick:preventDefault="true">@saved.Name</a>
-                <button class="sb-icon-btn" title="@UiText.Delete" @onclick="() => DeleteSavedAsync(saved)">×</button>
-            </div>
-        }
-        <a href="#" class="sb-side-link sb-side-add" @onclick="OpenSaveFilter" @onclick:preventDefault="true">@UiText.SaveCurrentFilter</a>
-    };
-
     private Task OnShortcut(Shortcut shortcut)
     {
-        if (shortcut == Shortcut.New && !_moveOpen && !_mergeOpen && !_filterOpen && !_importOpen)
+        if (shortcut == Shortcut.New && !_moveOpen && !_mergeOpen && !_importOpen && !_formOpen)
         {
             return InvokeAsync(OpenNew);
         }

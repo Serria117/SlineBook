@@ -105,6 +105,7 @@ public sealed class MasterDatabaseManager(
         viewer.Grant(Permissions.PartnerView);
         viewer.Grant(Permissions.PartnerExport);
         viewer.Grant(Permissions.AccountView);
+        viewer.Grant(Permissions.CatalogView);
 
         var currencies = await db.Currencies.Select(c => c.Code).ToListAsync(cancellationToken);
         foreach (var (code, name, decimals) in new[] { ("VND", "Đồng Việt Nam", 0), ("USD", "Đô la Mỹ", 2), ("EUR", "Euro", 2) })

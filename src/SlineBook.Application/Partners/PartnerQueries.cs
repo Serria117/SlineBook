@@ -402,7 +402,7 @@ internal static class PartnerDuplicates
     }
 }
 
-/// <summary>Business information from the tax code (stub in P4: always "not available").</summary>
+/// <summary>Business information from the tax code.</summary>
 public sealed record LookupTaxCodeQuery(string TaxCode);
 
 public sealed class LookupTaxCodeHandler(ITaxCodeLookupService lookup, Authorizer authorizer)
@@ -415,6 +415,17 @@ public sealed class LookupTaxCodeHandler(ITaxCodeLookupService lookup, Authorize
             return forbidden;
         }
 
-        return Result.Success(await lookup.LookupAsync(query.TaxCode, cancellationToken));
+        var clean = (query.TaxCode ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(clean))
+        {
+            return Result.Failure<TaxCodeInfo?>(Error.Validation(AppMessages.TaxCodeInvalid));
+        }
+
+        if (TaxCodeCheck.Validate(clean) is { } formatError)
+        {
+            return Result.Failure<TaxCodeInfo?>(Error.Validation(formatError));
+        }
+
+        return await lookup.LookupAsync(clean, cancellationToken);
     }
 }

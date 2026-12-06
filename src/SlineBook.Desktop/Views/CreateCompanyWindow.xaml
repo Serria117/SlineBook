@@ -2,15 +2,24 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="clr-namespace:SlineBook.Desktop"
-        Title="{x:Static d:UiText.CreateCompanyTitle}" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        Title="{x:Static d:UiText.CreateCompanyTitle}" Width="500" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Style="{StaticResource SbWindow}">
   <StackPanel Margin="24">
+    <TextBlock Text="{x:Static d:UiText.TaxCode}" Style="{StaticResource SbLabel}" />
+    <Grid Margin="0,0,0,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBox x:Name="TaxCodeBox" Grid.Column="0" Text="{Binding TaxCode, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Grid.Column="1" Style="{StaticResource SbButton}" Content="{Binding LookupButtonText}"
+              Command="{Binding LookupTaxCodeCommand}" Margin="8,0,0,0" />
+    </Grid>
     <TextBlock Text="{x:Static d:UiText.CompanyName}" Style="{StaticResource SbLabel}" />
     <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
-    <TextBlock Text="{x:Static d:UiText.TaxCode}" Style="{StaticResource SbLabel}" />
-    <TextBox Text="{Binding TaxCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
     <TextBlock Text="{x:Static d:UiText.Address}" Style="{StaticResource SbLabel}" />
     <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+    <TextBlock Text="{Binding LookupNotice}" Style="{StaticResource SbHint}" TextWrapping="Wrap" Margin="0,0,0,6" />
     <TextBlock Text="{Binding Error}" Foreground="{StaticResource SbDanger}" TextWrapping="Wrap" Margin="0,0,0,10" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Style="{StaticResource SbButton}" Content="{x:Static d:UiText.Cancel}" IsCancel="True" Margin="0,0,8,0" />

@@ -142,3 +142,18 @@ Nhập danh mục kiểm tra mọi dòng; còn một dòng lỗi thì không ghi
 
 Giá trị mặc định chỉ lấy từ nhóm mà đối tượng thuộc trực tiếp, không đi lên nhóm cha. Nhóm con được điền sẵn mặc định của nhóm cha khi tạo. Lọc danh sách theo một nhóm thì gồm cả đối tượng của các nhóm con.
 
+## ADR-030 · Gom "Danh mục" thành trang hub và bảng `catalog_item` dùng chung (2026-12-06)
+
+- **Bối cảnh:** Danh mục gồm nhiều loại (đối tượng, vật tư, tài khoản, chi phí, ngân hàng, tài sản, thuế, tiền lương, khác); đưa toàn bộ lên sidebar làm menu chính quá dài.
+- **Quyết định:** Đưa một mục "Danh mục" vào nhóm "Báo cáo & hệ thống" mở `CatalogHub` (các nhóm thẻ theo lĩnh vực của bộ dữ liệu). Các danh mục đã có màn hình riêng (`customers`, `suppliers`, `employees`, `partner-groups`, `accounts`) vẫn mở màn hình chuyên biệt của mình; 22 danh mục còn lại dùng chung `GenericCatalogPage` và bảng `catalog_item` (kiểm quyền `Catalog.View` / `Catalog.Manage`, không nạp sẵn dữ liệu pháp lý). Mọi danh mục con ẩn khỏi sidebar/menu (`ShowInSidebar = false`, `ShowInMenu = false`) nhưng vẫn tìm được qua Ctrl+K.
+- **Hệ quả:** Khi xây dựng phân hệ chứng từ/báo cáo chuyên sâu về sau (như Kho, TSCĐ, Ngân hàng), từng danh mục có thể chuyển sang bảng và màn hình riêng mà không phải thay đổi cấu trúc điều hướng của shell.
+
+## ADR-031 · Tích hợp tra cứu MST qua Casso Open Platform (`open.casso.vn`) (2026-12-06)
+
+- **Bối cảnh:** Cần thay thế `StubTaxCodeLookupService` bằng dịch vụ tra cứu MST thực tế từ `open.casso.vn/api-tra-cuu-mst` (`POST /oauth/token` lấy JWT, `GET /idkit/v1/business/{taxCode}`).
+- **Quyết định:**
+  1. `CassoTaxCodeLookupService` đọc `SLINEBOOK_CASSO_APP_ID` và `SLINEBOOK_CASSO_APP_SECRET` từ biến môi trường (Process hoặc Windows User), không lưu secret trong repo hay log, cache JWT token và kết quả tra cứu 15 phút trong bộ nhớ.
+  2. Gắn tra cứu MST cho cả màn hình thêm/sửa đối tượng (`PartnerForm`) và hộp thoại thêm doanh nghiệp (`CreateCompanyWindow`).
+  3. Khi biểu mẫu đã có tên/địa chỉ khác với dữ liệu tra cứu, luôn hỏi xác nhận trước khi ghi đè.
+- **Hệ quả:** Người dùng có thể thiết lập hai biến môi trường trên máy mà không cần sửa mã nguồn; hệ thống xử lý rõ các mã lỗi `401` (refresh token 1 lần), `404` và `429`.
+
