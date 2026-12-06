@@ -45,6 +45,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<VoucherHistory> VoucherHistories { get; }
 
+    DbSet<Settlement> Settlements { get; }
+
     DbSet<BankAccount> BankAccounts { get; }
 
     DbSet<PostingRoleSetting> PostingRoleSettings { get; }

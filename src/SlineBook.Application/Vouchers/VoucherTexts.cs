@@ -3,6 +3,7 @@ namespace SlineBook.Application.Vouchers;
 /// <summary>Vietnamese messages of the voucher use cases.</summary>
 public static class VoucherTexts
 {
+    public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string NotFound = "Không tìm thấy chứng từ.";
     public const string NumberTaken = "Số chứng từ đã được dùng cho loại chứng từ này.";
     public const string SequenceNotFound = "Chưa cấu hình dãy số cho loại chứng từ này.";

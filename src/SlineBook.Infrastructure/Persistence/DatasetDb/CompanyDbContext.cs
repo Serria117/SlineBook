@@ -50,6 +50,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<VoucherHistory> VoucherHistories => Set<VoucherHistory>();
 
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     public DbSet<PostingRoleSetting> PostingRoleSettings => Set<PostingRoleSetting>();
@@ -340,6 +342,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(e => e.Id).ValueGeneratedNever();
             b.Property(e => e.Side).HasConversion<string>().HasMaxLength(6);
             b.Property(e => e.Amount).HasPrecision(20, 2);
+            b.Property(e => e.RefNumber).HasMaxLength(LedgerEntry.RefNumberMaxLength);
             b.HasOne<Voucher>().WithMany().HasForeignKey(e => e.VoucherId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<VoucherLine>().WithMany().HasForeignKey(e => e.VoucherLineId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
@@ -350,6 +353,22 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasIndex(e => new { e.PartnerId, e.AccountId });
             b.HasIndex(e => new { e.BankAccountId, e.PostingDate });
             b.HasIndex(e => e.VoucherId);
+        });
+
+        modelBuilder.Entity<Settlement>(b =>
+        {
+            b.ToTable("settlement", t => t.HasCheckConstraint("ck_settlement_amount", "amount > 0"));
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Amount).HasPrecision(20, 2);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasOne<Partner>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<LedgerEntry>().WithMany().HasForeignKey(x => x.IncreaseEntryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<LedgerEntry>().WithMany().HasForeignKey(x => x.DecreaseEntryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.IncreaseEntryId);
+            b.HasIndex(x => x.DecreaseEntryId);
+            b.HasIndex(x => new { x.PartnerId, x.AccountId });
         });
 
         modelBuilder.Entity<VoucherHistory>(b =>

@@ -14,6 +14,7 @@ namespace SlineBook.Application.Opening;
 
 public static class OpeningTexts
 {
+    public const string Settled = "Số dư đầu kỳ đã được gạch nợ, bỏ gạch nợ trước khi sửa.";
     public const string Description = "Số dư đầu kỳ";
     public const string ActionSaved = "Lưu số dư đầu kỳ";
     public const string NoDataset = "Chưa mở bộ dữ liệu.";
@@ -31,7 +32,7 @@ public static class OpeningTexts
 }
 
 /// <summary>One line of the opening balance sheet: an account (with partner for debts), side and amount.</summary>
-public sealed record OpeningLineInput(Guid AccountId, LedgerSide Side, decimal Amount, Guid? PartnerId = null);
+public sealed record OpeningLineInput(Guid AccountId, LedgerSide Side, decimal Amount, Guid? PartnerId = null, string? RefNumber = null, DateOnly? RefDate = null);
 
 public sealed record OpeningLineDto(
     Guid AccountId,
@@ -43,7 +44,9 @@ public sealed record OpeningLineDto(
     string? PartnerCode,
     string? PartnerName,
     Guid? BankAccountId,
-    string? BankAccountCode);
+    string? BankAccountCode,
+    string? RefNumber = null,
+    DateOnly? RefDate = null);
 
 public sealed record OpeningBalanceSheet(
     DateOnly Date,
@@ -63,7 +66,7 @@ public static class OpeningBalanceChecker
         IReadOnlySet<Guid> existingPartners)
     {
         var resolved = new List<(OpeningLineInput, Guid?)>();
-        var seen = new Dictionary<(Guid, Guid?, LedgerSide), int>();
+        var seen = new Dictionary<(Guid, Guid?, LedgerSide, string), int>();
         decimal debit = 0m, credit = 0m;
         for (var i = 0; i < lines.Count; i++)
         {
@@ -113,7 +116,7 @@ public static class OpeningBalanceChecker
                 bankId = bank.Id;
             }
 
-            var key = (line.AccountId, line.PartnerId, line.Side);
+            var key = (line.AccountId, line.PartnerId, line.Side, line.RefNumber?.Trim().ToUpperInvariant() ?? string.Empty);
             if (seen.TryGetValue(key, out var first))
             {
                 return Fail("opening.duplicate", OpeningTexts.Duplicate, no, first);
@@ -176,7 +179,7 @@ public sealed class GetOpeningBalancesHandler(IDatasetDbContextFactory dbFactory
             var account = accounts[e.AccountId];
             var partner = e.PartnerId is { } pid && partners.TryGetValue(pid, out var p) ? p : null;
             var bankCode = e.BankAccountId is { } bid && banks.TryGetValue(bid, out var code) ? code : null;
-            return new OpeningLineDto(e.AccountId, account.Number, account.Name, e.Side, e.Amount, e.PartnerId, partner?.Code, partner?.Name, e.BankAccountId, bankCode);
+            return new OpeningLineDto(e.AccountId, account.Number, account.Name, e.Side, e.Amount, e.PartnerId, partner?.Code, partner?.Name, e.BankAccountId, bankCode, e.RefNumber, e.RefDate);
         }).ToList();
 
         var date = session.AccountingStartDate;
@@ -244,12 +247,18 @@ public sealed class SaveOpeningBalancesHandler(
             }
             else
             {
+                var oldIds = await db.LedgerEntries.Where(e => e.VoucherId == voucher.Id).Select(e => e.Id).ToListAsync(cancellationToken);
+                if (await db.Settlements.AnyAsync(x => oldIds.Contains(x.IncreaseEntryId) || oldIds.Contains(x.DecreaseEntryId), cancellationToken))
+                {
+                    return new Error("opening.settled", OpeningTexts.Settled);
+                }
+
                 await db.LedgerEntries.Where(e => e.VoucherId == voucher.Id).ExecuteDeleteAsync(cancellationToken);
             }
 
             var seq = 1;
             db.LedgerEntries.AddRange(check.Value.Select(r =>
-                LedgerEntry.Opening(voucher, seq++, r.Line.Side, r.Line.AccountId, r.Line.Amount, r.Line.PartnerId, r.BankAccountId)));
+                LedgerEntry.Opening(voucher, seq++, r.Line.Side, r.Line.AccountId, r.Line.Amount, r.Line.PartnerId, r.BankAccountId, r.Line.RefNumber, r.Line.RefDate)));
             db.VoucherHistories.Add(new VoucherHistory(voucher.Id, clock.Now, session.User?.UserName, OpeningTexts.ActionSaved));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

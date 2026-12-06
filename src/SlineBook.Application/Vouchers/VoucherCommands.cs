@@ -290,8 +290,13 @@ public sealed class UnpostVoucherHandler(
                 return Result.Failure(new Error("voucher.period_locked", string.Format(System.Globalization.CultureInfo.CurrentCulture, VoucherTexts.PeriodLocked, voucher.PostingDate, locked)));
             }
 
-            // Step 7.3 adds the check that no settlement references this voucher's entries.
             var entries = await db.LedgerEntries.Where(e => e.VoucherId == voucher.Id).ToListAsync(cancellationToken);
+            var entryIds = entries.Select(e => e.Id).ToList();
+            if (await db.Settlements.AnyAsync(x => entryIds.Contains(x.IncreaseEntryId) || entryIds.Contains(x.DecreaseEntryId), cancellationToken))
+            {
+                return Result.Failure(new Error("voucher.settled", VoucherTexts.Settled));
+            }
+
             db.LedgerEntries.RemoveRange(entries);
             voucher.Unpost();
             db.VoucherHistories.Add(new VoucherHistory(voucher.Id, clock.Now, session.User?.UserName, VoucherTexts.ActionUnposted));

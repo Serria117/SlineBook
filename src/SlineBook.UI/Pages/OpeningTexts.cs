@@ -8,6 +8,8 @@ public static class OpeningPageTexts
     public const string AddRow = "+ Thêm dòng";
     public const string Account = "Tài khoản";
     public const string Partner = "Đối tượng (công nợ)";
+    public const string RefNumber = "Số hóa đơn";
+    public const string RefDate = "Ngày hóa đơn";
     public const string Debit = "Dư Nợ";
     public const string Credit = "Dư Có";
     public const string Total = "Tổng cộng";

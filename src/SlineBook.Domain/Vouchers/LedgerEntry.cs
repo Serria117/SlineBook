@@ -41,6 +41,14 @@ public sealed class LedgerEntry : Entity
 
     public bool IsOpening { get; private set; }
 
+    public const int RefNumberMaxLength = 50;
+
+    /// <summary>Document number of the invoice an opening debt comes from (voucher entries use their voucher's number).</summary>
+    public string? RefNumber { get; private set; }
+
+    /// <summary>Document date of that invoice; used for ageing and settlement order.</summary>
+    public DateOnly? RefDate { get; private set; }
+
     /// <summary>Order inside the voucher: line number, with the debit row before the credit row.</summary>
     public int Seq { get; private set; }
 
@@ -83,7 +91,9 @@ public sealed class LedgerEntry : Entity
         Guid accountId,
         decimal amount,
         Guid? partnerId = null,
-        Guid? bankAccountId = null)
+        Guid? bankAccountId = null,
+        string? refNumber = null,
+        DateOnly? refDate = null)
     {
         if (voucher.Type != VoucherType.Opening)
         {
@@ -95,6 +105,12 @@ public sealed class LedgerEntry : Entity
             throw new DomainException("ledger.opening_invalid", "Số dư đầu kỳ cần có TK, bên Nợ hoặc Có và số tiền lớn hơn 0.");
         }
 
+        var reference = refNumber?.Trim();
+        if (reference is { Length: > RefNumberMaxLength })
+        {
+            throw new DomainException("ledger.ref_too_long", $"Số hóa đơn tối đa {RefNumberMaxLength} ký tự.");
+        }
+
         return new LedgerEntry
         {
             VoucherId = voucher.Id,
@@ -102,6 +118,8 @@ public sealed class LedgerEntry : Entity
             Side = side,
             AccountId = accountId,
             Amount = amount,
+            RefNumber = string.IsNullOrEmpty(reference) ? null : reference,
+            RefDate = refDate,
             PartnerId = partnerId,
             BankAccountId = bankAccountId,
             IsOpening = true,

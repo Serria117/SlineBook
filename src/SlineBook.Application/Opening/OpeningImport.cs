@@ -11,7 +11,7 @@ using PermissionCodes = SlineBook.Domain.Security.Permissions;
 namespace SlineBook.Application.Opening;
 
 /// <summary>One row of the opening balance workbook. Amounts are text in invariant format (digits and a dot).</summary>
-public sealed record OpeningExcelRow(int RowNumber, string? AccountNumber, string? PartnerCode, string? Debit, string? Credit);
+public sealed record OpeningExcelRow(int RowNumber, string? AccountNumber, string? PartnerCode, string? Debit, string? Credit, string? RefNumber = null, string? RefDate = null);
 
 /// <summary>Reads and writes the opening balance workbook (ClosedXML, in Infrastructure).</summary>
 public interface IOpeningExcel
@@ -40,7 +40,9 @@ public sealed record OpeningImportLine(
     string? PartnerCode,
     string? PartnerName,
     decimal? Debit,
-    decimal? Credit);
+    decimal? Credit,
+    string? RefNumber = null,
+    DateOnly? RefDate = null);
 
 public sealed record OpeningImportResult(IReadOnlyList<OpeningImportLine> Lines, IReadOnlyList<ImportIssue> Issues)
 {
@@ -122,7 +124,22 @@ public sealed class ReadOpeningExcelHandler(IDatasetDbContextFactory dbFactory, 
                 }
             }
 
-            lines.Add(new OpeningImportLine(account.Number, account.Name, partnerCode, partnerName, debit, credit));
+            DateOnly? refDate = null;
+            if (!string.IsNullOrWhiteSpace(row.RefDate))
+            {
+                if (DateOnly.TryParseExact(row.RefDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                {
+                    refDate = parsed;
+                }
+                else
+                {
+                    issues.Add(new ImportIssue(row.RowNumber, $"Ngày hóa đơn \"{row.RefDate}\" không hợp lệ."));
+                    continue;
+                }
+            }
+
+            lines.Add(new OpeningImportLine(account.Number, account.Name, partnerCode, partnerName, debit, credit,
+                string.IsNullOrWhiteSpace(row.RefNumber) ? null : row.RefNumber.Trim(), refDate));
         }
 
         return Result.Success(new OpeningImportResult(lines, issues));

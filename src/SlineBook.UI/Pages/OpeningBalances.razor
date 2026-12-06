@@ -51,6 +51,8 @@
                     <tr>
                         <th style="width:300px">@OpeningPageTexts.Account</th>
                         <th style="width:280px">@OpeningPageTexts.Partner</th>
+                        <th style="width:130px">@OpeningPageTexts.RefNumber</th>
+                        <th style="width:140px">@OpeningPageTexts.RefDate</th>
                         <th style="width:170px" class="num">@OpeningPageTexts.Debit</th>
                         <th style="width:170px" class="num">@OpeningPageTexts.Credit</th>
                         <th style="width:70px"></th>
@@ -67,6 +69,8 @@
                             <td>
                                 <input class="sb-input" list="sb-open-partners" @bind="row.PartnerText" @bind:event="oninput" disabled="@(!CanEdit || account?.NeedsPartner != true)" autocomplete="off" />
                             </td>
+                            <td><input class="sb-input" @bind="row.RefNumber" @bind:event="oninput" maxlength="50" disabled="@(!CanEdit || account?.NeedsPartner != true)" /></td>
+                            <td><SbDateInput Value="row.RefDate" ValueChanged="d => row.RefDate = d" Disabled="@(!CanEdit || account?.NeedsPartner != true)" /></td>
                             <td class="num"><SbNumberInput Value="row.Debit" ValueChanged="v => SetDebit(row, v)" Disabled="@(!CanEdit)" /></td>
                             <td class="num"><SbNumberInput Value="row.Credit" ValueChanged="v => SetCredit(row, v)" Disabled="@(!CanEdit)" /></td>
                             <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => _rows.Remove(row)">@UiText.Delete</button></td>
@@ -75,7 +79,7 @@
                 </tbody>
                 <tfoot>
                     <tr class="sb-strong">
-                        <td colspan="2">@OpeningPageTexts.Total</td>
+                        <td colspan="4">@OpeningPageTexts.Total</td>
                         <td class="num">@SbFormat.Number(TotalDebit, 0)</td>
                         <td class="num">@SbFormat.Number(TotalCredit, 0)</td>
                         <td></td>
@@ -138,6 +142,10 @@
 
         public string PartnerText { get; set; } = string.Empty;
 
+        public string RefNumber { get; set; } = string.Empty;
+
+        public DateOnly? RefDate { get; set; }
+
         public decimal? Debit { get; set; }
 
         public decimal? Credit { get; set; }
@@ -190,6 +198,8 @@
             {
                 AccountText = $"{line.AccountNumber} – {line.AccountName}",
                 PartnerText = line.PartnerCode is null ? string.Empty : $"{line.PartnerCode} – {line.PartnerName}",
+                RefNumber = line.RefNumber ?? string.Empty,
+                RefDate = line.RefDate,
                 Debit = line.Side == LedgerSide.Debit ? line.Amount : null,
                 Credit = line.Side == LedgerSide.Credit ? line.Amount : null,
             });
@@ -237,6 +247,8 @@
             {
                 AccountText = $"{line.AccountNumber} – {line.AccountName}",
                 PartnerText = line.PartnerCode is null ? string.Empty : $"{line.PartnerCode} – {line.PartnerName}",
+                RefNumber = line.RefNumber ?? string.Empty,
+                RefDate = line.RefDate,
                 Debit = line.Debit,
                 Credit = line.Credit,
             });
@@ -304,7 +316,8 @@
                 partnerId = account.NeedsPartner ? partner?.Id : null;
             }
 
-            inputs.Add(new OpeningLineInput(account.Id, row.Debit is > 0 ? LedgerSide.Debit : LedgerSide.Credit, amount, partnerId));
+            inputs.Add(new OpeningLineInput(account.Id, row.Debit is > 0 ? LedgerSide.Debit : LedgerSide.Credit, amount, partnerId,
+                account.NeedsPartner && !string.IsNullOrWhiteSpace(row.RefNumber) ? row.RefNumber.Trim() : null, account.NeedsPartner ? row.RefDate : null));
         }
 
         _saving = true;

@@ -16,6 +16,8 @@ public sealed class OpeningExcel : IOpeningExcel
         ("Mã đối tượng", "Bắt buộc với TK công nợ 131, 331, 141, 334, 138, 338"),
         ("Dư Nợ", "Chỉ nhập một trong hai"),
         ("Dư Có", "Chỉ nhập một trong hai"),
+        ("Số hóa đơn", "Công nợ theo từng hóa đơn (tuỳ chọn)"),
+        ("Ngày hóa đơn", "dd/MM/yyyy (tuỳ chọn)"),
     ];
 
     public byte[] Template()
@@ -38,6 +40,7 @@ public sealed class OpeningExcel : IOpeningExcel
         sheet.Row(2).Style.Font.FontColor = XLColor.Gray;
         sheet.Column(1).Style.NumberFormat.Format = "@";
         sheet.Column(2).Style.NumberFormat.Format = "@";
+        sheet.Column(5).Style.NumberFormat.Format = "@";
         sheet.SheetView.FreezeRows(HeaderRow);
         sheet.Columns().AdjustToContents();
         using var stream = new MemoryStream();
@@ -76,7 +79,11 @@ public sealed class OpeningExcel : IOpeningExcel
 
                 var cell = row.Cell(column);
                 string text;
-                if (cell.DataType == XLDataType.Number)
+                if (index == 5)
+                {
+                    text = ReadDate(cell);
+                }
+                else if (cell.DataType == XLDataType.Number)
                 {
                     text = cell.GetDouble().ToString("0.##", CultureInfo.InvariantCulture);
                 }
@@ -98,17 +105,31 @@ public sealed class OpeningExcel : IOpeningExcel
             for (var r = headerRow + 1; r <= last; r++)
             {
                 var row = sheet.Row(r);
-                var values = new[] { Get(row, 0, false), Get(row, 1, false), Get(row, 2, true), Get(row, 3, true) };
+                var values = new[] { Get(row, 0, false), Get(row, 1, false), Get(row, 2, true), Get(row, 3, true), Get(row, 4, false), Get(row, 5, false) };
                 if (values.All(v => v is null) || (r == headerRow + 1 && values[0] == Columns[0].Hint))
                 {
                     continue;
                 }
 
-                rows.Add(new OpeningExcelRow(r, values[0], values[1], values[2], values[3]));
+                rows.Add(new OpeningExcelRow(r, values[0], values[1], values[2], values[3], values[4], values[5]));
             }
 
             return rows;
         }
+    }
+
+    /// <summary>A date cell as yyyy-MM-dd; a text cell is read as dd/MM/yyyy. Anything else is passed on as typed so the import reports it.</summary>
+    private static string ReadDate(IXLCell cell)
+    {
+        if (cell.DataType == XLDataType.DateTime)
+        {
+            return DateOnly.FromDateTime(cell.GetDateTime()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        var text = cell.GetString().Trim();
+        return DateOnly.TryParseExact(text, ["dd/MM/yyyy", "d/M/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : text;
     }
 
     private static int? FindHeaderRow(IXLWorksheet sheet)
