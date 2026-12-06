@@ -89,9 +89,12 @@ public sealed class GetOpenDebtsHandler(IDatasetDbContextFactory dbFactory, Auth
         return Result.Success(new OpenDebts(account.Id, account.Number, account.Name, increases, decreases));
     }
 
-    /// <summary>The side that creates debt: debit for receivable-like accounts, credit for payable-like ones.</summary>
+    /// <summary>The side that creates debt: debit for receivables, advances and other receivables (131, 141, 138); credit for the payables (331, 334, 338).</summary>
     public static LedgerSide IncreaseSide(Account account) =>
-        account.BalanceNature == BalanceNature.Debit ? LedgerSide.Debit : LedgerSide.Credit;
+        ReceivablePrefixes.Any(p => account.Number.StartsWith(p, StringComparison.Ordinal)) ? LedgerSide.Debit : LedgerSide.Credit;
+
+    // The charts mark 131 and 331 as two-sided accounts, so the side comes from the account family instead.
+    private static readonly string[] ReceivablePrefixes = ["131", "141", "138"];
 }
 
 public sealed record SettleCommand(Guid PartnerId, Guid AccountId, IReadOnlyList<SettleAllocation> Allocations, DateOnly SettledOn, SettlementKind Kind = SettlementKind.Manual);
