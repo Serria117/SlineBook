@@ -1,15 +1,105 @@
-@* Date input that always shows and accepts dd/MM/yyyy and adds the slashes while typing (global rule 11). *@
+@* Datepicker input that always shows and accepts dd/MM/yyyy, supports manual typing, and validates automatically (global rule 11). *@
+@implements IAsyncDisposable
+@using SlineBook.UI.Pages
 @inject IJSRuntime JS
 
-<input @ref="_input" type="text" inputmode="numeric" class="@(Invalid ? $"{Class} sb-invalid" : Class)" value="@_text"
-       placeholder="dd/mm/yyyy" disabled="@Disabled" readonly="@ReadOnly" maxlength="10"
-       @oninput="OnInputAsync" />
+<div class="sb-date @Class">
+    <div @ref="_control" class="sb-date-control @(HasError ? "sb-invalid" : null) @(Disabled ? "is-disabled" : null) @(ReadOnly ? "is-readonly" : null)">
+        <input @ref="_input" type="text" inputmode="numeric" class="sb-date-input" value="@_text"
+               placeholder="dd/mm/yyyy" disabled="@Disabled" readonly="@ReadOnly" maxlength="10" autocomplete="off"
+               aria-invalid="@(HasError ? "true" : null)"
+               @oninput="OnInputAsync" @onblur="OnBlur" @onkeydown="OnKeyDownAsync" @onkeydown:stopPropagation="_open" />
+        <button type="button" class="sb-date-btn" disabled="@(Disabled || ReadOnly)" tabindex="-1"
+                title="@FormatTexts.PickDate" aria-label="@FormatTexts.PickDate" aria-expanded="@_open"
+                @onmousedown:preventDefault="true" @onclick="TogglePopupAsync" @onclick:stopPropagation="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="sb-date-error" role="alert">@_errorMessage</div>
+    }
+
+    @if (_open)
+    {
+        <div class="sb-date-backdrop" @onclick="ClosePopup"></div>
+        <div @ref="_popup" class="sb-date-popup" role="dialog" aria-label="@FormatTexts.PickDate"
+             @onclick:stopPropagation="true" @onkeydown="OnPopupKeyDown" @onkeydown:stopPropagation="true">
+            <div class="sb-date-popup-head">
+                <button type="button" class="sb-date-nav" title="@FormatTexts.PrevMonth" aria-label="@FormatTexts.PrevMonth" @onclick="PrevMonth">‹</button>
+                <div class="sb-date-selects">
+                    <select class="sb-date-select" value="@_viewMonth" @onchange="OnMonthChanged" aria-label="Tháng">
+                        @for (var m = 1; m <= 12; m++)
+                        {
+                            <option value="@m">@string.Format(FormatTexts.MonthFormat, m)</option>
+                        }
+                    </select>
+                    <select class="sb-date-select" value="@_viewYear" @onchange="OnYearChanged" aria-label="Năm">
+                        @for (var y = SbFormat.MinDateYear; y <= SbFormat.MaxDateYear; y++)
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    </select>
+                </div>
+                <button type="button" class="sb-date-nav" title="@FormatTexts.NextMonth" aria-label="@FormatTexts.NextMonth" @onclick="NextMonth">›</button>
+            </div>
+
+            <div class="sb-date-weekdays">
+                @foreach (var wd in FormatTexts.Weekdays)
+                {
+                    <span>@wd</span>
+                }
+            </div>
+
+            <div class="sb-date-days">
+                @{
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                }
+                @foreach (var day in CalendarDays())
+                {
+                    var outOfMonth = day.Month != _viewMonth;
+                    var outOfRange = day.Year < SbFormat.MinDateYear || day.Year > SbFormat.MaxDateYear;
+                    var isToday = day == today;
+                    var isSelected = day == _lastValue;
+                    var dayClass = "sb-date-day"
+                        + (outOfMonth ? " is-outside" : string.Empty)
+                        + (isToday ? " is-today" : string.Empty)
+                        + (isSelected ? " is-selected" : string.Empty);
+                    <button type="button" class="@dayClass" disabled="@outOfRange" @onclick="() => SelectDateAsync(day)">
+                        @day.Day
+                    </button>
+                }
+            </div>
+
+            <div class="sb-date-popup-foot">
+                <button type="button" class="sb-date-foot-btn" @onclick="SelectTodayAsync">@FormatTexts.Today</button>
+                <button type="button" class="sb-date-foot-btn is-muted" @onclick="ClearDateAsync">@FormatTexts.Clear</button>
+            </div>
+        </div>
+    }
+</div>
 
 @code {
+    private ElementReference _control;
     private ElementReference _input;
+    private ElementReference _popup;
+    private DotNetObjectReference<SbDateInput>? _dotNetRef;
     private string _text = string.Empty;
+    private string? _errorMessage;
+    private bool _invalidCharError;
     private DateOnly? _lastValue;
     private bool _initialized;
+    private bool _open;
+    private bool _needsPosition;
+    private int _viewYear = DateTime.Today.Year;
+    private int _viewMonth = DateTime.Today.Month;
 
     [Parameter] public DateOnly? Value { get; set; }
 
@@ -21,8 +111,7 @@
 
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>True while the text is a complete but impossible date (e.g. 31/02/2026).</summary>
-    private bool Invalid => _text.Length == 10 && !SbFormat.TryParseDate(_text, out _);
+    private bool HasError => !string.IsNullOrEmpty(_errorMessage) || _invalidCharError;
 
     protected override void OnParametersSet()
     {
@@ -31,6 +120,8 @@
             _text = SbFormat.Date(Value);
             _lastValue = Value;
             _initialized = true;
+            _errorMessage = null;
+            _invalidCharError = false;
         }
     }
 
@@ -40,19 +131,249 @@
         {
             try
             {
-                await JS.InvokeVoidAsync("sb.format.attach", _input, "date", 0, false);
+                _dotNetRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("sb.format.attachDate", _input, _dotNetRef);
             }
             catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        if (_open && _needsPosition)
+        {
+            _needsPosition = false;
+            try
+            {
+                await JS.InvokeVoidAsync("sb.date.position", _control, _popup);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
             {
             }
         }
     }
 
+    [JSInvokable]
+    public void OnInvalidChar()
+    {
+        _invalidCharError = true;
+        _errorMessage = FormatTexts.DateInvalidChar;
+        StateHasChanged();
+    }
+
     private async Task OnInputAsync(ChangeEventArgs e)
     {
         _text = e.Value?.ToString() ?? string.Empty;
-        DateOnly? parsed = SbFormat.TryParseDate(_text, out var date) ? date : null;
-        _lastValue = parsed;
-        await ValueChanged.InvokeAsync(parsed);
+        _invalidCharError = false;
+        _errorMessage = SbFormat.ValidateDateText(_text, isCompleteCheck: false);
+
+        DateOnly? parsed = _errorMessage is null && SbFormat.TryParseDate(_text, out var date) ? date : null;
+        if (parsed != _lastValue)
+        {
+            _lastValue = parsed;
+            await ValueChanged.InvokeAsync(parsed);
+        }
+
+        if (parsed is not null && _open)
+        {
+            _viewYear = parsed.Value.Year;
+            _viewMonth = parsed.Value.Month;
+        }
+    }
+
+    private void OnBlur()
+    {
+        _invalidCharError = false;
+        _errorMessage = SbFormat.ValidateDateText(_text, isCompleteCheck: true);
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (Disabled || ReadOnly)
+        {
+            return;
+        }
+
+        if (e.Key == "F4" || (e.AltKey && e.Key == "ArrowDown"))
+        {
+            if (!_open)
+            {
+                await TogglePopupAsync();
+            }
+        }
+        else if (e.Key == "Escape" && _open)
+        {
+            ClosePopup();
+        }
+        else if (e.Key == "Enter")
+        {
+            OnBlur();
+            if (_open)
+            {
+                ClosePopup();
+            }
+        }
+    }
+
+    private async Task OnPopupKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ClosePopup();
+            try
+            {
+                await JS.InvokeVoidAsync("sb.date.focus", _input);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private Task TogglePopupAsync()
+    {
+        if (Disabled || ReadOnly)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_open)
+        {
+            ClosePopup();
+            return Task.CompletedTask;
+        }
+
+        var anchor = _lastValue ?? (SbFormat.TryParseDate(_text, out var parsed) ? parsed : DateOnly.FromDateTime(DateTime.Today));
+        _viewYear = Math.Clamp(anchor.Year, SbFormat.MinDateYear, SbFormat.MaxDateYear);
+        _viewMonth = anchor.Month;
+        _open = true;
+        _needsPosition = true;
+        return Task.CompletedTask;
+    }
+
+    private void ClosePopup()
+    {
+        _open = false;
+        _needsPosition = false;
+    }
+
+    private void PrevMonth()
+    {
+        if (_viewMonth == 1)
+        {
+            if (_viewYear > SbFormat.MinDateYear)
+            {
+                _viewYear--;
+                _viewMonth = 12;
+            }
+        }
+        else
+        {
+            _viewMonth--;
+        }
+    }
+
+    private void NextMonth()
+    {
+        if (_viewMonth == 12)
+        {
+            if (_viewYear < SbFormat.MaxDateYear)
+            {
+                _viewYear++;
+                _viewMonth = 1;
+            }
+        }
+        else
+        {
+            _viewMonth++;
+        }
+    }
+
+    private void OnMonthChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var month) && month is >= 1 and <= 12)
+        {
+            _viewMonth = month;
+        }
+    }
+
+    private void OnYearChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var year))
+        {
+            _viewYear = Math.Clamp(year, SbFormat.MinDateYear, SbFormat.MaxDateYear);
+        }
+    }
+
+    private IEnumerable<DateOnly> CalendarDays()
+    {
+        var first = new DateOnly(_viewYear, _viewMonth, 1);
+        var offset = ((int)first.DayOfWeek + 6) % 7; // Monday = 0 .. Sunday = 6
+        var start = first.AddDays(-offset);
+        for (var i = 0; i < 42; i++)
+        {
+            yield return start.AddDays(i);
+        }
+    }
+
+    private async Task SelectDateAsync(DateOnly day)
+    {
+        if (day.Year < SbFormat.MinDateYear || day.Year > SbFormat.MaxDateYear)
+        {
+            return;
+        }
+
+        _text = SbFormat.Date(day);
+        _errorMessage = null;
+        _invalidCharError = false;
+        _open = false;
+        _needsPosition = false;
+
+        if (day != _lastValue)
+        {
+            _lastValue = day;
+            await ValueChanged.InvokeAsync(day);
+        }
+    }
+
+    private Task SelectTodayAsync() => SelectDateAsync(DateOnly.FromDateTime(DateTime.Today));
+
+    private async Task ClearDateAsync()
+    {
+        _text = string.Empty;
+        _errorMessage = null;
+        _invalidCharError = false;
+        _open = false;
+        _needsPosition = false;
+
+        if (_lastValue is not null)
+        {
+            _lastValue = null;
+            await ValueChanged.InvokeAsync(null);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("sb.format.detachDate", _input);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        _dotNetRef?.Dispose();
     }
 }

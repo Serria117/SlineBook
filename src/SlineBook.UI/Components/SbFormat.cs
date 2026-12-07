@@ -9,6 +9,8 @@ namespace SlineBook.UI.Components;
 public static class SbFormat
 {
     public const string DatePattern = "dd/MM/yyyy";
+    public const int MinDateYear = 1900;
+    public const int MaxDateYear = 2100;
 
     public static CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("vi-VN");
 
@@ -53,4 +55,71 @@ public static class SbFormat
 
     public static bool TryParseDate(string? text, out DateOnly value) =>
         DateOnly.TryParseExact(text?.Trim(), DatePattern, Culture, DateTimeStyles.None, out value);
+
+    /// <summary>
+    /// Validates date text typed in <c>dd/MM/yyyy</c> format.
+    /// Returns a Vietnamese error message or <c>null</c> when valid (or still being typed when <paramref name="isCompleteCheck"/> is <c>false</c>).
+    /// </summary>
+    public static string? ValidateDateText(string? text, bool isCompleteCheck)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        foreach (var ch in text)
+        {
+            if ((ch < '0' || ch > '9') && ch != '/')
+            {
+                return SlineBook.UI.Pages.FormatTexts.DateInvalidChar;
+            }
+        }
+
+        var parts = text.Split('/');
+        if (parts.Length > 3)
+        {
+            return SlineBook.UI.Pages.FormatTexts.DateInvalid;
+        }
+
+        var day = 0;
+        var hasDay = parts[0].Length == 2 && int.TryParse(parts[0], CultureInfo.InvariantCulture, out day);
+        if (hasDay && (day < 1 || day > 31))
+        {
+            return SlineBook.UI.Pages.FormatTexts.DateInvalidDay;
+        }
+
+        var month = 0;
+        var hasMonth = parts.Length >= 2 && parts[1].Length == 2 && int.TryParse(parts[1], CultureInfo.InvariantCulture, out month);
+        if (hasMonth && (month < 1 || month > 12))
+        {
+            return SlineBook.UI.Pages.FormatTexts.DateInvalidMonth;
+        }
+
+        if (hasDay && hasMonth && day >= 1 && month is >= 1 and <= 12 && day > System.DateTime.DaysInMonth(2024, month))
+        {
+            return SlineBook.UI.Pages.FormatTexts.DateInvalid;
+        }
+
+        if (text.Length == 10)
+        {
+            if (!TryParseDate(text, out var parsed))
+            {
+                return SlineBook.UI.Pages.FormatTexts.DateInvalid;
+            }
+
+            if (parsed.Year < MinDateYear || parsed.Year > MaxDateYear)
+            {
+                return SlineBook.UI.Pages.FormatTexts.DateOutOfRange;
+            }
+
+            return null;
+        }
+
+        if (isCompleteCheck && text.Length > 0 && text.Length < 10)
+        {
+            return SlineBook.UI.Pages.FormatTexts.DateIncomplete;
+        }
+
+        return null;
+    }
 }

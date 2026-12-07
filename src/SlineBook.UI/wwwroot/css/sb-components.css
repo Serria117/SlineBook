@@ -231,3 +231,89 @@ a { color: var(--sb-accent); }
 /* A page hosted in a modal dialog (new voucher / partner form) fills the dialog body, not the viewport. */
 .sb-dialog .sb-page { padding: 0; min-height: 0; }
 .sb-table td input.sb-input { width: 100%; }
+
+
+/* Datepicker (SbDateInput) */
+.sb-date { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; }
+.sb-date-control {
+  display: flex; align-items: center; height: var(--sb-input-height);
+  border: 1px solid var(--sb-border-strong); border-radius: var(--sb-radius);
+  background: var(--sb-surface); overflow: hidden;
+}
+.sb-date-control:focus-within { outline: 2px solid var(--sb-accent-soft); border-color: var(--sb-accent); }
+.sb-date-control.sb-invalid, .sb-date-control.sb-invalid:focus-within {
+  border-color: var(--sb-danger);
+  outline: 2px solid rgba(180, 35, 24, .18);
+}
+.sb-date-control.is-disabled, .sb-date-control.is-readonly { background: var(--sb-surface-alt); color: var(--sb-text-muted); }
+
+.sb-field .sb-date-input, .sb-date-input {
+  flex: 1; min-width: 0; width: 100%; height: 100%; border: 0; border-radius: 0;
+  background: transparent; padding: 0 6px 0 10px; font: inherit; color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.sb-field .sb-date-input:focus, .sb-date-input:focus { outline: none; border: 0; }
+.sb-field .sb-date-input[readonly] { background: transparent; }
+
+.sb-date-btn {
+  width: 30px; height: 100%; flex: 0 0 auto; border: 0; background: transparent;
+  color: var(--sb-text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0;
+}
+.sb-date-btn:hover:not(:disabled) { background: var(--sb-accent-soft); color: var(--sb-accent); }
+.sb-date-btn:disabled { opacity: .45; cursor: default; }
+
+.sb-date-error { font-size: var(--sb-font-size-sm); color: var(--sb-danger); line-height: 1.3; }
+
+.sb-date-backdrop { position: fixed; inset: 0; z-index: 999; background: transparent; }
+.sb-date-popup {
+  position: fixed; z-index: 1000; visibility: hidden; width: 268px;
+  background: var(--sb-surface); border: 1px solid var(--sb-border-strong);
+  border-radius: var(--sb-radius-card); box-shadow: 0 10px 30px rgba(20, 38, 63, .18);
+  padding: 10px; user-select: none;
+}
+.sb-date-popup-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 8px; }
+.sb-date-selects { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: center; }
+.sb-field .sb-date-select, .sb-date-select {
+  height: 26px; padding: 0 4px; border: 1px solid var(--sb-border); border-radius: var(--sb-radius);
+  font: inherit; font-size: var(--sb-font-size-sm); font-weight: 600; color: var(--sb-text);
+  background: var(--sb-surface); min-width: 0; cursor: pointer;
+}
+.sb-date-nav {
+  width: 26px; height: 26px; border: 1px solid var(--sb-border); border-radius: var(--sb-radius);
+  background: var(--sb-surface); color: var(--sb-text); font: inherit; font-size: 15px; line-height: 1;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.sb-date-nav:hover { background: var(--sb-accent-soft); border-color: var(--sb-accent); color: var(--sb-accent); }
+
+.sb-date-weekdays {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+  margin-bottom: 4px; text-align: center; font-size: 11px; font-weight: 600; color: var(--sb-text-muted);
+}
+.sb-date-weekdays span { padding: 4px 0; }
+
+.sb-date-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.sb-date-day {
+  height: 30px; border: 1px solid transparent; border-radius: var(--sb-radius);
+  background: transparent; color: var(--sb-text); font: inherit; font-size: var(--sb-font-size-sm);
+  font-variant-numeric: tabular-nums; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.sb-date-day:hover:not(:disabled) { background: var(--sb-accent-soft); color: var(--sb-accent-hover); }
+.sb-date-day.is-outside { color: var(--sb-text-faint); }
+.sb-date-day.is-today { border-color: var(--sb-accent); font-weight: 600; color: var(--sb-accent); }
+.sb-date-day.is-selected, .sb-date-day.is-selected:hover:not(:disabled) {
+  background: var(--sb-accent); border-color: var(--sb-accent); color: #fff; font-weight: 600;
+}
+.sb-date-day:disabled { opacity: .35; cursor: default; }
+
+.sb-date-popup-foot {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sb-border);
+}
+.sb-date-foot-btn {
+  border: 0; background: transparent; color: var(--sb-accent); font: inherit;
+  font-size: var(--sb-font-size-sm); font-weight: 600; cursor: pointer; padding: 3px 6px; border-radius: var(--sb-radius);
+}
+.sb-date-foot-btn:hover { background: var(--sb-accent-soft); }
+.sb-date-foot-btn.is-muted { color: var(--sb-text-muted); font-weight: 500; }
+.sb-date-foot-btn.is-muted:hover { background: var(--sb-surface-alt); color: var(--sb-text); }
