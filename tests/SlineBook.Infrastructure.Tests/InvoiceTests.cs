@@ -181,4 +181,66 @@ public sealed class InvoiceTests
 
         (await ctx.CountAsync("select count(*) from voucher")).ShouldBe(0);
     }
+
+    private static SaveAdjustmentCommand Return(VoucherType type, Guid original, VatDirection direction, decimal goods, AdjustmentKind kind = AdjustmentKind.Return) =>
+        new(null, type, null, Day, Day, Day, original, kind, "Trả lại",
+            [new AdjustmentLineInput(null, goods)], [Vat(direction, goods, 10m)]);
+
+    private static async Task<Guid> PostedAsync(Context ctx, SaveInvoiceCommand command)
+    {
+        var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(command);
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+        return saved.Value.Id;
+    }
+
+    [Theory]
+    [InlineData("TT133")]
+    [InlineData("TT200")]
+    [InlineData("TT99")]
+    public async Task A_sales_return_reduces_the_original_invoice_debt_and_goes_away_when_unposted(string regime)
+    {
+        await using var ctx = await CreateAsync(regime);
+        var invoice = await PostedAsync(ctx, new SaveInvoiceCommand(
+            null, VoucherType.SalesInvoice, null, Day, Day, Day, ctx.Customer, "Bán",
+            [new InvoiceLineInput(ctx.Revenue, 2_000_000m)], [Vat(VatDirection.Output, 2_000_000m, 10m)]));
+
+        var saved = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.SalesAdjustment, invoice, VatDirection.Output, 500_000m));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+        (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement where kind = 'Adjustment'")).ShouldBe(550_000m);
+
+        var tooMuch = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.SalesAdjustment, invoice, VatDirection.Output, 1_600_000m));
+        tooMuch.Error!.Code.ShouldBe("adjustment.exceeds_original");
+
+        // The original cannot be unposted while the return is settled against it.
+        (await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(invoice))).Error!.Code.ShouldBe("voucher.settled");
+        var unpost = await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(saved.Value.Id));
+        unpost.IsSuccess.ShouldBeTrue(unpost.Error?.Message);
+        (await ctx.CountAsync("select count(*) from settlement")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_purchase_return_and_a_payment_discount_both_reduce_the_supplier_debt()
+    {
+        await using var ctx = await CreateAsync();
+        var invoice = await PostedAsync(ctx, Purchase(ctx));
+
+        var saved = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.PurchaseAdjustment, invoice, VatDirection.Input, 500_000m));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+
+        // The 1.000.000 line had 550.000 taken off by the return, leaving 450.000 open.
+        var entry = await ctx.Pg.ScalarAsync<Guid>(ctx.Database,
+            "select e.id from ledger_entry e join account a on a.id = e.account_id where a.number = '331' and e.side = 'Credit' order by e.seq limit 1");
+        var tooMuch = await ctx.RunAsync<ApplyPaymentDiscountCommand, Result<SavedVoucher>>(new ApplyPaymentDiscountCommand(entry, 450_001m, Day));
+        tooMuch.Error!.Code.ShouldBe("discount.exceeds_open");
+        var discount = await ctx.RunAsync<ApplyPaymentDiscountCommand, Result<SavedVoucher>>(new ApplyPaymentDiscountCommand(entry, 20_000m, Day));
+        discount.IsSuccess.ShouldBeTrue(discount.Error?.Message);
+        (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement")).ShouldBe(570_000m);
+        (await ctx.CountAsync("select count(*) from ledger_entry e join account a on a.id = e.account_id where a.number = '515' and e.side = 'Credit'")).ShouldBe(1);
+    }
 }

@@ -280,10 +280,40 @@ public sealed class PostVoucherHandler(
                 }
             }
 
+            Voucher? original = null;
+            if (InvoicePayments.IsAdjustment(voucher))
+            {
+                original = await db.Vouchers.AsNoTracking().SingleOrDefaultAsync(v => v.Id == voucher.ParentVoucherId, cancellationToken);
+                if (original is null || original.Status != VoucherStatus.Posted)
+                {
+                    return new Error("adjustment.original_invalid", VoucherTexts.AdjustmentOriginalInvalid);
+                }
+
+                var posted = await db.Vouchers.AsNoTracking()
+                    .Where(v => v.ParentVoucherId == original.Id && v.Type == voucher.Type && v.Status == VoucherStatus.Posted && v.Id != voucher.Id)
+                    .SumAsync(v => v.TotalAmount, cancellationToken);
+                if (posted + voucher.TotalAmount > original.TotalAmount)
+                {
+                    return new Error("adjustment.exceeds_original", string.Format(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.AdjustmentExceedsOriginal, original.TotalAmount - posted));
+                }
+            }
+
             voucher.Post(clock.Now, session.User?.UserName);
             var entries = voucher.Lines.SelectMany(l => LedgerEntry.FromLine(voucher, l)).ToList();
             db.LedgerEntries.AddRange(entries);
             db.VoucherHistories.Add(new VoucherHistory(voucher.Id, clock.Now, session.User?.UserName, VoucherTexts.ActionPosted));
+            if (original is not null)
+            {
+                var originalEntries = await db.LedgerEntries.AsNoTracking().Where(e => e.VoucherId == original.Id).ToListAsync(cancellationToken);
+                var originalIds = originalEntries.Select(e => e.Id).ToList();
+                var settled = await db.Settlements.AsNoTracking()
+                    .Where(x => originalIds.Contains(x.IncreaseEntryId))
+                    .GroupBy(x => x.IncreaseEntryId)
+                    .Select(g => new { g.Key, Sum = g.Sum(x => x.Amount) })
+                    .ToDictionaryAsync(x => x.Key, x => x.Sum, cancellationToken);
+                db.Settlements.AddRange(InvoicePayments.SettleAdjustment(voucher, entries, originalEntries, settled));
+            }
+
             foreach (var payment in payments)
             {
                 payment.Post(clock.Now, session.User?.UserName);
@@ -379,7 +409,13 @@ public sealed class UnpostVoucherHandler(
 
             var entries = await db.LedgerEntries.Where(e => e.VoucherId == voucher.Id).ToListAsync(cancellationToken);
             var entryIds = entries.Select(e => e.Id).ToList();
-            if (await db.Settlements.AnyAsync(x => entryIds.Contains(x.IncreaseEntryId) || entryIds.Contains(x.DecreaseEntryId), cancellationToken))
+            // The settlement of an adjustment against its invoice is automatic, so it goes with the adjustment.
+            var ownAdjustments = await db.Settlements
+                .Where(x => x.Kind == SettlementKind.Adjustment && entryIds.Contains(x.DecreaseEntryId))
+                .ToListAsync(cancellationToken);
+            db.Settlements.RemoveRange(ownAdjustments);
+            var ownIds = ownAdjustments.Select(x => x.Id).ToList();
+            if (await db.Settlements.AnyAsync(x => (entryIds.Contains(x.IncreaseEntryId) || entryIds.Contains(x.DecreaseEntryId)) && !ownIds.Contains(x.Id), cancellationToken))
             {
                 return Result.Failure(new Error("voucher.settled", VoucherTexts.Settled));
             }

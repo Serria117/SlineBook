@@ -35,6 +35,8 @@ public static class BuiltInModules
         ["general-vouchers"] = "general-ledger",
         ["purchase-invoices"] = "purchase",
         ["sales-invoices"] = "sales",
+        ["purchase-adjustments"] = "purchase",
+        ["sales-adjustments"] = "sales",
         ["settlement"] = "general-ledger",
         ["offset-vouchers"] = "general-ledger",
         ["einvoice"] = "sales",
@@ -225,6 +227,20 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
+
+        foreach (var (id, type, keywords) in new (string, VoucherType, string[])[]
+        {
+            ("purchase-adjustments", VoucherType.PurchaseAdjustment, ["trả lại hàng mua", "giảm giá mua", "chiết khấu thương mại", "gm"]),
+            ("sales-adjustments", VoucherType.SalesAdjustment, ["giảm trừ doanh thu", "hàng bán trả lại", "chiết khấu thương mại", "521", "gb"]),
+        })
+        {
+            yield return new ModuleDefinition(id, VoucherPageTexts.TypeName(type), "list", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView, keywords,
+                new Dictionary<string, object?> { [nameof(VoucherList.Type)] = type, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(type) })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuBusiness,
+            };
+        }
 
         yield return new ModuleDefinition("offset-vouchers", VoucherPageTexts.TypeName(VoucherType.Offset), "sum", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["bù trừ công nợ", "đối trừ", "131", "331", "bt"],

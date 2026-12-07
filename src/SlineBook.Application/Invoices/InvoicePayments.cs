@@ -8,6 +8,50 @@ internal static class InvoicePayments
 {
     public static bool IsInvoice(Voucher voucher) => voucher.Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice;
 
+    public static bool IsAdjustment(Voucher voucher) => voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment;
+
+    /// <summary>
+    /// Settles a posted adjustment against what is still open on its original invoice, oldest line first. What the
+    /// invoice no longer owes (already paid) stays unsettled, as a balance the partner owes back.
+    /// </summary>
+    public static IReadOnlyList<Settlement> SettleAdjustment(
+        Voucher adjustment,
+        IReadOnlyList<LedgerEntry> adjustmentEntries,
+        IReadOnlyList<LedgerEntry> originalEntries,
+        IReadOnlyDictionary<Guid, decimal> alreadySettled)
+    {
+        var isPurchase = adjustment.Type == VoucherType.PurchaseAdjustment;
+        var increaseSide = isPurchase ? LedgerSide.Credit : LedgerSide.Debit;
+        var decreaseSide = isPurchase ? LedgerSide.Debit : LedgerSide.Credit;
+        var increases = originalEntries
+            .Where(e => e.Side == increaseSide && e.PartnerId is not null)
+            .OrderBy(e => e.Seq)
+            .Select(e => (Entry: e, Open: e.Amount - alreadySettled.GetValueOrDefault(e.Id)))
+            .ToList();
+
+        var settlements = new List<Settlement>();
+        foreach (var decrease in adjustmentEntries.Where(e => e.Side == decreaseSide && e.PartnerId is not null).OrderBy(e => e.Seq))
+        {
+            var remaining = decrease.Amount;
+            for (var i = 0; i < increases.Count && remaining > 0m; i++)
+            {
+                var (increase, open) = increases[i];
+                if (open <= 0m || increase.AccountId != decrease.AccountId || increase.PartnerId != decrease.PartnerId)
+                {
+                    continue;
+                }
+
+                var amount = Math.Min(remaining, open);
+                settlements.Add(Settlement.Create(
+                    decrease.PartnerId!.Value, decrease.AccountId, increase.Id, decrease.Id, amount, adjustment.PostingDate, SettlementKind.Adjustment));
+                increases[i] = (increase, open - amount);
+                remaining -= amount;
+            }
+        }
+
+        return settlements;
+    }
+
     /// <summary>
     /// Settlements (kind AutoImmediate) that pay the invoice's debt entries with the payment's entry, oldest line first,
     /// for the payment amount. Purchase: credits on 331 against the debit on 331; sale: debits on 131 against the credit on 131.

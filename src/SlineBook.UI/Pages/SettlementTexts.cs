@@ -4,6 +4,10 @@ namespace SlineBook.UI;
 public static class SettlementPageTexts
 {
     public const string Title = "Gạch nợ";
+    public const string Discount = "Chiết khấu thanh toán";
+    public const string ApplyDiscount = "Ghi chiết khấu";
+    public const string ConfirmDiscount = "Ghi sổ chiết khấu thanh toán {0} và gạch vào khoản nợ này?";
+    public const string DiscountBooked = "Đã ghi chiết khấu bằng chứng từ {0}.";
     public const string Subtitle = "Chọn đối tượng và tài khoản công nợ, tích các khoản thanh toán dùng để gạch, nhập số tiền gạch cho từng khoản nợ hoặc bấm gợi ý FIFO.";
     public const string Partner = "Đối tượng";
     public const string Account = "Tài khoản công nợ";

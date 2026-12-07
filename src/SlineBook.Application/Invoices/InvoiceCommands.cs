@@ -298,8 +298,7 @@ internal static class InvoiceLines
 
             if (isPurchase)
             {
-                // DECISION NEEDED: tax that may not be claimed (is_deductible = false) is added to the cost of the first
-                // invoice line (same debit account) until the owner confirms the treatment.
+                // Tax that may not be claimed is cost (ADR-045): same debit account as the first invoice line.
                 var debit = vat.IsDeductible ? accounts[inputRole] : command.Lines[0].AccountId;
                 lines.Add(new VoucherLineInput(debit, debt, amount, command.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1));
             }

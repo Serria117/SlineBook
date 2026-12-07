@@ -7,6 +7,8 @@
 @using SlineBook.Application.Settlements
 @using SlineBook.Domain.Vouchers
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
+@using SlineBook.Application.Invoices
+@using SlineBook.Application.Vouchers
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject IQueryHandler<GetOpenDebtsQuery, Result<OpenDebts>> GetDebts
 @inject IQueryHandler<ListSettlementsQuery, Result<IReadOnlyList<SettlementDto>>> ListSettlements
@@ -15,6 +17,7 @@
 @inject Authorizer Authorizer
 @inject IShellService Shell
 @inject ToastService Toasts
+@inject ICommandHandler<ApplyPaymentDiscountCommand, Result<SavedVoucher>> Discounts
 
 <div class="sb-page">
     <div class="sb-page-header">
@@ -59,6 +62,7 @@
                         <th style="width:150px" class="num">@SettlementPageTexts.Original</th>
                         <th style="width:150px" class="num">@SettlementPageTexts.Remaining</th>
                         <th style="width:170px" class="num">@SettlementPageTexts.Pay</th>
+                        <th style="width:260px" class="num">@SettlementPageTexts.Discount</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -71,6 +75,10 @@
                             <td class="num">@SbFormat.Number(d.Amount, 0)</td>
                             <td class="num">@SbFormat.Number(d.Remaining, 0)</td>
                             <td class="num"><SbNumberInput Value="Wanted(d.EntryId)" ValueChanged="v => SetWanted(d.EntryId, v)" Disabled="@(!CanSettle)" /></td>
+                            <td class="num">
+                                <SbNumberInput Value="DiscountOf(d.EntryId)" ValueChanged="v => _discounts[d.EntryId] = v" Disabled="@(!CanSettle)" />
+                                <button type="button" class="sb-btn" disabled="@(!CanSettle || _busy || (DiscountOf(d.EntryId) ?? 0m) <= 0m)" @onclick="() => ApplyDiscountAsync(d.EntryId)">@SettlementPageTexts.ApplyDiscount</button>
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -79,6 +87,7 @@
                         <td colspan="4">@SettlementPageTexts.TotalToPay</td>
                         <td class="num"></td>
                         <td class="num">@SbFormat.Number(_wanted.Values.Sum(), 0)</td>
+                        <td></td>
                     </tr>
                 </tfoot>
             </table>
@@ -167,6 +176,7 @@
     private OpenDebts? _debts;
     private IReadOnlyList<SettlementDto> _history = [];
     private readonly Dictionary<Guid, decimal> _wanted = [];
+    private readonly Dictionary<Guid, decimal?> _discounts = [];
     private readonly HashSet<Guid> _picked = [];
     private string _partnerText = string.Empty, _accountText = string.Empty;
     private string? _error;
@@ -226,6 +236,7 @@
         _debts = null;
         _history = [];
         _wanted.Clear();
+        _discounts.Clear();
         _picked.Clear();
         var partner = _options.Partners.FirstOrDefault(p => PartnerLabel(p) == _partnerText || p.Code == _partnerText.Trim());
         var account = _options.Accounts.FirstOrDefault(a => AccountLabel(a) == _accountText || a.Number == _accountText.Trim());
@@ -315,6 +326,35 @@
             }
 
             Toasts.Show(string.Format(SettlementPageTexts.Done, result.Value), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private decimal? DiscountOf(Guid entryId) => _discounts.GetValueOrDefault(entryId);
+
+    private async Task ApplyDiscountAsync(Guid entryId)
+    {
+        if (_busy || _settledOn is not { } date || DiscountOf(entryId) is not { } amount
+            || !await Shell.ConfirmAsync(string.Format(SettlementPageTexts.ConfirmDiscount, SbFormat.Number(amount, 0))))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Discounts.HandleAsync(new ApplyPaymentDiscountCommand(entryId, amount, date));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(SettlementPageTexts.DiscountBooked, result.Value.Number), ToastKind.Success);
             await LoadAsync();
         }
         finally

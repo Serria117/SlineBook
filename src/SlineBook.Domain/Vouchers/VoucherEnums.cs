@@ -35,6 +35,25 @@ public enum VoucherType
 
     /// <summary>Kết chuyển thuế GTGT cuối kỳ (Nợ 33311 / Có 1331, 1332).</summary>
     VatClosing = 11,
+
+    /// <summary>Giảm giá, chiết khấu thương mại nhận được, trả lại hàng mua (giảm một hóa đơn mua).</summary>
+    PurchaseAdjustment = 12,
+
+    /// <summary>Chiết khấu thương mại, giảm giá, hàng bán bị trả lại (giảm một hóa đơn bán).</summary>
+    SalesAdjustment = 13,
+}
+
+/// <summary>Why an adjustment reduces its original invoice. Decides the revenue-deduction account of a sale.</summary>
+public enum AdjustmentKind
+{
+    /// <summary>Chiết khấu thương mại.</summary>
+    Discount = 1,
+
+    /// <summary>Hàng bị trả lại.</summary>
+    Return = 2,
+
+    /// <summary>Giảm giá.</summary>
+    Allowance = 3,
 }
 
 public enum VoucherStatus

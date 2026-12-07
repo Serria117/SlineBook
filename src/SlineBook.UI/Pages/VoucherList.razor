@@ -78,7 +78,7 @@
 </div>
 
 <SbDialog @bind-IsOpen="_formOpen" Title="@(_formVoucherId is null ? VoucherPageTexts.NewTitle : _formNumber)" Width="1160px" Dismissible="false">
-    @if (Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice)
+    @if (Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice or VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment)
     {
         <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" OnClose="CloseFormAsync" />
     }

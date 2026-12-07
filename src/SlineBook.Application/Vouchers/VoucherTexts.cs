@@ -14,6 +14,15 @@ public static class VoucherTexts
     public const string PaymentBankMissing = "Thanh toán ngay bằng chuyển khoản phải chọn tài khoản ngân hàng.";
     public const string PaymentDescription = "Thanh toán hóa đơn {0}";
     public const string PaymentVoucherMissing = "Hóa đơn thanh toán ngay chưa có phiếu thu/chi tự sinh, hãy lưu lại hóa đơn.";
+    public const string AdjustmentTypeInvalid = "Chỉ lập giảm trừ cho hóa đơn mua hoặc hóa đơn bán.";
+    public const string AdjustmentOriginalInvalid = "Chọn hóa đơn gốc đã ghi sổ, cùng loại mua hoặc bán.";
+    public const string AdjustmentBeforeOriginal = "Ngày hạch toán của chứng từ giảm trừ không được trước hóa đơn gốc.";
+    public const string AdjustmentExceedsOriginal = "Số tiền giảm trừ vượt giá trị còn lại của hóa đơn gốc ({0:N0}).";
+    public const string DiscountAmountInvalid = "Số tiền chiết khấu phải lớn hơn 0.";
+    public const string DiscountEntryInvalid = "Chỉ chiết khấu thanh toán cho khoản phải trả (331) hoặc phải thu (131).";
+    public const string DiscountExceedsOpen = "Chiết khấu vượt số còn nợ ({0:N0}).";
+    public const string DiscountBeforeDebt = "Ngày chiết khấu không được trước ngày phát sinh khoản nợ.";
+    public const string DiscountDescription = "Chiết khấu thanh toán";
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
     public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";

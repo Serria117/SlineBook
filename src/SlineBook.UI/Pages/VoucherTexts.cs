@@ -52,6 +52,8 @@ public static class VoucherPageTexts
         VoucherType.Opening => "Số dư đầu kỳ",
         VoucherType.VatDirectClosing => "Tính thuế GTGT trực tiếp",
         VoucherType.VatClosing => "Kết chuyển thuế GTGT",
+        VoucherType.PurchaseAdjustment => "Giảm giá, trả lại hàng mua",
+        VoucherType.SalesAdjustment => "Giảm trừ doanh thu",
         _ => type.ToString(),
     };
 }

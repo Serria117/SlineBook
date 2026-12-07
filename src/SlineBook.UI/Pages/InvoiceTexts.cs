@@ -6,6 +6,14 @@ public static class InvoiceTexts
     public const string Supplier = "Nhà cung cấp";
     public const string Customer = "Khách hàng";
     public const string InvoiceDate = "Ngày hóa đơn";
+    public const string OriginalInvoice = "Hóa đơn gốc";
+    public const string Reason = "Lý do giảm trừ";
+    public const string ReasonDiscount = "Chiết khấu thương mại";
+    public const string ReasonReturn = "Hàng bán / hàng mua bị trả lại";
+    public const string ReasonAllowance = "Giảm giá";
+    public const string PickOriginal = "Chọn hóa đơn gốc đã ghi sổ.";
+    public const string PurchaseReturnAccount = "TK có (để trống = TK của hóa đơn gốc)";
+    public const string SalesReturnAccount = "TK nợ (để trống = TK giảm trừ doanh thu)";
     public const string FixedAsset = "Hóa đơn mua tài sản cố định (thuế vào TK 1332)";
     public const string PurchaseLines = "Hàng hóa, dịch vụ, chi phí mua vào";
     public const string SalesLines = "Hàng hóa, dịch vụ bán ra";

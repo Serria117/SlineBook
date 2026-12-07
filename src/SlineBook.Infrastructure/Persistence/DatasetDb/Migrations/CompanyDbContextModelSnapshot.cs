@@ -479,6 +479,20 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                             NextNumber = 1L,
                             Padding = 5,
                             Prefix = "KC"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.PurchaseAdjustment",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "GM"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.SalesAdjustment",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "GB"
                         });
                 });
 
@@ -1418,6 +1432,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("AdjustmentKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("adjustment_kind");
 
                     b.Property<Guid?>("BankAccountId")
                         .HasColumnType("uuid")

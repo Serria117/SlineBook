@@ -40,7 +40,8 @@ public sealed class GetVoucherHandler(IDatasetDbContextFactory dbFactory, Author
             v.PostedAt, v.PostedBy, v.RowVersion,
             v.Lines.OrderBy(l => l.LineNo).Select(VoucherLineDto.From).ToList(),
             history,
-            v.VatLines.OrderBy(l => l.LineNo).Select(VatLineDto.From).ToList()));
+            v.VatLines.OrderBy(l => l.LineNo).Select(VatLineDto.From).ToList(),
+            v.AdjustmentKind));
     }
 }
 

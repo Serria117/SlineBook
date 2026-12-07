@@ -16,6 +16,10 @@ public sealed class PostingAccountResolver(IDatasetContext context)
 {
     private static readonly Lazy<PostingRoleMap> Map = new(PostingRoleMap.LoadBuiltIn);
 
+    /// <summary>The account number the dataset's regime maps the role to by default.</summary>
+    public string? DefaultNumber(PostingRole role) =>
+        Map.Value.DefaultAccount(context.Session?.RegimeCode ?? throw new InvalidOperationException("No dataset is open in this scope."), role);
+
     public async Task<Result<IReadOnlyDictionary<PostingRole, Guid>>> ResolveAsync(
         IDatasetDbContext db,
         DateOnly date,

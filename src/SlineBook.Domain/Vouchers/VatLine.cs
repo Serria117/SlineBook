@@ -105,7 +105,7 @@ public sealed class VatLine : Entity
 
         if (input.FilingPeriodStart is { Day: not 1 })
         {
-            // DECISION NEEDED: filing period granularity (month or quarter) is not decided; for now it must be a first of month.
+            // A month or a calendar quarter (ADR-045): either way it starts on the first of a month.
             throw new DomainException("vat.period_invalid", $"Dòng thuế {lineNo}: kỳ kê khai phải bắt đầu từ ngày mùng 1.");
         }
 

@@ -10,6 +10,12 @@ public enum SettlementKind
     AutoImmediate = 3,
     Advance = 4,
     Offset = 5,
+
+    /// <summary>A return, discount or allowance set against its original invoice.</summary>
+    Adjustment = 6,
+
+    /// <summary>Chiết khấu thanh toán (515 or 635) set against the invoice it was granted on.</summary>
+    PaymentDiscount = 7,
 }
 
 /// <summary>
