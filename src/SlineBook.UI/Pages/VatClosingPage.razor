@@ -1,0 +1,168 @@
+@* Period-end VAT closing: shows the balances of the filing period and books the offset (ADR-047). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Invoices
+@using SlineBook.Application.Security
+@using SlineBook.Application.Vouchers
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetVatClosingQuery, Result<VatClosingDto>> GetClosing
+@inject ICommandHandler<CloseVatCommand, Result<SavedVoucher>> CloseVat
+@inject ICommandHandler<UnpostVoucherCommand, Result> UnpostHandler
+@inject ICommandHandler<DeleteVoucherCommand, Result> DeleteHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@VatClosingPageTexts.Title</h1>
+            <div class="sb-subtitle">@VatClosingPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@VatClosingPageTexts.Close" Primary="true" Disabled="@(!_canClose || _busy || _data is null || _data.OffsetAmount <= 0m)" OnClick="CloseAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@VatClosingPageTexts.DateInPeriod">
+            <SbDateInput Value="_date" ValueChanged="OnDateChangedAsync" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+
+    @if (_data is not null)
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <tbody>
+                    <tr><td>@VatClosingPageTexts.Period</td><td class="num">@SbFormat.Date(_data.PeriodStart) – @SbFormat.Date(_data.PeriodEnd)</td></tr>
+                    <tr><td>@VatClosingPageTexts.Input</td><td class="num">@SbFormat.Number(_data.InputBalance, 0)</td></tr>
+                    <tr><td>@VatClosingPageTexts.Output</td><td class="num">@SbFormat.Number(_data.OutputBalance, 0)</td></tr>
+                    <tr class="sb-strong"><td>@VatClosingPageTexts.Offset</td><td class="num">@SbFormat.Number(_data.OffsetAmount, 0)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        @if (_data.Vouchers.Count > 0)
+        {
+            <div class="sb-section-header sb-mt">@VatClosingPageTexts.History</div>
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <tbody>
+                        @foreach (var v in _data.Vouchers)
+                        {
+                            <tr>
+                                <td class="sb-strong">@v.Number</td>
+                                <td>@SbFormat.Date(v.PostingDate)</td>
+                                <td class="num">@SbFormat.Number(v.Amount, 0)</td>
+                                <td>@(v.Status == VoucherStatus.Posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</td>
+                                <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canUndo || _busy)" @onclick="() => UndoAsync(v)">@VatClosingPageTexts.UnpostDelete</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private VatClosingDto? _data;
+    private DateOnly? _date = DateOnly.FromDateTime(DateTime.Today);
+    private string? _error;
+    private bool _busy, _canClose, _canUndo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canClose = Authorizer.Require(PermissionCodes.VoucherCreate) is null && Authorizer.Require(PermissionCodes.VoucherPost) is null;
+        _canUndo = Authorizer.Require(PermissionCodes.VoucherUnpost) is null && Authorizer.Require(PermissionCodes.VoucherDelete) is null;
+        await LoadAsync();
+    }
+
+    private async Task OnDateChangedAsync(DateOnly? date)
+    {
+        _date = date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _data = null;
+        if (_date is not { } date)
+        {
+            return;
+        }
+
+        var result = await GetClosing.HandleAsync(new GetVatClosingQuery(date));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _data = result.Value;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_busy || _date is not { } date || _data is null
+            || !await Shell.ConfirmAsync(string.Format(VatClosingPageTexts.Confirm, SbFormat.Number(_data.OffsetAmount, 0))))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await CloseVat.HandleAsync(new CloseVatCommand(date));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(VatClosingPageTexts.Done, result.Value.Number), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UndoAsync(VatClosingVoucherDto voucher)
+    {
+        if (_busy || !await Shell.ConfirmAsync(string.Format(VatClosingPageTexts.ConfirmUndo, voucher.Number)))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = voucher.Status == VoucherStatus.Posted ? await UnpostHandler.HandleAsync(new UnpostVoucherCommand(voucher.Id)) : Result.Success();
+            if (result.IsSuccess)
+            {
+                result = await DeleteHandler.HandleAsync(new DeleteVoucherCommand(voucher.Id));
+            }
+
+            await LoadAsync();
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

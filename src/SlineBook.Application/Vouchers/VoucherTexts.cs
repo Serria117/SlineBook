@@ -23,6 +23,10 @@ public static class VoucherTexts
     public const string DiscountExceedsOpen = "Chiết khấu vượt số còn nợ ({0:N0}).";
     public const string DiscountBeforeDebt = "Ngày chiết khấu không được trước ngày phát sinh khoản nợ.";
     public const string DiscountDescription = "Chiết khấu thanh toán";
+    public const string VatClosingDirectMethod = "Đơn vị tính thuế theo phương pháp trực tiếp, không kết chuyển thuế khấu trừ.";
+    public const string VatClosingExists = "Đã có chứng từ kết chuyển {0} cho kỳ này hoặc kỳ sau; hủy chứng từ đó trước.";
+    public const string VatClosingNothing = "Kỳ này không có số thuế để bù trừ.";
+    public const string VatClosingDescription = "Kết chuyển thuế GTGT kỳ {0:dd/MM/yyyy} - {1:dd/MM/yyyy}";
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
     public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";

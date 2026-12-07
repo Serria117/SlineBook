@@ -33,6 +33,7 @@ public static class BuiltInModules
         ["bank-credits"] = "bank",
         ["bank-debits"] = "bank",
         ["general-vouchers"] = "general-ledger",
+        ["vat-closing"] = "general-ledger",
         ["purchase-invoices"] = "purchase",
         ["sales-invoices"] = "sales",
         ["purchase-adjustments"] = "purchase",
@@ -242,6 +243,12 @@ public static class BuiltInModules
             };
         }
 
+        yield return new ModuleDefinition("vat-closing", VatClosingPageTexts.Title, "sum", UiText.GroupBusiness, typeof(VatClosingPage), Permissions.VoucherView,
+            ["kết chuyển thuế", "gtgt", "vat", "33311", "1331"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
         yield return new ModuleDefinition("offset-vouchers", VoucherPageTexts.TypeName(VoucherType.Offset), "sum", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["bù trừ công nợ", "đối trừ", "131", "331", "bt"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.Offset, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.Offset) })

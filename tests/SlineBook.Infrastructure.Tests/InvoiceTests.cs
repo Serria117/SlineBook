@@ -243,4 +243,32 @@ public sealed class InvoiceTests
         (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement")).ShouldBe(570_000m);
         (await ctx.CountAsync("select count(*) from ledger_entry e join account a on a.id = e.account_id where a.number = '515' and e.side = 'Credit'")).ShouldBe(1);
     }
+
+    [Theory]
+    [InlineData("TT133")]
+    [InlineData("TT200")]
+    [InlineData("TT99")]
+    public async Task Closing_the_vat_period_offsets_the_smaller_of_input_and_output_tax_once(string regime)
+    {
+        await using var ctx = await CreateAsync(regime);
+        await PostedAsync(ctx, Purchase(ctx)); // input 150.000
+        await PostedAsync(ctx, new SaveInvoiceCommand(
+            null, VoucherType.SalesInvoice, null, Day, Day, Day, ctx.Customer, "Bán",
+            [new InvoiceLineInput(ctx.Revenue, 2_000_000m)], [Vat(VatDirection.Output, 2_000_000m, 10m)])); // output 200.000
+
+        var preview = (await ctx.RunAsync<GetVatClosingQuery, Result<VatClosingDto>>(new GetVatClosingQuery(Day))).Value;
+        preview.PeriodStart.ShouldBe(new DateOnly(2026, 4, 1));
+        preview.PeriodEnd.ShouldBe(new DateOnly(2026, 6, 30));
+        preview.InputBalance.ShouldBe(150_000m);
+        preview.OutputBalance.ShouldBe(200_000m);
+        preview.OffsetAmount.ShouldBe(150_000m);
+
+        var closed = await ctx.RunAsync<CloseVatCommand, Result<SavedVoucher>>(new CloseVatCommand(Day));
+        closed.IsSuccess.ShouldBeTrue(closed.Error?.Message);
+        var after = (await ctx.RunAsync<GetVatClosingQuery, Result<VatClosingDto>>(new GetVatClosingQuery(Day))).Value;
+        after.InputBalance.ShouldBe(0m);
+        after.OutputBalance.ShouldBe(50_000m);
+        (await ctx.RunAsync<CloseVatCommand, Result<SavedVoucher>>(new CloseVatCommand(Day))).Error!.Code.ShouldBe("vat_closing.exists");
+        (await ctx.RunAsync<CloseVatCommand, Result<SavedVoucher>>(new CloseVatCommand(new DateOnly(2026, 2, 1)))).Error!.Code.ShouldBe("vat_closing.exists");
+    }
 }

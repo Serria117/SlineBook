@@ -73,6 +73,8 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>>, PreviewVoucherHandler>();
         services.AddTransient<ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>, SaveVoucherHandler>();
         services.AddScoped<PostingAccountResolver>();
+        services.AddTransient<IQueryHandler<GetVatClosingQuery, Result<VatClosingDto>>, GetVatClosingHandler>();
+        services.AddTransient<ICommandHandler<CloseVatCommand, Result<SavedVoucher>>, CloseVatHandler>();
         services.AddTransient<ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>>, SaveAdjustmentHandler>();
         services.AddTransient<ICommandHandler<ApplyPaymentDiscountCommand, Result<SavedVoucher>>, ApplyPaymentDiscountHandler>();
         services.AddTransient<ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>, SaveInvoiceHandler>();

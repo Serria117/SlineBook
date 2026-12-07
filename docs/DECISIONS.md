@@ -227,3 +227,8 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - **Công nợ:** ghi sổ thì tự gạch vào phần còn nợ của hóa đơn gốc (`settlement` loại `Adjustment`), bỏ ghi sổ thì gỡ. Phần vượt số còn nợ (hóa đơn đã trả) để treo trên đối tượng; nhà cung cấp hoặc khách hoàn tiền thì lập phiếu thu/chi thường rồi gạch. Tổng giảm trừ không vượt giá trị hóa đơn gốc.
 - **Chiết khấu thanh toán (M10, B8):** nút trên lưới gạch nợ, ghi sổ ngay một chứng từ nghiệp vụ khác `Nợ 331 / Có 515` hoặc `Nợ 635 / Có 131` và gạch vào khoản nợ đã chọn (loại `PaymentDiscount`). Muốn hủy: bỏ gạch, rồi bỏ ghi sổ và xóa chứng từ.
 - **Chưa làm:** trả lại hàng kèm nhập/xuất kho và giá vốn (đợt 9).
+## ADR-047 · Hoãn thuế GTGT trực tiếp; kết chuyển thuế GTGT cuối kỳ (2026-12-07, bước 8.5)
+- **Hoãn 8.4 (chủ dự án, 2026-12-07):** nghiệp vụ thuế GTGT trực tiếp (nhóm tỷ lệ trên dòng bán, chứng từ cuối kỳ) làm sau. Hệ quả: hóa đơn mua và bán hiện luôn hạch toán theo phương pháp khấu trừ, kể cả bộ dữ liệu khai báo trực tiếp (M11, B6 chưa có); chưa nên dùng hóa đơn cho đơn vị trực tiếp.
+- **Kết chuyển:** màn hình "Kết chuyển thuế GTGT" (workspace Tổng hợp). Kỳ là tháng hoặc quý theo chính sách; số kết chuyển = số nhỏ hơn giữa dư Nợ 133x và dư Có 3331 tại ngày cuối kỳ (gồm số còn khấu trừ từ kỳ trước), trừ 1331 trước rồi 1332. Chứng từ `VatClosing` ghi sổ ngay, ngày cuối kỳ.
+- Mỗi kỳ một chứng từ; đã kết chuyển kỳ sau thì không kết chuyển lại kỳ trước. Đơn vị trực tiếp bị từ chối. Hóa đơn ghi bổ sung vào kỳ đã kết chuyển không tự cập nhật: hủy chứng từ rồi kết chuyển lại.
+- Số kết chuyển tính theo số dư tài khoản, không theo `filing_period_start` của dòng thuế; thuế đầu vào kê khai bổ sung ở kỳ sau vẫn nằm trong số dư của kỳ hạch toán.
