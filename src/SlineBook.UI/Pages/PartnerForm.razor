@@ -296,7 +296,6 @@ else
 }
 
 @code {
-    private static int _newCounter;
 
     private readonly SortedDictionary<PartnerRoleType, RoleForm> _roles = [];
 
@@ -332,17 +331,6 @@ else
     [Parameter] public EventCallback OnClose { get; set; }
 
     [Parameter] public EventCallback<SavedPartner> OnSaved { get; set; }
-
-    public static void OpenNew(IShellService shell, PartnerRoleType role)
-    {
-        var n = Interlocked.Increment(ref _newCounter);
-        shell.OpenTab(new TabRequest($"partner:new:{n}", $"{UiText.NewPartner} ({PartnerTexts.Role(role).ToLowerInvariant()})", typeof(PartnerForm),
-            new Dictionary<string, object?> { [nameof(Role)] = role }));
-    }
-
-    public static void OpenExisting(IShellService shell, Guid id, string code, string name) =>
-        shell.OpenTab(new TabRequest($"partner:{id}", TitleOf(code, name), typeof(PartnerForm),
-            new Dictionary<string, object?> { [nameof(PartnerId)] = id }));
 
     private static string TitleOf(string code, string name) => $"{code} – {(name.Length > 24 ? name[..24] + "…" : name)}";
 
@@ -822,45 +810,15 @@ else
             }
 
             Events.Raise();
-            if (IsDialog)
+            await OnSaved.InvokeAsync(result.Value);
+            if (andNew)
             {
-                await OnSaved.InvokeAsync(result.Value);
-                if (andNew)
-                {
-                    Role = FirstRole;
-                    await ResetNewAsync();
-                }
-                else
-                {
-                    await OnClose.InvokeAsync();
-                }
+                Role = FirstRole;
+                await ResetNewAsync();
             }
             else
             {
-                var wasNew = PartnerId is null;
-                if (andNew)
-                {
-                    Role = FirstRole;
-                    if (wasNew)
-                    {
-                        await ResetNewAsync();
-                    }
-                    else
-                    {
-                        OpenNew(Shell, Role);
-                        await LoadAsync(result.Value.Id);
-                    }
-                }
-                else if (wasNew)
-                {
-                    // Re-open as "partner:{id}" so the lists find this partner's tab later.
-                    OpenExisting(Shell, result.Value.Id, result.Value.Code, _info.Name);
-                    await Tab.CloseAsync();
-                }
-                else
-                {
-                    await LoadAsync(result.Value.Id);
-                }
+                await OnClose.InvokeAsync();
             }
         }
         finally
