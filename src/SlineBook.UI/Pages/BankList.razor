@@ -4,7 +4,7 @@
 @using SlineBook.Application.Common
 @inject IQueryHandler<ListBanksQuery, Result<IReadOnlyList<BankDto>>> ListHandler
 
-<div class="sb-page">
+<div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
             <h1>@UiText.CatalogBanks</h1>
@@ -37,7 +37,7 @@
     }
     else
     {
-        <SbDataGrid @ref="_grid" TItem="BankDto" Items="_rows" ItemKey="b => b.Code" DefaultSortKey="short" Height="calc(100vh - 190px)">
+        <SbDataGrid @ref="_grid" TItem="BankDto" Items="_rows" ItemKey="b => b.Code" DefaultSortKey="short">
             <Columns>
                 <SbGridColumn TItem="BankDto" Title="@UiText.Code" SortKey="code" Value="b => b.Code" Width="150px" />
                 <SbGridColumn TItem="BankDto" Title="@UiText.ShortName" SortKey="short" Value="b => b.ShortName" Width="200px">

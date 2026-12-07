@@ -17,7 +17,7 @@
 @inject ShortcutService Shortcuts
 @implements IDisposable
 
-<div class="sb-page">
+<div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
             <h1>@UiText.ChartOfAccounts</h1>
@@ -62,7 +62,7 @@
     else
     {
         <SbDataGrid @ref="_grid" TItem="AccountDto" Items="_rows" ItemKey="a => a.Id" @bind-SelectedItem="_selected"
-                    OnRowDoubleClick="OnRowDoubleClick" Height="calc(100vh - 190px)">
+                    OnRowDoubleClick="OnRowDoubleClick">
             <Columns>
                 <SbGridColumn TItem="AccountDto" Title="@UiText.AccountNumber" Width="150px">
                     <Template>

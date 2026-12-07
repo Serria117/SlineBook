@@ -12,7 +12,10 @@ window.sb.shortcuts = {
       else if (e.ctrlKey && !e.altKey && key === "k") name = "palette";
       else if (e.ctrlKey && !e.altKey && key === "w") name = "close";
       else if (!e.ctrlKey && !e.altKey && e.key === "F9") name = "post";
-      else if (e.key === "Escape") name = "escape";
+      else if (e.key === "Escape") {
+        if (document.querySelector(".sb-combo-popup, .sb-date-popup")) { return; }
+        name = "escape";
+      }
       if (name) {
         e.preventDefault();
         dotnet.invokeMethodAsync("OnShortcut", name);

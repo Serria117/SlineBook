@@ -81,9 +81,11 @@ public sealed class ListBankAccountsHandler(IDatasetDbContextFactory dbFactory, 
 
 public sealed record GlOption(Guid Id, string Number, string Name);
 
+public sealed record DepositGlOption(Guid Id, string Number, string Name, bool IsParent, bool IsBoundToOther, bool IsBound, bool HasEntries);
+
 /// <param name="Leaves">Deposit leaf accounts the bank account can be linked to (free, or the one it already uses).</param>
 /// <param name="Parents">Deposit accounts a new detail account can be created under (no entries, not linked).</param>
-public sealed record BankGlOptions(IReadOnlyList<GlOption> Leaves, IReadOnlyList<GlOption> Parents);
+public sealed record BankGlOptions(IReadOnlyList<GlOption> Leaves, IReadOnlyList<GlOption> Parents, IReadOnlyList<DepositGlOption>? AllDeposits = null);
 
 /// <summary>Options of the "tài khoản kế toán" combobox of the bank account form. <see cref="EditingId"/> keeps its own account selectable.</summary>
 public sealed record GetBankGlOptionsQuery(Guid? EditingId = null);
@@ -111,7 +113,15 @@ public sealed class GetBankGlOptionsHandler(IDatasetDbContextFactory dbFactory, 
         bool Free(Guid accountId) => !bound.TryGetValue(accountId, out var owner) || owner == query.EditingId;
         var leaves = deposits.Where(a => !parentIds.Contains(a.Id) && Free(a.Id)).Select(a => new GlOption(a.Id, a.Number, a.Name)).ToList();
         var parents = deposits.Where(a => !bound.ContainsKey(a.Id) && !withEntries.Contains(a.Id)).Select(a => new GlOption(a.Id, a.Number, a.Name)).ToList();
-        return Result.Success(new BankGlOptions(leaves, parents));
+        var allDeposits = deposits.Select(a => new DepositGlOption(
+            a.Id,
+            a.Number,
+            a.Name,
+            parentIds.Contains(a.Id),
+            !Free(a.Id),
+            bound.ContainsKey(a.Id),
+            withEntries.Contains(a.Id))).ToList();
+        return Result.Success(new BankGlOptions(leaves, parents, allDeposits));
     }
 }
 

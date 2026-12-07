@@ -14,7 +14,7 @@
 @inject ShortcutService Shortcuts
 @implements IDisposable
 
-<div class="sb-page">
+<div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
             <h1>@Title</h1>
@@ -50,7 +50,7 @@
     else
     {
         <SbDataGrid @ref="_grid" TItem="CatalogItemDto" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected"
-                    DefaultSortKey="code" OnRowDoubleClick="OpenView" Height="calc(100vh - 190px)">
+                    DefaultSortKey="code" OnRowDoubleClick="OpenView">
             <Columns>
                 <SbGridColumn TItem="CatalogItemDto" Title="@UiText.Code" SortKey="code" Value="x => x.Code" Width="160px">
                     <Template>

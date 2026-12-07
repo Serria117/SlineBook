@@ -326,4 +326,28 @@ public static class UiText
     public const string EditRecord = "Sửa bản ghi";
     public const string NewRecord = "Thêm bản ghi mới";
     public const string CatalogItemUnit = "bản ghi";
+
+    // Combobox (SbComboBox)
+    public const string ComboCodeHeader = "Mã";
+    public const string ComboNameHeader = "Tên";
+    public const string ComboAccountCodeHeader = "Số TK";
+    public const string ComboAccountNameHeader = "Tên tài khoản";
+    public const string ComboPartnerCodeHeader = "Mã";
+    public const string ComboPartnerNameHeader = "Tên đối tượng & MST";
+    public const string ComboBankCodeHeader = "Mã";
+    public const string ComboBankNameHeader = "Ngân hàng";
+    public const string ComboResultCount = "{0} kết quả";
+    public const string ComboEmpty = "Không tìm thấy kết quả phù hợp";
+    public const string ComboHintKeys = "↑↓ chọn dòng · Enter/Tab xác nhận";
+    public const string ComboHintAccent = "Tìm không dấu";
+    public const string ComboClear = "Xóa";
+    public const string ComboOpen = "Mở danh sách";
+    public const string ComboNonLeafBadge = "TK tổng hợp";
+    public const string ComboNeedsPartnerBadge = "Theo đối tượng";
+    public const string ComboUnboundBankBadge = "Chưa gắn TK NH";
+    public const string ComboBoundBankBadge = "Đã gắn TK NH";
+    public const string ComboHasEntriesBadge = "Đã có phát sinh";
+    public const string ComboSelectAccountPlaceholder = "Tìm số TK hoặc tên…";
+    public const string ComboSelectPartnerPlaceholder = "Tìm mã, tên, MST…";
+    public const string ComboSelectBankPlaceholder = "Chọn hoặc nhập tên ngân hàng…";
 }

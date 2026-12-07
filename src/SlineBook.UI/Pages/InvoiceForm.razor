@@ -82,7 +82,9 @@
             else
             {
                 <SbFormField Label="@(IsPurchase ? InvoiceTexts.Supplier : InvoiceTexts.Customer)" Required="true">
-                    <input list="sb-inv-partners" @bind="_partnerText" @bind:event="oninput" @bind:after="MarkDirty" disabled="@(!CanEdit)" autocomplete="off" />
+                    <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="MarkDirty"
+                                Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
+                                CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
                 </SbFormField>
             }
             <SbFormField Label="@VoucherPageTexts.VoucherDate" Required="true">
@@ -121,7 +123,11 @@
                     @foreach (var line in _lines)
                     {
                         <tr>
-                            <td><input class="sb-input" list="sb-inv-accounts" @bind="line.AccountText" @bind:event="oninput" @bind:after="MarkDirty" disabled="@(!CanEdit)" autocomplete="off" /></td>
+                            <td>
+                                <SbComboBox Items="_accountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                            </td>
                             <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
                             <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
                             <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
@@ -234,21 +240,9 @@
     }
 </div>
 
-<datalist id="sb-inv-accounts">
-    @foreach (var a in _options.Accounts)
-    {
-        <option value="@AccountLabel(a)"></option>
-    }
-</datalist>
-<datalist id="sb-inv-partners">
-    @foreach (var p in _options.Partners)
-    {
-        <option value="@PartnerLabel(p)"></option>
-    }
-</datalist>
-
 @code {
     private OpeningOptions _options = new([], []);
+    private IReadOnlyList<SbComboOption> _accountOptions = [], _partnerOptions = [];
     private IReadOnlyList<BankAccountDto> _banks = [];
     private readonly List<LineRow> _lines = [];
     private readonly List<VatLineRow> _vatRows = [];
@@ -326,6 +320,8 @@
         }
 
         _options = options.Value;
+        _accountOptions = SbComboOptions.FromAccounts(_options);
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _banks = banks.Value;
         if (IsAdjustment)
         {

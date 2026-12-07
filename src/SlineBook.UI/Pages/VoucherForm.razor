@@ -84,10 +84,22 @@
                     @foreach (var line in _lines)
                     {
                         <tr>
-                            <td><input class="sb-input" list="sb-v-accounts" @bind="line.DebitText" @bind:event="oninput" @bind:after="MarkDirty" disabled="@(!CanEdit)" autocomplete="off" /></td>
-                            <td><input class="sb-input" list="sb-v-accounts" @bind="line.CreditText" @bind:event="oninput" @bind:after="MarkDirty" disabled="@(!CanEdit)" autocomplete="off" /></td>
+                            <td>
+                                <SbComboBox Items="_accountOptions" @bind-Value="line.DebitText" @bind-Value:after="MarkDirty"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                            </td>
+                            <td>
+                                <SbComboBox Items="_accountOptions" @bind-Value="line.CreditText" @bind-Value:after="MarkDirty"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                            </td>
                             <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
-                            <td><input class="sb-input" list="sb-v-partners" @bind="line.PartnerText" @bind:event="oninput" @bind:after="MarkDirty" disabled="@(!CanEdit)" autocomplete="off" /></td>
+                            <td>
+                                <SbComboBox Items="_partnerOptions" @bind-Value="line.PartnerText" @bind-Value:after="MarkDirty"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
+                                            CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
+                            </td>
                             <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
                             <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
                         </tr>
@@ -155,21 +167,9 @@
     }
 </div>
 
-<datalist id="sb-v-accounts">
-    @foreach (var a in _options.Accounts)
-    {
-        <option value="@AccountLabel(a)"></option>
-    }
-</datalist>
-<datalist id="sb-v-partners">
-    @foreach (var p in _options.Partners)
-    {
-        <option value="@PartnerLabel(p)"></option>
-    }
-</datalist>
-
 @code {
     private OpeningOptions _options = new([], []);
+    private IReadOnlyList<SbComboOption> _accountOptions = [], _partnerOptions = [];
     private readonly List<LineRow> _lines = [];
     private IReadOnlyList<VoucherHistoryDto> _history = [];
     private VoucherPreview? _preview;
@@ -230,6 +230,8 @@
         }
 
         _options = options.Value;
+        _accountOptions = SbComboOptions.FromAccounts(_options);
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _id = VoucherId;
         if (_id is { } id)
         {

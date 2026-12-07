@@ -246,7 +246,9 @@ else
                         </SbFormField>
                     }
                     <SbFormField Label="@AccountLabel(role)" Hint="@Inherited(group?.DefaultAccountCode ?? system, group)">
-                        <input list="sb-accounts" @bind="settings.AccountCode" placeholder="@(group?.DefaultAccountCode ?? system)" maxlength="20" />
+                        <SbComboBox Items="_accountOptions" @bind-Value="settings.AccountCode" MaxLength="20"
+                                    Placeholder="@(group?.DefaultAccountCode ?? system)"
+                                    CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                     </SbFormField>
                     @if (role != PartnerRoleType.Employee)
                     {
@@ -287,12 +289,6 @@ else
         </aside>
     </div>
 
-    <datalist id="sb-accounts">
-        @foreach (var account in _lookups.Accounts)
-        {
-            <option value="@account.Code">@account.Name</option>
-        }
-    </datalist>
 }
 
 @code {
@@ -303,6 +299,7 @@ else
     private readonly List<PartnerRoleType> _order = [];
 
     private PartnerLookups? _lookups;
+    private IReadOnlyList<SbComboOption> _accountOptions = [];
     private PartnerDetailDto? _detail;
     private string? _loadError;
     private string _code = string.Empty;
@@ -450,6 +447,7 @@ else
         }
 
         _lookups = lookups.Value;
+        _accountOptions = SbComboOptions.FromAccountCodes(_lookups.Accounts);
         if (PartnerId is { } id)
         {
             await LoadAsync(id);

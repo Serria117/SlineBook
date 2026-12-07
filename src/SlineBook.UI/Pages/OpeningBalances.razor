@@ -15,7 +15,7 @@
 @inject Authorizer Authorizer
 @inject ToastService Toasts
 
-<div class="sb-page">
+<div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
             <h1>@OpeningPageTexts.Title</h1>
@@ -64,10 +64,14 @@
                         var account = ResolveAccount(row);
                         <tr>
                             <td>
-                                <input class="sb-input" list="sb-open-accounts" @bind="row.AccountText" @bind:event="oninput" disabled="@(!CanEdit)" autocomplete="off" />
+                                <SbComboBox Items="_accountOptions" @bind-Value="row.AccountText"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                             </td>
                             <td>
-                                <input class="sb-input" list="sb-open-partners" @bind="row.PartnerText" @bind:event="oninput" disabled="@(!CanEdit || account?.NeedsPartner != true)" autocomplete="off" />
+                                <SbComboBox Items="_partnerOptions" @bind-Value="row.PartnerText"
+                                            Disabled="@(!CanEdit || account?.NeedsPartner != true)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
+                                            CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
                             </td>
                             <td><input class="sb-input" @bind="row.RefNumber" @bind:event="oninput" maxlength="50" disabled="@(!CanEdit || account?.NeedsPartner != true)" /></td>
                             <td><SbDateInput Value="row.RefDate" ValueChanged="d => row.RefDate = d" Disabled="@(!CanEdit || account?.NeedsPartner != true)" /></td>
@@ -115,21 +119,9 @@
     }
 </div>
 
-<datalist id="sb-open-accounts">
-    @foreach (var a in _options.Accounts)
-    {
-        <option value="@AccountLabel(a)"></option>
-    }
-</datalist>
-<datalist id="sb-open-partners">
-    @foreach (var p in _options.Partners)
-    {
-        <option value="@PartnerLabel(p)"></option>
-    }
-</datalist>
-
 @code {
     private OpeningOptions _options = new([], []);
+    private IReadOnlyList<SbComboOption> _accountOptions = [], _partnerOptions = [];
     private readonly List<Row> _rows = [];
     private IReadOnlyList<ImportIssue> _issues = [];
     private DateOnly _date;
@@ -189,6 +181,8 @@
 
         _error = null;
         _options = options.Value;
+        _accountOptions = SbComboOptions.FromAccounts(_options);
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _date = sheet.Value.Date;
         _locked = sheet.Value.IsLocked;
         _rows.Clear();

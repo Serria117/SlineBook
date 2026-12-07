@@ -271,11 +271,21 @@ public sealed class SaveOpeningBalancesHandler(
     }
 }
 
-public sealed record OpeningAccountOption(Guid Id, string Number, string Name, bool NeedsPartner, bool NeedsBankAccount);
+public sealed record OpeningAccountOption(
+    Guid Id,
+    string Number,
+    string Name,
+    bool NeedsPartner,
+    bool NeedsBankAccount,
+    bool IsPostable = true,
+    bool IsSelectable = true);
 
-public sealed record OpeningPartnerOption(Guid Id, string Code, string Name);
+public sealed record OpeningPartnerOption(Guid Id, string Code, string Name, string? TaxCode = null);
 
-public sealed record OpeningOptions(IReadOnlyList<OpeningAccountOption> Accounts, IReadOnlyList<OpeningPartnerOption> Partners);
+public sealed record OpeningOptions(
+    IReadOnlyList<OpeningAccountOption> Accounts,
+    IReadOnlyList<OpeningPartnerOption> Partners,
+    IReadOnlyList<OpeningAccountOption>? AllAccounts = null);
 
 public sealed record GetOpeningOptionsQuery;
 
@@ -293,14 +303,26 @@ public sealed class GetOpeningOptionsHandler(IDatasetDbContextFactory dbFactory,
         await using var db = dbFactory.Create();
         var accounts = await db.Accounts.AsNoTracking().Where(a => a.IsActive).ToListAsync(cancellationToken);
         var bound = (await db.BankAccounts.AsNoTracking().Select(b => b.GlAccountId).ToListAsync(cancellationToken)).ToHashSet();
-        var options = accounts
-            .Where(a => PostingRoleResolver.IsPostable(a, accounts))
-            .Where(a => !VoucherPostingChecker.IsBankAccountNumber(a.Number) || bound.Contains(a.Id))
+        var allAccounts = accounts
             .OrderBy(a => a.Number, StringComparer.Ordinal)
-            .Select(a => new OpeningAccountOption(a.Id, a.Number, a.Name, VoucherPostingChecker.IsDebtAccount(a.Number), VoucherPostingChecker.IsBankAccountNumber(a.Number)))
+            .Select(a =>
+            {
+                var isPostable = PostingRoleResolver.IsPostable(a, accounts);
+                var isBank = VoucherPostingChecker.IsBankAccountNumber(a.Number);
+                var isSelectable = isPostable && (!isBank || bound.Contains(a.Id));
+                return new OpeningAccountOption(
+                    a.Id,
+                    a.Number,
+                    a.Name,
+                    VoucherPostingChecker.IsDebtAccount(a.Number),
+                    isBank,
+                    isPostable,
+                    isSelectable);
+            })
             .ToList();
+        var options = allAccounts.Where(a => a.IsSelectable).ToList();
         var partners = await db.Partners.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Code)
-            .Select(p => new OpeningPartnerOption(p.Id, p.Code, p.Name)).ToListAsync(cancellationToken);
-        return Result.Success(new OpeningOptions(options, partners));
+            .Select(p => new OpeningPartnerOption(p.Id, p.Code, p.Name, p.TaxCode)).ToListAsync(cancellationToken);
+        return Result.Success(new OpeningOptions(options, partners, allAccounts));
     }
 }

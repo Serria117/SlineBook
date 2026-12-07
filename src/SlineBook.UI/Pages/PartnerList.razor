@@ -56,7 +56,7 @@
 
         <SbDataGrid @ref="_grid" TItem="PartnerListItemDto" ItemsProvider="ProvideAsync" ItemKey="p => p.Id" MultiSelect="true"
                     SelectedItem="_selected" SelectedItemChanged="SelectAsync" CheckedKeysChanged="OnChecked" OnRowDoubleClick="OpenEdit"
-                    DefaultSortKey="@ListPartnersHandler.SortCode" Height="calc(100vh - 150px)">
+                    DefaultSortKey="@ListPartnersHandler.SortCode">
             <Columns>
                 <SbGridColumn TItem="PartnerListItemDto" Title="@UiText.Code" Value="p => p.Code" SortKey="@ListPartnersHandler.SortCode" Width="96px" />
                 <SbGridColumn TItem="PartnerListItemDto" Title="@($"{UiText.Name} {RoleTitle.ToLowerInvariant()}")" SortKey="@ListPartnersHandler.SortName">

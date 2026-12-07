@@ -106,7 +106,9 @@
                 <div class="sb-section-header sb-mt">@UiText.GroupDefaultsFor</div>
                 <SbFormField Label="@(_role == PartnerRoleType.Supplier ? UiText.PayableAccount : UiText.ReceivableAccount)"
                              Hint="@string.Format(UiText.InheritSystem, EffectiveRoleSettings.SystemDefaultAccount(_role))">
-                    <input list="sb-group-accounts" @bind="_form.AccountCode" @bind:after="PreviewAsync" maxlength="20" placeholder="@EffectiveRoleSettings.SystemDefaultAccount(_role)" />
+                    <SbComboBox Items="_accountOptions" @bind-Value="_form.AccountCode" @bind-Value:after="PreviewAsync" MaxLength="20"
+                                Placeholder="@EffectiveRoleSettings.SystemDefaultAccount(_role)"
+                                CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                 </SbFormField>
                 <div class="sb-form-grid sb-form-grid-2">
                     <SbFormField Label="@UiText.TermDays">
@@ -142,19 +144,13 @@
     </Footer>
 </SbDialog>
 
-<datalist id="sb-group-accounts">
-    @foreach (var account in _accounts)
-    {
-        <option value="@account.Code">@account.Name</option>
-    }
-</datalist>
-
 @code {
     private PartnerRoleType _role = PartnerRoleType.Customer;
     private List<PartnerGroupDto> _groups = [];
     private List<Row> _rows = [];
     private Dictionary<PartnerRoleType, int> _counts = [];
     private IReadOnlyList<LookupItem> _accounts = [];
+    private IReadOnlyList<SbComboOption> _accountOptions = [];
     private PartnerGroupDto? _selected;
     private GroupForm? _form;
     private GroupDefaultsChangePreview? _preview;
@@ -197,6 +193,7 @@
         Events.Changed += OnChanged;
         var lookups = await GetLookups.HandleAsync(new GetPartnerLookupsQuery());
         _accounts = lookups.IsSuccess ? lookups.Value.Accounts : [];
+        _accountOptions = SbComboOptions.FromAccountCodes(_accounts);
         await LoadAsync();
     }
 

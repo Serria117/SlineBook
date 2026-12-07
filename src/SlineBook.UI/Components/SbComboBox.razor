@@ -1,0 +1,593 @@
+@* Accounting combobox replacing native HTML datalist: light 2-column popup, diacritic-insensitive search, leaf badges & keyboard navigation. *@
+@implements IAsyncDisposable
+@using SlineBook.Domain.Common
+@inject IJSRuntime JS
+
+<div class="sb-combo @Class">
+    <div @ref="_control" class="sb-combo-control @(_open ? "is-open" : null) @(Disabled ? "is-disabled" : null)">
+        <input @ref="_input"
+               type="text"
+               class="sb-combo-input"
+               value="@_text"
+               placeholder="@Placeholder"
+               disabled="@Disabled"
+               maxlength="@MaxLength"
+               autocomplete="off"
+               role="combobox"
+               aria-expanded="@_open"
+               aria-autocomplete="list"
+               @onfocus="OnFocus"
+               @onclick="OnInputClick"
+               @oninput="OnInputAsync"
+               @onkeydown="OnKeyDownAsync"
+               @onkeydown:stopPropagation="_open"
+               @onblur="OnBlurAsync" />
+        <div class="sb-combo-actions">
+            @if (!Disabled && !string.IsNullOrEmpty(_text))
+            {
+                <button type="button" class="sb-combo-btn" tabindex="-1" title="@UiText.ComboClear" aria-label="@UiText.ComboClear"
+                        @onmousedown:preventDefault="true" @onclick="ClearAsync" @onclick:stopPropagation="true">×</button>
+            }
+            <button type="button" class="sb-combo-btn" tabindex="-1" disabled="@Disabled" title="@UiText.ComboOpen" aria-label="@UiText.ComboOpen"
+                    @onmousedown:preventDefault="true" @onclick="TogglePopupAsync" @onclick:stopPropagation="true">▾</button>
+        </div>
+    </div>
+
+    @if (_open)
+    {
+        <div @ref="_popup" class="sb-combo-popup" role="listbox">
+            <div class="sb-combo-head">
+                <span style="width:@CodeWidth;flex:0 0 auto">@CodeHeader</span>
+                <span style="flex:1 1 auto;min-width:0">@NameHeader</span>
+                <span class="sb-combo-count">@string.Format(UiText.ComboResultCount, _filtered.Count)</span>
+            </div>
+
+            @if (_filtered.Count == 0)
+            {
+                <div class="sb-combo-empty">@UiText.ComboEmpty</div>
+            }
+            else
+            {
+                <div class="sb-combo-list">
+                    @{
+                        var limit = Math.Min(_filtered.Count, MaxRenderedRows);
+                    }
+                    @for (var i = 0; i < limit; i++)
+                    {
+                        var idx = i;
+                        var opt = _filtered[idx];
+                        var selected = IsOptionSelected(opt);
+                        var highlighted = idx == _highlightIndex && !opt.Disabled;
+                        var rowClass = "sb-combo-row"
+                            + (opt.Disabled ? " is-disabled" : string.Empty)
+                            + (selected ? " is-selected" : string.Empty)
+                            + (highlighted ? " is-highlighted" : string.Empty);
+
+                        <div data-combo-idx="@idx" class="@rowClass" role="option" aria-selected="@selected" aria-disabled="@opt.Disabled"
+                             @onmousedown:preventDefault="true" @onclick="() => SelectAsync(opt, refocus: true)">
+                            <span class="sb-combo-code" style="width:@CodeWidth">@opt.Code</span>
+                            <span class="sb-combo-name" title="@opt.Name">@opt.Name</span>
+                            @if (!string.IsNullOrEmpty(opt.Badge))
+                            {
+                                <span class="sb-combo-badge @(opt.BadgeTone == SbComboBadgeTone.Warning ? "tone-warning" : "tone-neutral")">@opt.Badge</span>
+                            }
+                            else if (!string.IsNullOrEmpty(opt.Meta))
+                            {
+                                <span class="sb-combo-meta">@opt.Meta</span>
+                            }
+                            @if (selected && !opt.Disabled)
+                            {
+                                <span class="sb-combo-check">✓</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="sb-combo-foot">
+                <span>@UiText.ComboHintKeys</span>
+                <span>@UiText.ComboHintAccent</span>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private const int MaxRenderedRows = 250;
+
+    private ElementReference _control;
+    private ElementReference _input;
+    private ElementReference _popup;
+    private IReadOnlyList<SbComboOption> _filtered = [];
+    private IReadOnlyList<SbComboOption>? _lastItems;
+    private string _text = string.Empty;
+    private string? _lastValue;
+    private bool _initialized;
+    private bool _open;
+    private bool _filtering;
+    private bool _needsOpenPosition;
+    private bool _needsScrollHighlight;
+    private bool _suppressFocusOpen;
+    private int _highlightIndex = -1;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SbComboOption> Items { get; set; } = [];
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public string CodeHeader { get; set; } = UiText.ComboCodeHeader;
+
+    [Parameter] public string NameHeader { get; set; } = UiText.ComboNameHeader;
+
+    [Parameter] public string CodeWidth { get; set; } = "80px";
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public bool AllowFreeText { get; set; }
+
+    [Parameter] public int MaxLength { get; set; } = 200;
+
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var itemsChanged = !ReferenceEquals(Items, _lastItems);
+        var valueChanged = !_initialized || !string.Equals(Value, _lastValue, StringComparison.Ordinal);
+
+        if (valueChanged || itemsChanged)
+        {
+            _lastItems = Items;
+            _lastValue = Value;
+            _initialized = true;
+            if (!_filtering)
+            {
+                _text = ResolveDisplayText(Value);
+            }
+
+            if (_open)
+            {
+                RebuildFiltered();
+            }
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("sb.combo.attachInput", _input);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        if (_open && _needsOpenPosition)
+        {
+            _needsOpenPosition = false;
+            _needsScrollHighlight = false;
+            try
+            {
+                await JS.InvokeVoidAsync("sb.combo.openPopup", _control, _popup, _input, _highlightIndex);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+        else if (_open && _needsScrollHighlight)
+        {
+            _needsScrollHighlight = false;
+            try
+            {
+                await JS.InvokeVoidAsync("sb.combo.scrollHighlight", _popup, _highlightIndex);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private string ResolveDisplayText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var match = FindByInput(value, includeDisabled: false);
+        return match?.DisplayText ?? value;
+    }
+
+    private SbComboOption? FindByInput(string? raw, bool includeDisabled)
+    {
+        var trimmed = (raw ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        return Items.FirstOrDefault(o =>
+            (includeDisabled || !o.Disabled) &&
+            (string.Equals(o.Value, trimmed, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(o.DisplayText, trimmed, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(o.Code, trimmed, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private bool IsOptionSelected(SbComboOption opt)
+    {
+        if (string.IsNullOrWhiteSpace(Value))
+        {
+            return false;
+        }
+
+        var trimmed = Value.Trim();
+        return string.Equals(opt.Value, trimmed, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(opt.Code, trimmed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OpenPopup(bool filter)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        _filtering = filter;
+        _open = true;
+        RebuildFiltered();
+        _needsOpenPosition = true;
+    }
+
+    private void RebuildFiltered()
+    {
+        if (!_filtering || string.IsNullOrWhiteSpace(_text))
+        {
+            _filtered = Items;
+            var sel = -1;
+            for (var i = 0; i < _filtered.Count; i++)
+            {
+                if (!_filtered[i].Disabled && IsOptionSelected(_filtered[i]))
+                {
+                    sel = i;
+                    break;
+                }
+            }
+
+            _highlightIndex = sel >= 0 ? sel : FirstSelectableIndex(_filtered);
+            return;
+        }
+
+        var normQuery = SearchText.Normalize(_text);
+        var terms = normQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _filtered = Items
+            .Where(o => terms.All(t => o.SearchNormalized.Contains(t, StringComparison.Ordinal)))
+            .OrderBy(o => o.NormalizedCode == normQuery ? 0 : o.NormalizedCode.StartsWith(normQuery, StringComparison.Ordinal) ? 1 : 2)
+            .ToList();
+        _highlightIndex = FirstSelectableIndex(_filtered);
+    }
+
+    private static int FirstSelectableIndex(IReadOnlyList<SbComboOption> list)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (!list[i].Disabled)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void OnFocus()
+    {
+        if (_suppressFocusOpen)
+        {
+            _suppressFocusOpen = false;
+            return;
+        }
+
+        if (!Disabled && !_open)
+        {
+            OpenPopup(filter: false);
+        }
+    }
+
+    private void OnInputClick()
+    {
+        if (!Disabled && !_open)
+        {
+            OpenPopup(filter: false);
+        }
+    }
+
+    private Task OnInputAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? string.Empty;
+        OpenPopup(filter: !string.IsNullOrWhiteSpace(_text));
+        return Task.CompletedTask;
+    }
+
+    private async Task TogglePopupAsync()
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        if (_open)
+        {
+            await ClosePopupAsync();
+            return;
+        }
+
+        _suppressFocusOpen = true;
+        OpenPopup(filter: false);
+        try
+        {
+            await JS.InvokeVoidAsync("sb.combo.focus", _input);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task ClearAsync()
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        _text = string.Empty;
+        _suppressFocusOpen = true;
+        await CommitValueAsync(string.Empty);
+        OpenPopup(filter: false);
+        try
+        {
+            await JS.InvokeVoidAsync("sb.combo.focus", _input);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task SelectAsync(SbComboOption opt, bool refocus)
+    {
+        if (opt.Disabled)
+        {
+            return;
+        }
+
+        _text = opt.DisplayText;
+        _filtering = false;
+        await ClosePopupAsync();
+        await CommitValueAsync(opt.Value);
+
+        if (refocus)
+        {
+            _suppressFocusOpen = true;
+            try
+            {
+                await JS.InvokeVoidAsync("sb.combo.focus", _input);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                if (!_open)
+                {
+                    OpenPopup(filter: false);
+                }
+                else
+                {
+                    MoveHighlight(1);
+                }
+                break;
+
+            case "ArrowUp":
+                if (!_open)
+                {
+                    OpenPopup(filter: false);
+                }
+                else
+                {
+                    MoveHighlight(-1);
+                }
+                break;
+
+            case "Enter":
+                if (_open && _highlightIndex >= 0 && _highlightIndex < _filtered.Count && !_filtered[_highlightIndex].Disabled)
+                {
+                    await SelectAsync(_filtered[_highlightIndex], refocus: true);
+                }
+                else if (!_open)
+                {
+                    OpenPopup(filter: false);
+                }
+                break;
+
+            case "Tab":
+                if (_open)
+                {
+                    if (_filtering && _highlightIndex >= 0 && _highlightIndex < _filtered.Count && !_filtered[_highlightIndex].Disabled)
+                    {
+                        await SelectAsync(_filtered[_highlightIndex], refocus: false);
+                    }
+                    else
+                    {
+                        await ClosePopupAsync();
+                    }
+                }
+                break;
+
+            case "Escape":
+                if (_open)
+                {
+                    _filtering = false;
+                    _text = ResolveDisplayText(Value);
+                    await ClosePopupAsync();
+                }
+                break;
+
+            case "F4":
+                await TogglePopupAsync();
+                break;
+        }
+    }
+
+    private void MoveHighlight(int delta)
+    {
+        if (_filtered.Count == 0)
+        {
+            return;
+        }
+
+        var idx = _highlightIndex;
+        for (var step = 0; step < _filtered.Count; step++)
+        {
+            idx += delta;
+            if (idx < 0 || idx >= _filtered.Count)
+            {
+                return;
+            }
+
+            if (!_filtered[idx].Disabled)
+            {
+                _highlightIndex = idx;
+                _needsScrollHighlight = true;
+                return;
+            }
+        }
+    }
+
+    private async Task OnBlurAsync()
+    {
+        if (_open)
+        {
+            try
+            {
+                if (await JS.InvokeAsync<bool>("sb.combo.shouldKeepOpen", _input))
+                {
+                    return;
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        await ClosePopupAsync();
+        _filtering = false;
+
+        var trimmed = _text.Trim();
+        if (trimmed.Length == 0)
+        {
+            _text = string.Empty;
+            await CommitValueAsync(string.Empty);
+            return;
+        }
+
+        var match = FindByInput(trimmed, includeDisabled: false);
+        if (match is not null)
+        {
+            _text = match.DisplayText;
+            await CommitValueAsync(match.Value);
+            return;
+        }
+
+        _text = AllowFreeText ? trimmed : _text;
+        await CommitValueAsync(trimmed);
+    }
+
+    private async Task CommitValueAsync(string value)
+    {
+        if (string.Equals(value, _lastValue ?? string.Empty, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastValue = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    private async Task ClosePopupAsync()
+    {
+        if (!_open)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("sb.combo.closePopup", _popup);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        _open = false;
+        _needsOpenPosition = false;
+        _needsScrollHighlight = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_open)
+            {
+                await JS.InvokeVoidAsync("sb.combo.closePopup", _popup);
+            }
+
+            await JS.InvokeVoidAsync("sb.combo.detachInput", _input);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+}
