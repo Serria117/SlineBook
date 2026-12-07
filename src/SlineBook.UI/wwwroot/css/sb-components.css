@@ -230,3 +230,4 @@ a { color: var(--sb-accent); }
 
 /* A page hosted in a modal dialog (new voucher / partner form) fills the dialog body, not the viewport. */
 .sb-dialog .sb-page { padding: 0; min-height: 0; }
+.sb-table td input.sb-input { width: 100%; }

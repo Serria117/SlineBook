@@ -1,7 +1,7 @@
 @* Number input in the Vietnamese format (1.039.309,25) that formats while the user types (global rule 11). *@
 @inject IJSRuntime JS
 
-<input @ref="_input" type="text" inputmode="@(Decimals > 0 ? "decimal" : "numeric")" class="@Class" value="@_text"
+<input @ref="_input" type="text" inputmode="@(Decimals > 0 ? "decimal" : "numeric")" class="@CssClass" value="@_text"
        placeholder="@Placeholder" disabled="@Disabled" readonly="@ReadOnly" maxlength="@MaxLength"
        @oninput="OnInputAsync" @onblur="OnBlur" />
 
@@ -27,6 +27,9 @@
     [Parameter] public bool ReadOnly { get; set; }
 
     [Parameter] public string? Class { get; set; }
+
+    // Always the standard input look (height, border, radius) so numeric inputs match their neighbours in grids and forms.
+    private string CssClass => string.IsNullOrWhiteSpace(Class) ? "sb-input sb-num" : Class.Contains("sb-input") ? $"{Class} sb-num" : $"sb-input sb-num {Class}";
 
     [Parameter] public int MaxLength { get; set; } = 24;
 
