@@ -8,6 +8,8 @@
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
 @inject IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>> ListHandler
 @inject IShellService Shell
+@inject NewRecordBroker NewRecords
+@implements IDisposable
 @inject Authorizer Authorizer
 
 <div class="sb-page">
@@ -75,13 +77,25 @@
     }
 </div>
 
+<SbDialog @bind-IsOpen="_formOpen" Title="@VoucherPageTexts.NewTitle" Width="1160px" Dismissible="false">
+    @if (Type is VoucherType.General or VoucherType.Offset)
+    {
+        <VoucherForm @key="_formKey" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
+    }
+    else
+    {
+        <CashBankVoucherForm @key="_formKey" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
+    }
+</SbDialog>
+
 @code {
     private IReadOnlyList<VoucherListItemDto> _items = [];
     private int _total;
     private string _search = string.Empty;
     private VoucherStatus? _status;
     private string? _error;
-    private bool _loading = true, _canCreate;
+    private bool _loading = true, _canCreate, _formOpen;
+    private int _formKey;
 
     [Parameter, EditorRequired] public VoucherType Type { get; set; }
 
@@ -90,8 +104,42 @@
     protected override async Task OnInitializedAsync()
     {
         _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
+        NewRecords.Requested += OnNewRequested;
+        await LoadAsync();
+        if (NewRecords.TryConsume(Type))
+        {
+            OpenNewDialog();
+        }
+    }
+
+    private void OnNewRequested(VoucherType type)
+    {
+        if (type == Type && NewRecords.TryConsume(type))
+        {
+            _ = InvokeAsync(() =>
+            {
+                OpenNewDialog();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private void OpenNewDialog()
+    {
+        if (_canCreate)
+        {
+            _formKey++;
+            _formOpen = true;
+        }
+    }
+
+    private async Task CloseFormAsync()
+    {
+        _formOpen = false;
         await LoadAsync();
     }
+
+    public void Dispose() => NewRecords.Requested -= OnNewRequested;
 
     private async Task LoadAsync()
     {
@@ -125,7 +173,7 @@
     {
         if (item is null)
         {
-            QuickCreate.OpenNew(Shell, Type);
+            OpenNewDialog();
             return;
         }
 

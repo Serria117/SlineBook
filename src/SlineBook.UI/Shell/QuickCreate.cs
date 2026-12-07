@@ -23,11 +23,13 @@ public static class QuickCreate
         new("offset-vouchers", VoucherType.Offset, "BT"),
     ];
 
-    /// <summary>Opens a new empty voucher of <paramref name="type"/> in its own tab.</summary>
-    public static void OpenNew(IShellService shell, VoucherType type) =>
-        shell.OpenTab(new TabRequest(
-            $"voucher:new:{type}:{Guid.NewGuid():N}",
-            VoucherPageTexts.NewTitle,
-            type is VoucherType.General or VoucherType.Offset ? typeof(Pages.VoucherForm) : typeof(Pages.CashBankVoucherForm),
-            new Dictionary<string, object?> { [nameof(Pages.VoucherForm.VoucherId)] = null, [nameof(Pages.VoucherForm.Type)] = type }));
+    /// <summary>
+    /// Opens the voucher list of <paramref name="entry"/> and asks it to show the new-voucher dialog (new records are
+    /// always entered in a modal dialog, never in a new tab).
+    /// </summary>
+    public static void OpenNew(IShellService shell, NewRecordBroker broker, QuickCreateEntry entry)
+    {
+        broker.Request(entry.Type);
+        shell.OpenModule(entry.ModuleId);
+    }
 }

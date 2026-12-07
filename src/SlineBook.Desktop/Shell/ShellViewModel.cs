@@ -74,12 +74,14 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     private readonly ShellService _shell;
     private readonly IModuleRegistry _modules;
+    private readonly NewRecordBroker _newRecords;
     private readonly ICurrentSession _currentSession;
     private List<NavItem> _allItems = [];
 
-    public ShellViewModel(ShellService shell, IModuleRegistry modules, ICurrentSession currentSession)
+    public ShellViewModel(ShellService shell, IModuleRegistry modules, ICurrentSession currentSession, NewRecordBroker newRecords)
     {
         _shell = shell;
+        _newRecords = newRecords;
         _modules = modules;
         _currentSession = currentSession;
         _shell.Tabs.Changed += (_, _) => SyncTabs();
@@ -120,7 +122,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         if (entry is not null)
         {
-            SlineBook.UI.Shell.QuickCreate.OpenNew(_shell, entry.Type);
+            SlineBook.UI.Shell.QuickCreate.OpenNew(_shell, _newRecords, entry);
         }
     }
 

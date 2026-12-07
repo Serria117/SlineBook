@@ -41,6 +41,10 @@
             <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
             <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
             <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
+            @if (IsDialog)
+            {
+                <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
+            }
         </SbToolbar>
     </div>
 
@@ -201,6 +205,11 @@
 
     [Parameter] public Guid? VoucherId { get; set; }
 
+    /// <summary>Shown in a modal dialog of the voucher list instead of its own tab.</summary>
+    [Parameter] public bool IsDialog { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
     [Parameter, EditorRequired] public VoucherType Type { get; set; }
 
     private sealed class LineRow
@@ -312,7 +321,11 @@
             AddLine();
         }
 
-        Tab.SetTitle(v.Number);
+        if (!IsDialog)
+        {
+            Tab.SetTitle(v.Number);
+        }
+
         Tab.SetDirty(false);
         var preview = await PreviewHandler.HandleAsync(new PreviewVoucherQuery(id));
         _preview = preview.IsSuccess ? preview.Value : null;
@@ -504,13 +517,37 @@
         }
 
         Tab.SetDirty(false);
-        await Shell.CloseTabAsync(Tab.Key);
+        await CloseFormAsync();
+    }
+
+    private async Task CloseFormAsync()
+    {
+        if (IsDialog)
+        {
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            await Shell.CloseTabAsync(Tab.Key);
+        }
+    }
+
+    private async Task CloseClickAsync()
+    {
+        if (Tab.IsDirty && !await Shell.ConfirmAsync(UiText.ConfirmCloseUnsaved))
+        {
+            return;
+        }
+
+        Tab.SetDirty(false);
+        await CloseFormAsync();
     }
 
     private Task OnShortcut(Shortcut shortcut) => shortcut switch
     {
         Shortcut.Save => InvokeAsync(() => SaveAsync()),
         Shortcut.Post => InvokeAsync(PostAsync),
+        Shortcut.Escape when IsDialog => InvokeAsync(CloseClickAsync),
         _ => Task.CompletedTask,
     };
 

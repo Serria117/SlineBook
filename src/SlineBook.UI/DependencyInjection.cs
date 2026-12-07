@@ -11,6 +11,7 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddSlineBookUI(this IServiceCollection services, bool includeDeveloperPages)
     {
+        services.AddSingleton<NewRecordBroker>();
         services.AddSingleton<IModuleRegistry>(_ => new ModuleRegistry(BuiltInModules.All(includeDeveloperPages)));
         services.AddSingleton<PartnerEvents>();
         services.AddScoped<TabContext>();

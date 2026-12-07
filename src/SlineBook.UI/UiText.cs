@@ -12,6 +12,7 @@ public static class UiText
     public const string MenuUtilities = "Tiện ích";
 
     public const string Dashboard = "Tổng quan";
+    public const string ConfirmCloseUnsaved = "Có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?";
     public const string GroupExtensions = "Phân hệ mở rộng";
     public const string GroupReportsCatalogs = "Báo cáo & Danh mục";
     public const string SetupWorkspace = "Thiết lập & Đầu kỳ";
