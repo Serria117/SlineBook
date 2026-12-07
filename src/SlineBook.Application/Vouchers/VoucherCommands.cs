@@ -20,7 +20,8 @@ public sealed record SaveVoucherCommand(
     string? Number,
     VoucherHeader Header,
     IReadOnlyList<VoucherLineInput> Lines,
-    uint RowVersion = 0);
+    uint RowVersion = 0,
+    IReadOnlyList<VatLineInput>? VatLines = null);
 
 public sealed record SavedVoucher(Guid Id, string Number, uint RowVersion);
 
@@ -71,12 +72,12 @@ public sealed class SaveVoucherHandler(
 
                 voucher = created.Value;
                 action = VoucherTexts.ActionCreated;
-                voucher.ReplaceLines(lines);
+                voucher.ReplaceLines(lines, command.VatLines);
                 db.Vouchers.Add(voucher);
             }
             else
             {
-                var loaded = await db.Vouchers.Include(v => v.Lines).SingleOrDefaultAsync(v => v.Id == command.Id, cancellationToken);
+                var loaded = await db.Vouchers.Include(v => v.Lines).Include(v => v.VatLines).SingleOrDefaultAsync(v => v.Id == command.Id, cancellationToken);
                 if (loaded is null)
                 {
                     return new Error("voucher.not_found", VoucherTexts.NotFound);
@@ -106,8 +107,13 @@ public sealed class SaveVoucherHandler(
                 }
 
                 voucher.Update(header);
-                voucher.ReplaceLines(lines);
+                voucher.ReplaceLines(lines, command.VatLines);
                 db.Entry(voucher).State = EntityState.Modified;
+                foreach (var vatLine in voucher.VatLines)
+                {
+                    db.Entry(vatLine).State = EntityState.Added;
+                }
+
                 foreach (var line in voucher.Lines)
                 {
                     db.Entry(line).State = EntityState.Added;

@@ -209,3 +209,9 @@ Sidebar rút từ 26 mục phẳng còn 10 mục phân hệ: Tổng quan, Tiền
 
 ## ADR-043 · Thêm/sửa bản ghi bằng dialog, không mở tab (2026-12-07)
 Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog` trên danh sách, như đối tượng. Lập chứng từ nhanh mở danh sách và nhờ nó bật dialog qua `NewRecordBroker`. Quy tắc chung: PROJECT_OVERVIEW §4 mục 13.
+## ADR-044 · Dòng thuế GTGT `vat_line` (2026-12-07, bước 8.1)
+- **Quyết định:** mỗi chứng từ có danh sách `vat_line` (bảng `vat_line`, migration `VatLines`), mỗi dòng là một thuế suất của hóa đơn: hướng (đầu vào/đầu ra), ký hiệu, số, ngày hóa đơn, MST đối tác, tiền hàng, thuế suất, tiền thuế, cờ sửa tay, cờ được khấu trừ, kỳ kê khai, nhóm tỷ lệ trực tiếp. Dòng hạch toán loại `Tax` nối với dòng thuế qua `voucher_line.vat_line_id` (xóa dòng thuế thì để trống, không xóa dòng hạch toán).
+- **Tiền thuế** = tiền hàng × thuế suất, làm tròn theo `MoneyRounding.PercentOf` (làm tròn xa số 0, VND không có số lẻ) trừ khi người dùng bật "sửa tay" để khớp hóa đơn. Thuế suất là dữ liệu người dùng nhập, không nạp sẵn (quy tắc 3); ràng buộc chỉ cho 0 đến 100%.
+- **Lưu như dòng hạch toán:** `Voucher.ReplaceLines(lines, vatLines)` thay toàn bộ cả hai tập; `SaveVoucherCommand.VatLines` và `VoucherDto.VatLines` là tham số tùy chọn nên form cũ không đổi. Dòng hạch toán trỏ vào dòng thuế bằng `VatLineNo` (số thứ tự bắt đầu từ 1).
+- **DECISION NEEDED:** kỳ kê khai theo tháng hay quý. Tạm thời `filing_period_start` bắt buộc là ngày mùng 1; chủ dự án chốt chu kỳ (và cách suy ra từ ngày hóa đơn hoặc ngày hạch toán) trước bước 8.2.
+- **UI:** `VatLinesEditor` (lưới dòng thuế dùng `SbNumberInput`, `SbDateInput`) chưa gắn vào form nào; bước 8.2 gắn vào hóa đơn mua và bán.

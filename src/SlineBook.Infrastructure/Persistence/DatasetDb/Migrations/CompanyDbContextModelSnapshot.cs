@@ -1322,6 +1322,97 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VatLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("DirectRateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("direct_rate_id");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<DateOnly?>("FilingPeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("filing_period_start");
+
+                    b.Property<decimal>("GoodsAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("goods_amount");
+
+                    b.Property<DateOnly?>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<string>("InvoiceNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("invoice_no");
+
+                    b.Property<string>("InvoiceSeries")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("invoice_series");
+
+                    b.Property<bool>("IsDeductible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deductible");
+
+                    b.Property<bool>("IsVatAmountManual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_vat_amount_manual");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("PartnerTaxCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("partner_tax_code");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("vat_amount");
+
+                    b.Property<decimal>("VatRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("vat_rate_percent");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vat_line");
+
+                    b.HasIndex("DirectRateId")
+                        .HasDatabaseName("ix_vat_line_direct_rate_id");
+
+                    b.HasIndex("Direction", "FilingPeriodStart")
+                        .HasDatabaseName("ix_vat_line_direction_filing_period_start");
+
+                    b.HasIndex("VoucherId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vat_line_voucher_id_line_no");
+
+                    b.ToTable("vat_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vat_line_amounts", "goods_amount >= 0 and vat_amount >= 0");
+
+                            t.HasCheckConstraint("ck_vat_line_rate", "vat_rate_percent >= 0 and vat_rate_percent <= 100");
+                        });
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1573,6 +1664,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("partner_id");
 
+                    b.Property<Guid?>("VatLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vat_line_id");
+
                     b.Property<Guid>("VoucherId")
                         .HasColumnType("uuid")
                         .HasColumnName("voucher_id");
@@ -1594,6 +1689,9 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.HasIndex("PartnerId")
                         .HasDatabaseName("ix_voucher_line_partner_id");
+
+                    b.HasIndex("VatLineId")
+                        .HasDatabaseName("ix_voucher_line_vat_line_id");
 
                     b.HasIndex("VoucherId", "LineNo")
                         .IsUnique()
@@ -1769,6 +1867,22 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasConstraintName("fk_settlement_partner_partner_id");
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Vouchers.VatLine", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Policies.VatDirectRate", null)
+                        .WithMany()
+                        .HasForeignKey("DirectRateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vat_line_vat_direct_rate_direct_rate_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany("VatLines")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vat_line_voucher_voucher_id");
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
                 {
                     b.HasOne("SlineBook.Domain.Banking.BankAccount", null)
@@ -1834,6 +1948,12 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_voucher_line_partner_partner_id");
 
+                    b.HasOne("SlineBook.Domain.Vouchers.VatLine", null)
+                        .WithMany()
+                        .HasForeignKey("VatLineId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_voucher_line_vat_lines_vat_line_id");
+
                     b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
                         .WithMany("Lines")
                         .HasForeignKey("VoucherId")
@@ -1856,6 +1976,8 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
             modelBuilder.Entity("SlineBook.Domain.Vouchers.Voucher", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("VatLines");
                 });
 #pragma warning restore 612, 618
         }

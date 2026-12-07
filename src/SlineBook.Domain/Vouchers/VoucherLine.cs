@@ -14,7 +14,8 @@ public sealed record VoucherLineInput(
     string? Description = null,
     VoucherLineKind Kind = VoucherLineKind.Main,
     Guid? DebitBankAccountId = null,
-    Guid? CreditBankAccountId = null);
+    Guid? CreditBankAccountId = null,
+    int? VatLineNo = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -57,7 +58,10 @@ public sealed class VoucherLine : Entity
 
     public string? Description { get; private set; }
 
-    internal static VoucherLine Create(Guid voucherId, int lineNo, VoucherLineInput input)
+    /// <summary>The VAT line a Tax line belongs to (null on other lines).</summary>
+    public Guid? VatLineId { get; private set; }
+
+    internal static VoucherLine Create(Guid voucherId, int lineNo, VoucherLineInput input, Guid? vatLineId = null)
     {
         if (input.DebitAccountId == Guid.Empty || input.CreditAccountId == Guid.Empty)
         {
@@ -99,6 +103,7 @@ public sealed class VoucherLine : Entity
             DepartmentId = input.DepartmentId,
             DebitBankAccountId = input.DebitBankAccountId,
             CreditBankAccountId = input.CreditBankAccountId,
+            VatLineId = vatLineId,
             Description = string.IsNullOrEmpty(description) ? null : description,
         };
     }

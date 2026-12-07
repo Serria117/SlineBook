@@ -46,6 +46,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<VoucherLine> VoucherLines => Set<VoucherLine>();
 
+    public DbSet<VatLine> VatLines => Set<VatLine>();
+
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
 
     public DbSet<VoucherHistory> VoucherHistories => Set<VoucherHistory>();
@@ -302,6 +304,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasOne<Voucher>().WithMany().HasForeignKey(v => v.ParentVoucherId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(v => v.Lines).WithOne().HasForeignKey(l => l.VoucherId).OnDelete(DeleteBehavior.Cascade);
             b.Navigation(v => v.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.HasMany(v => v.VatLines).WithOne().HasForeignKey(l => l.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(v => v.VatLines).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasIndex(v => v.PostingDate);
             b.HasIndex(v => v.PartnerId);
             b.HasIndex(v => v.ParentVoucherId);
@@ -325,10 +329,32 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasOne<Partner>().WithMany().HasForeignKey(l => l.PartnerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.DebitBankAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.CreditBankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<VatLine>().WithMany().HasForeignKey(l => l.VatLineId).OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(l => new { l.VoucherId, l.LineNo }).IsUnique();
             b.HasIndex(l => l.DebitAccountId);
             b.HasIndex(l => l.CreditAccountId);
             b.HasIndex(l => l.PartnerId);
+        });
+
+        modelBuilder.Entity<VatLine>(b =>
+        {
+            b.ToTable("vat_line", t =>
+            {
+                t.HasCheckConstraint("ck_vat_line_amounts", "goods_amount >= 0 and vat_amount >= 0");
+                t.HasCheckConstraint("ck_vat_line_rate", "vat_rate_percent >= 0 and vat_rate_percent <= 100");
+            });
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.Direction).HasConversion<string>().HasMaxLength(10);
+            b.Property(l => l.InvoiceSeries).HasMaxLength(VatLine.SeriesMaxLength);
+            b.Property(l => l.InvoiceNo).HasMaxLength(VatLine.InvoiceNoMaxLength);
+            b.Property(l => l.PartnerTaxCode).HasMaxLength(VatLine.TaxCodeMaxLength);
+            b.Property(l => l.GoodsAmount).HasPrecision(20, 2);
+            b.Property(l => l.VatRatePercent).HasPrecision(5, 2);
+            b.Property(l => l.VatAmount).HasPrecision(20, 2);
+            b.HasOne<VatDirectRate>().WithMany().HasForeignKey(l => l.DirectRateId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(l => new { l.VoucherId, l.LineNo }).IsUnique();
+            b.HasIndex(l => new { l.Direction, l.FilingPeriodStart });
         });
 
         modelBuilder.Entity<LedgerEntry>(b =>

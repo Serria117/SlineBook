@@ -15,10 +15,35 @@ public sealed record VoucherLineDto(
     Guid? DepartmentId,
     Guid? DebitBankAccountId,
     Guid? CreditBankAccountId,
-    string? Description)
+    string? Description,
+    Guid? VatLineId = null)
 {
     public static VoucherLineDto From(VoucherLine l) =>
-        new(l.Id, l.LineNo, l.Kind, l.DebitAccountId, l.CreditAccountId, l.Amount, l.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.DebitBankAccountId, l.CreditBankAccountId, l.Description);
+        new(l.Id, l.LineNo, l.Kind, l.DebitAccountId, l.CreditAccountId, l.Amount, l.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.DebitBankAccountId, l.CreditBankAccountId, l.Description, l.VatLineId);
+}
+
+public sealed record VatLineDto(
+    Guid Id,
+    int LineNo,
+    VatDirection Direction,
+    string? InvoiceSeries,
+    string? InvoiceNo,
+    DateOnly? InvoiceDate,
+    string? PartnerTaxCode,
+    decimal GoodsAmount,
+    decimal VatRatePercent,
+    decimal VatAmount,
+    bool IsVatAmountManual,
+    bool IsDeductible,
+    DateOnly? FilingPeriodStart,
+    Guid? DirectRateId)
+{
+    public static VatLineDto From(VatLine l) =>
+        new(l.Id, l.LineNo, l.Direction, l.InvoiceSeries, l.InvoiceNo, l.InvoiceDate, l.PartnerTaxCode, l.GoodsAmount, l.VatRatePercent, l.VatAmount, l.IsVatAmountManual, l.IsDeductible, l.FilingPeriodStart, l.DirectRateId);
+
+    /// <summary>The input that would save this line again unchanged.</summary>
+    public VatLineInput ToInput() =>
+        new(Direction, GoodsAmount, VatRatePercent, VatAmount, IsVatAmountManual, IsDeductible, InvoiceSeries, InvoiceNo, InvoiceDate, PartnerTaxCode, FilingPeriodStart, DirectRateId);
 }
 
 public sealed record VoucherHistoryDto(DateTimeOffset At, string? By, string Action, string? Summary);
@@ -43,7 +68,8 @@ public sealed record VoucherDto(
     string? PostedBy,
     uint RowVersion,
     IReadOnlyList<VoucherLineDto> Lines,
-    IReadOnlyList<VoucherHistoryDto> History);
+    IReadOnlyList<VoucherHistoryDto> History,
+    IReadOnlyList<VatLineDto>? VatLines = null);
 
 public sealed record VoucherListItemDto(
     Guid Id,
