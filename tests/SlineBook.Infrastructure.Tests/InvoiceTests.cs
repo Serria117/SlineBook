@@ -1,0 +1,184 @@
+using System.Security.Cryptography;
+using Microsoft.Extensions.DependencyInjection;
+using SlineBook.Application.Abstractions;
+using SlineBook.Application.Common;
+using SlineBook.Application.Datasets;
+using SlineBook.Application.Invoices;
+using SlineBook.Application.Partners;
+using SlineBook.Application.Vouchers;
+using SlineBook.Domain.Partners;
+using SlineBook.Domain.Vouchers;
+
+namespace SlineBook.Infrastructure.Tests;
+
+/// <summary>Step 8.2: purchase and sales invoices with VAT and the receipt/payment generated for immediate payment (D1).</summary>
+public sealed class InvoiceTests
+{
+    private static readonly DateOnly Day = new(2026, 5, 20);
+
+    private sealed class Context(PostgresFixture pg, DatasetSession session, Guid supplier, Guid customer, Guid expense, Guid revenue)
+        : IAsyncDisposable
+    {
+        public PostgresFixture Pg { get; } = pg;
+
+        public string Database => session.DatabaseName;
+
+        public Guid Supplier { get; } = supplier;
+
+        public Guid Customer { get; } = customer;
+
+        public Guid Expense { get; } = expense;
+
+        public Guid Revenue { get; } = revenue;
+
+        public async Task<TResult> RunAsync<TCommand, TResult>(TCommand command)
+        {
+            await using var scope = Pg.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<IDatasetContext>().Open(session);
+            var services = scope.ServiceProvider;
+            var handler = services.GetService<ICommandHandler<TCommand, TResult>>();
+            return handler is not null
+                ? await handler.HandleAsync(command, TestContext.Current.CancellationToken)
+                : await services.GetRequiredService<IQueryHandler<TCommand, TResult>>().HandleAsync(command, TestContext.Current.CancellationToken);
+        }
+
+        public async Task<long> CountAsync(string sql) => await Pg.ScalarAsync<long>(Database, sql);
+
+        public ValueTask DisposeAsync() => Pg.DisposeAsync();
+    }
+
+    private static async Task<Context> CreateAsync(string regime = "TT200")
+    {
+        var pg = await PostgresFixture.CreateAsync();
+        await pg.SignInAsAdminAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var taxCode = "7" + RandomNumberGenerator.GetInt32(100_000_000, 999_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var company = await pg.Get<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>>()
+            .HandleAsync(new CreateCompanyCommand("Công ty hóa đơn", taxCode, null), ct);
+        var created = await pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>()
+            .HandleAsync(new CreateDatasetCommand(company.Value.Id, "Dữ liệu hóa đơn", regime, new DateOnly(2026, 1, 1)), ct);
+        created.IsSuccess.ShouldBeTrue(created.Error?.Message);
+        pg.Track(created.Value.DatabaseName);
+        var session = (await pg.Get<IQueryHandler<OpenDatasetQuery, Result<DatasetSession>>>()
+            .HandleAsync(new OpenDatasetQuery(created.Value.DatasetId, 2026), ct)).Value;
+
+        async Task<Guid> PartnerAsync(string name, PartnerRoleType role)
+        {
+            await using var scope = pg.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<IDatasetContext>().Open(session);
+            var saved = await scope.ServiceProvider.GetRequiredService<ICommandHandler<SavePartnerCommand, Result<SavedPartner>>>()
+                .HandleAsync(new SavePartnerCommand(null, null, true, PartnerKind.Organization, new PartnerInfo(name), [new PartnerRoleSettings(role, null)]), ct);
+            saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+            return saved.Value.Id;
+        }
+
+        async Task<Guid> LeafAsync(string prefix) => await pg.ScalarAsync<Guid>(
+            session.DatabaseName,
+            $"select a.id from account a where a.number like '{prefix}%' and a.is_active and not exists (select 1 from account c where c.parent_id = a.id) order by a.number limit 1");
+
+        return new Context(
+            pg,
+            session,
+            await PartnerAsync("Nhà cung cấp A", PartnerRoleType.Supplier),
+            await PartnerAsync("Khách hàng B", PartnerRoleType.Customer),
+            await LeafAsync("642"),
+            await LeafAsync("511"));
+    }
+
+    private static VatLineInput Vat(VatDirection direction, decimal goods, decimal rate) => new(direction, goods, rate, 0m);
+
+    private static SaveInvoiceCommand Purchase(Context ctx, PaymentMethod method = PaymentMethod.None, decimal paid = 0m, Guid? id = null, uint rowVersion = 0) =>
+        new(id, VoucherType.PurchaseInvoice, null, Day, Day, Day, ctx.Supplier, "Mua dịch vụ",
+            [new InvoiceLineInput(ctx.Expense, 1_000_000m, "Dịch vụ A"), new InvoiceLineInput(ctx.Expense, 500_000m, "Dịch vụ B")],
+            [Vat(VatDirection.Input, 1_500_000m, 10m)],
+            method, null, paid, RowVersion: rowVersion);
+
+    [Fact]
+    public async Task A_purchase_invoice_posts_expense_and_input_vat_against_the_supplier_account()
+    {
+        await using var ctx = await CreateAsync();
+
+        var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(Purchase(ctx));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+
+        var voucher = (await ctx.RunAsync<GetVoucherQuery, Result<VoucherDto>>(new GetVoucherQuery(saved.Value.Id))).Value;
+        voucher.TotalAmount.ShouldBe(1_650_000m);
+        voucher.Lines.Count.ShouldBe(3);
+        voucher.Lines.Count(l => l.Kind == VoucherLineKind.Tax).ShouldBe(1);
+        var vat = voucher.VatLines!.Single();
+        vat.VatAmount.ShouldBe(150_000m);
+        vat.FilingPeriodStart.ShouldBe(new DateOnly(2026, 4, 1)); // default policy is quarterly: Q2 starts 1 April
+        voucher.Lines.Single(l => l.Kind == VoucherLineKind.Tax).VatLineId.ShouldBe(vat.Id);
+
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+        post.Value.Posted.ShouldBeTrue();
+        (await ctx.CountAsync("select count(*) from ledger_entry")).ShouldBe(6);
+        (await ctx.CountAsync("select count(*) from voucher where parent_voucher_id is not null")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Payment_on_entry_generates_a_payment_that_settles_the_debt_and_follows_the_invoice()
+    {
+        await using var ctx = await CreateAsync();
+
+        var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(Purchase(ctx, PaymentMethod.Cash, 1_200_000m));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        (await ctx.CountAsync("select count(*) from voucher where is_auto_generated and parent_voucher_id is not null and type = 'CashPayment'")).ShouldBe(1);
+
+        // Saving again rebuilds the generated payment and keeps its number.
+        var number = await ctx.Pg.ScalarAsync<string>(ctx.Database, "select number from voucher where is_auto_generated");
+        var again = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(Purchase(ctx, PaymentMethod.Cash, 1_000_000m, saved.Value.Id, saved.Value.RowVersion));
+        again.IsSuccess.ShouldBeTrue(again.Error?.Message);
+        (await ctx.CountAsync("select count(*) from voucher where is_auto_generated")).ShouldBe(1);
+        (await ctx.Pg.ScalarAsync<string>(ctx.Database, "select number from voucher where is_auto_generated")).ShouldBe(number);
+
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+        (await ctx.CountAsync("select count(*) from voucher where status = 'Posted'")).ShouldBe(2);
+        (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement where kind = 'AutoImmediate'")).ShouldBe(1_000_000m);
+        (await ctx.CountAsync("select count(*) from ledger_entry")).ShouldBe(8);
+
+        var unpost = await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(saved.Value.Id));
+        unpost.IsSuccess.ShouldBeTrue(unpost.Error?.Message);
+        (await ctx.CountAsync("select count(*) from settlement")).ShouldBe(0);
+        (await ctx.CountAsync("select count(*) from ledger_entry")).ShouldBe(0);
+        (await ctx.CountAsync("select count(*) from voucher where status = 'Draft'")).ShouldBe(2);
+
+        var delete = await ctx.RunAsync<DeleteVoucherCommand, Result>(new DeleteVoucherCommand(saved.Value.Id));
+        delete.IsSuccess.ShouldBeTrue(delete.Error?.Message);
+        (await ctx.CountAsync("select count(*) from voucher")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_sales_invoice_paid_by_cash_generates_a_receipt()
+    {
+        await using var ctx = await CreateAsync();
+
+        var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(new SaveInvoiceCommand(
+            null, VoucherType.SalesInvoice, null, Day, Day, Day, ctx.Customer, "Bán dịch vụ",
+            [new InvoiceLineInput(ctx.Revenue, 2_000_000m)],
+            [Vat(VatDirection.Output, 2_000_000m, 8m)],
+            PaymentMethod.Cash, null, 2_160_000m));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        (await ctx.CountAsync("select count(*) from voucher where type = 'CashReceipt' and is_auto_generated")).ShouldBe(1);
+
+        var post = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        post.IsSuccess.ShouldBeTrue(post.Error?.Message);
+        (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement")).ShouldBe(2_160_000m);
+    }
+
+    [Fact]
+    public async Task Invoices_reject_vat_lines_that_do_not_match_the_goods_or_the_direction()
+    {
+        await using var ctx = await CreateAsync();
+
+        var mismatch = Purchase(ctx) with { VatLines = [Vat(VatDirection.Input, 1_000_000m, 10m)] };
+        (await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(mismatch)).Error!.Code.ShouldBe("invoice.vat_goods_mismatch");
+
+        var wrongDirection = Purchase(ctx) with { VatLines = [Vat(VatDirection.Output, 1_500_000m, 10m)] };
+        (await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(wrongDirection)).Error!.Code.ShouldBe("invoice.vat_direction");
+
+        (await ctx.CountAsync("select count(*) from voucher")).ShouldBe(0);
+    }
+}

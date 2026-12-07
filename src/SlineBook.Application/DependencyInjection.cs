@@ -11,6 +11,7 @@ using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
+using SlineBook.Application.Invoices;
 using SlineBook.Application.Settlements;
 using SlineBook.Application.Vouchers;
 using SlineBook.Regimes.Catalog;
@@ -71,6 +72,9 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>>, ListVouchersHandler>();
         services.AddTransient<IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>>, PreviewVoucherHandler>();
         services.AddTransient<ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>, SaveVoucherHandler>();
+        services.AddScoped<PostingAccountResolver>();
+        services.AddTransient<ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>, SaveInvoiceHandler>();
+        services.AddTransient<IQueryHandler<GetVatFilingPeriodStartQuery, Result<DateOnly>>, GetVatFilingPeriodStartHandler>();
         services.AddTransient<ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>, PostVoucherHandler>();
         services.AddTransient<ICommandHandler<UnpostVoucherCommand, Result>, UnpostVoucherHandler>();
         services.AddTransient<ICommandHandler<DeleteVoucherCommand, Result>, DeleteVoucherHandler>();

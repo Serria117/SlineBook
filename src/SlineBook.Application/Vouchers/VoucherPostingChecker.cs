@@ -69,7 +69,7 @@ public static class VoucherPostingChecker
             return new VoucherCheck(errors, warnings);
         }
 
-        if (voucher.PaymentMethod != PaymentMethod.None)
+        if (voucher.PaymentMethod != PaymentMethod.None && voucher.Type is not (VoucherType.PurchaseInvoice or VoucherType.SalesInvoice))
         {
             Error("voucher.immediate_payment_pending", VoucherTexts.ImmediatePaymentPending);
         }

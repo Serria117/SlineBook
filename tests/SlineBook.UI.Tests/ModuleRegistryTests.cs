@@ -99,7 +99,7 @@ public class ModuleRegistryTests
 
         visible.ShouldNotContain("cash");
         visible.ShouldNotContain("setup");
-        visible.ShouldContain("purchase");
+        visible.ShouldNotContain("purchase");
     }
 
     [Fact]

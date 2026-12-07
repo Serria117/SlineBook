@@ -33,6 +33,8 @@ public static class BuiltInModules
         ["bank-credits"] = "bank",
         ["bank-debits"] = "bank",
         ["general-vouchers"] = "general-ledger",
+        ["purchase-invoices"] = "purchase",
+        ["sales-invoices"] = "sales",
         ["settlement"] = "general-ledger",
         ["offset-vouchers"] = "general-ledger",
         ["einvoice"] = "sales",
@@ -44,8 +46,6 @@ public static class BuiltInModules
 
     private static readonly Dictionary<string, string> Badges = new()
     {
-        ["purchase"] = UiText.WaveBadge8,
-        ["sales"] = UiText.WaveBadge8,
         ["inventory"] = UiText.WaveBadge9,
     };
 
@@ -210,6 +210,21 @@ public static class BuiltInModules
                 MenuGroup = UiText.MenuBusiness,
             };
         }
+
+        yield return new ModuleDefinition("purchase-invoices", VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice), "cart", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
+            ["hóa đơn mua", "mua hàng", "mua dịch vụ", "331", "133", "nhà cung cấp", "mh"],
+            new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.PurchaseInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("sales-invoices", VoucherPageTexts.TypeName(VoucherType.SalesInvoice), "tag", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
+            ["hóa đơn bán", "bán hàng", "bán dịch vụ", "131", "3331", "khách hàng", "bh"],
+            new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.SalesInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.SalesInvoice) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
 
         yield return new ModuleDefinition("offset-vouchers", VoucherPageTexts.TypeName(VoucherType.Offset), "sum", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["bù trừ công nợ", "đối trừ", "131", "331", "bt"],

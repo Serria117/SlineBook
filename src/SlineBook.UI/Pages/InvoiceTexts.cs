@@ -1,0 +1,31 @@
+namespace SlineBook.UI;
+
+/// <summary>Texts of the purchase and sales invoice form.</summary>
+public static class InvoiceTexts
+{
+    public const string Supplier = "Nhà cung cấp";
+    public const string Customer = "Khách hàng";
+    public const string InvoiceDate = "Ngày hóa đơn";
+    public const string FixedAsset = "Hóa đơn mua tài sản cố định (thuế vào TK 1332)";
+    public const string PurchaseLines = "Hàng hóa, dịch vụ, chi phí mua vào";
+    public const string SalesLines = "Hàng hóa, dịch vụ bán ra";
+    public const string PurchaseAccount = "TK nợ (chi phí, tài sản)";
+    public const string SalesAccount = "TK có (doanh thu)";
+    public const string Payment = "Thanh toán ngay";
+    public const string PaymentMethod = "Hình thức";
+    public const string PaymentNone = "Chưa thanh toán (ghi nợ)";
+    public const string PaymentCash = "Tiền mặt";
+    public const string PaymentBank = "Chuyển khoản";
+    public const string PaymentAmount = "Số tiền thanh toán";
+    public const string BankAccount = "Tài khoản ngân hàng";
+    public const string PaymentHint = "Hệ thống tự lập phiếu thu/chi kèm hóa đơn và gạch nợ khi ghi sổ; phần còn lại là công nợ.";
+    public const string GoodsTotal = "Cộng tiền hàng";
+    public const string VatTotal = "Tiền thuế";
+    public const string GrandTotal = "Tổng thanh toán";
+    public const string Remaining = "Còn nợ";
+    public const string PickPartner = "Chọn nhà cung cấp hoặc khách hàng trong danh sách.";
+    public const string NeedDates = "Nhập ngày chứng từ và ngày hạch toán.";
+    public const string NeedLine = "Nhập ít nhất một dòng hàng hóa, dịch vụ.";
+    public const string NeedBank = "Chọn tài khoản ngân hàng để thanh toán.";
+    public const string PaymentTooHigh = "Số tiền thanh toán không được vượt tổng thanh toán.";
+}

@@ -101,3 +101,22 @@ public class VatLineTests
             .Code.ShouldBe("vat.invoice_no_too_long");
     }
 }
+
+public class VatFilingPeriodsTests
+{
+    [Theory]
+    [InlineData(2026, 5, 20, 2026, 5, 1)]
+    [InlineData(2026, 12, 31, 2026, 12, 1)]
+    public void Monthly_filers_file_from_the_first_of_the_month(int y, int m, int d, int ey, int em, int ed) =>
+        SlineBook.Domain.Policies.VatFilingPeriods.StartOf(new DateOnly(y, m, d), SlineBook.Domain.Policies.VatFilingPeriod.Monthly)
+            .ShouldBe(new DateOnly(ey, em, ed));
+
+    [Theory]
+    [InlineData(2026, 1, 1, 2026, 1, 1)]
+    [InlineData(2026, 3, 31, 2026, 1, 1)]
+    [InlineData(2026, 5, 20, 2026, 4, 1)]
+    [InlineData(2026, 12, 31, 2026, 10, 1)]
+    public void Quarterly_filers_file_from_the_first_of_the_calendar_quarter(int y, int m, int d, int ey, int em, int ed) =>
+        SlineBook.Domain.Policies.VatFilingPeriods.StartOf(new DateOnly(y, m, d), SlineBook.Domain.Policies.VatFilingPeriod.Quarterly)
+            .ShouldBe(new DateOnly(ey, em, ed));
+}

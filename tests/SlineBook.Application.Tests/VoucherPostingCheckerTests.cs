@@ -144,7 +144,7 @@ public class VoucherPostingCheckerTests
     }
 
     [Fact]
-    public void Opening_vouchers_and_immediate_payments_are_not_postable_yet()
+    public void Opening_vouchers_are_not_postable_but_invoices_paid_on_entry_are_checked_normally()
     {
         var cash = Regime("111");
         var revenue = Regime("711");
@@ -154,7 +154,7 @@ public class VoucherPostingCheckerTests
         invoice.ReplaceLines([new VoucherLineInput(cash.Id, revenue.Id, 1m)]);
 
         Codes(VoucherPostingChecker.Check(opening, Context([cash, revenue]))).ShouldBe(["voucher.type_not_supported"]);
-        Codes(VoucherPostingChecker.Check(invoice, Context([cash, revenue]))).ShouldContain("voucher.immediate_payment_pending");
+        Codes(VoucherPostingChecker.Check(invoice, Context([cash, revenue]))).ShouldNotContain("voucher.immediate_payment_pending");
     }
 
     [Theory]

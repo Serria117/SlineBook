@@ -3,6 +3,17 @@ namespace SlineBook.Application.Vouchers;
 /// <summary>Vietnamese messages of the voucher use cases.</summary>
 public static class VoucherTexts
 {
+    public const string RoleNeedsDetail = "Tài khoản {0} (vai trò {1}) có tài khoản con: hãy khai báo tài khoản lá cho vai trò này trước khi lập hóa đơn.";
+    public const string RoleNotFound = "Chưa có tài khoản cho vai trò {0} trong chế độ kế toán của bộ dữ liệu.";
+    public const string InvoicePartnerRequired = "Hóa đơn phải chọn đối tượng (nhà cung cấp hoặc khách hàng).";
+    public const string InvoiceTypeInvalid = "Chỉ lập hóa đơn mua hoặc hóa đơn bán.";
+    public const string InvoiceNoLines = "Hóa đơn chưa có dòng hàng hóa, dịch vụ.";
+    public const string InvoiceLineInvalid = "Dòng {0}: chưa chọn tài khoản hoặc số tiền không hợp lệ.";
+    public const string VatDirectionMismatch = "Dòng thuế {0}: loại thuế không khớp loại hóa đơn.";
+    public const string VatGoodsMismatch = "Tổng tiền hàng của các dòng thuế ({0:N0}) phải bằng tổng tiền hàng của hóa đơn ({1:N0}).";
+    public const string PaymentBankMissing = "Thanh toán ngay bằng chuyển khoản phải chọn tài khoản ngân hàng.";
+    public const string PaymentDescription = "Thanh toán hóa đơn {0}";
+    public const string PaymentVoucherMissing = "Hóa đơn thanh toán ngay chưa có phiếu thu/chi tự sinh, hãy lưu lại hóa đơn.";
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
     public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";

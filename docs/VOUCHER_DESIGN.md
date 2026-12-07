@@ -1,6 +1,6 @@
 # Thiết kế phân hệ chứng từ, công nợ và thu chi (bản chờ duyệt)
 
-Trạng thái: kế hoạch đã duyệt ngày 2026-12-06; bước 6.1 và 6.2 đã làm; đợt 6, 7 và bước 8.1 đã làm. Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
+Trạng thái: kế hoạch đã duyệt ngày 2026-12-06; bước 6.1 và 6.2 đã làm; đợt 6, 7 và bước 8.1, 8.2 đã làm. Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
 
 ## 1. Nguyên tắc
 
@@ -76,7 +76,7 @@ Mỗi bước nhỏ: build sạch với `-warnaserror`, viết test cho quy tắ
 | Bước | Nội dung | Migration |
 |---|---|---|
 | 8.1 ✓ | Migration `VatLines`; thành phần nhập dòng thuế (nhiều thuế suất, sửa tay tiền thuế, cờ được khấu trừ, ba ngày, kỳ kê khai). Đã làm, xem ADR-044. | có |
-| 8.2 | Hóa đơn mua dịch vụ, chi phí, TSCĐ (không qua kho) và hóa đơn bán dịch vụ; tự sinh phiếu thu/chi khi thanh toán ngay (ADR-033). | không |
+| 8.2 ✓ | Hóa đơn mua dịch vụ, chi phí, TSCĐ (không qua kho) và hóa đơn bán dịch vụ; tự sinh phiếu thu/chi khi thanh toán ngay (ADR-033). Đã làm, xem ADR-045. | không |
 | 8.3 | Giảm giá, chiết khấu, hàng trả lại, giảm trừ doanh thu; chiết khấu thanh toán trong lưới gạch nợ. | không |
 | 8.4 | Thuế GTGT trực tiếp: nhóm tỷ lệ trên dòng bán, chứng từ cuối kỳ `Nợ 511 / Có 33311` theo nhóm. | không |
 | 8.5 | Kết chuyển thuế GTGT cuối kỳ `Nợ 33311 / Có 1331, 1332`. | không |
