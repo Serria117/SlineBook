@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlineBook – Review &amp; Mockup cấu trúc Menu Nghiệp vụ</title>
+  <!--
+    Mockup đề xuất cấu trúc điều hướng 2 tầng & Menu Nghiệp vụ (mở trực tiếp bằng trình duyệt).
+    - Chế độ 1: Mockup tương tác (Sidebar 10 mục + nút thu gọn + nút Lập chứng từ + Top Menu phân cấp + Workspace Sub-tabs).
+    - Chế độ 2: So sánh Trước (26 mục phẳng) ↔ Sau (10 mục phân hệ).
+    - Chế độ 3: Bảng ánh xạ toàn bộ ModuleId hiện tại sang cấu trúc mới.
+    - Số và ngày theo định dạng Việt Nam (quy tắc 11 của PROJECT_OVERVIEW.md). Dữ liệu trong trang là dữ liệu mẫu.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #F4F6F8;
+      --card: #FFFFFF;
+      --foreground: #16202B;
+      --muted-foreground: #5B6673;
+      --border: #E2E6EB;
+      --accent: #E8F0FB;
+    }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .sb-app {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #16202B;
+      background: #F4F6F8;
+    }
+    .sb-sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sb-sidebar-scroll::-webkit-scrollbar-thumb { background: #CBD2DA; border-radius: 99px; }
+    .flyout-parent:hover .flyout-child { display: block; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1440px] mx-auto px-4 py-4 space-y-4">
+
+    <!-- Top Control Bar (Mockup Mode Switcher) -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-[#1F5BB8] text-white font-bold flex items-center justify-center text-sm">S</div>
+        <div>
+          <h1 class="text-sm font-bold leading-tight text-[var(--foreground)]">SlineBook – Mockup cấu trúc giao diện &amp; Menu Nghiệp vụ</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Chuyển chế độ để tương tác thử khung mới, so sánh Trước/Sau hoặc xem bảng ánh xạ phân hệ</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--background)]" role="tablist">
+          <button id="mode-proposed" onclick="setMode('proposed')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">
+            1. Mockup đề xuất (Tương tác)
+          </button>
+          <button id="mode-compare" onclick="setMode('compare')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">
+            2. So sánh Trước ↔ Sau
+          </button>
+          <button id="mode-map" onclick="setMode('map')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">
+            3. Bảng ánh xạ 26 → 10 mục
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MODE 1: INTERACTIVE PROPOSED MOCKUP -->
+    <section id="view-proposed" class="space-y-3">
+      <!-- Simulation toolbar -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-semibold text-[var(--muted-foreground)]">Giả lập ngữ cảnh doanh nghiệp:</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="sector" value="service" onchange="setSector('service')" class="accent-[#1F5BB8]" />
+            <span>Chỉ Dịch vụ <span class="text-[var(--muted-foreground)]">(ẩn Kho)</span></span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="sector" value="trade" checked onchange="setSector('trade')" class="accent-[#1F5BB8]" />
+            <span>Thương mại</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="sector" value="mfg" onchange="setSector('mfg')" class="accent-[#1F5BB8]" />
+            <span>Sản xuất / Xây lắp</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="toggle-roadmap" type="checkbox" checked onchange="renderSidebar()" class="accent-[#1F5BB8]" />
+            <span>Hiện phân hệ Đợt 8–9 (có nhãn)</span>
+          </label>
+          <button onclick="toggleSidebarCollapse()" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--accent)] cursor-pointer font-medium">
+            Thu gọn / Mở Sidebar
+          </button>
+        </div>
+      </div>
+
+      <!-- Simulated WPF + Blazor Hybrid Desktop Window -->
+      <div class="sb-app rounded-xl border border-[#CBD2DA] shadow-lg overflow-hidden flex flex-col" style="min-height: 680px;">
+
+        <!-- WPF Custom Title Bar -->
+        <div class="h-10 bg-[#14263F] text-[#E6ECF3] flex items-center px-3 gap-2 select-none relative z-30">
+          <!-- Logo -->
+          <div class="flex items-center gap-2 pr-2">
+            <div class="w-5 h-5 rounded bg-[#1F5BB8] text-white font-bold text-xs flex items-center justify-center">S</div>
+            <span class="font-bold text-[13px] tracking-tight text-white">SLINE</span>
+          </div>
+
+          <!-- Top Menu Bar (Hierarchical) -->
+          <nav class="flex items-center gap-0.5 text-xs">
+            <button onclick="toggleTopMenu('file')" class="px-2.5 py-1.5 rounded hover:bg-[#22395A] cursor-pointer">Tệp</button>
+            <div class="relative">
+              <button id="btn-menu-business" onclick="toggleTopMenu('business')" class="px-2.5 py-1.5 rounded hover:bg-[#22395A] cursor-pointer flex items-center gap-1 font-medium text-white bg-[#1D3557]">
+                Nghiệp vụ <span class="text-[10px] opacity-75">▾</span>
+              </button>
+              <!-- Hierarchical Business Dropdown -->
+              <div id="menu-business-dropdown" class="hidden absolute left-0 top-full mt-1 w-60 bg-white text-[#16202B] border border-[#CBD2DA] rounded-lg shadow-xl py-1.5 z-50 text-xs">
+                <div class="px-3 py-1 text-[11px] font-semibold text-[#6B7684] uppercase tracking-wider">Phân hệ nghiệp vụ (phân cấp)</div>
+
+                <div class="relative flyout-parent">
+                  <button onclick="openModule('cash', 'receipts'); closeTopMenus()" class="w-full px-3 py-2 hover:bg-[#E8F0FB] flex items-center justify-between text-left cursor-pointer">
+                    <span class="font-medium">Tiền mặt (111)</span>
+                    <span class="text-[#6B7684]">▸</span>
+                  </button>
+                  <div class="flyout-child hidden absolute left-full top-0 ml-0.5 w-48 bg-white border border-[#CBD2DA] rounded-lg shadow-xl py-1">
+                    <button onclick="openModule('cash', 'receipts'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Phiếu thu</button>
+                    <button onclick="openModule('cash', 'payments'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Phiếu chi</button>
+                    <div class="my-1 border-t border-[#E2E6EB]"></div>
+                    <button onclick="openModule('cash', 'book'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer text-[#1F5BB8]">Sổ quỹ tiền mặt</button>
+                  </div>
+                </div>
+
+                <div class="relative flyout-parent">
+                  <button onclick="openModule('bank', 'credits'); closeTopMenus()" class="w-full px-3 py-2 hover:bg-[#E8F0FB] flex items-center justify-between text-left cursor-pointer">
+                    <span class="font-medium">Tiền gửi ngân hàng (112)</span>
+                    <span class="text-[#6B7684]">▸</span>
+                  </button>
+                  <div class="flyout-child hidden absolute left-full top-0 ml-0.5 w-52 bg-white border border-[#CBD2DA] rounded-lg shadow-xl py-1">
+                    <button onclick="openModule('bank', 'credits'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Báo có (Thu tiền gửi)</button>
+                    <button onclick="openModule('bank', 'debits'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Báo nợ (Chi tiền gửi)</button>
+                    <button onclick="openModule('bank', 'transfer'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Chuyển tiền nội bộ</button>
+                    <div class="my-1 border-t border-[#E2E6EB]"></div>
+                    <button onclick="openModule('bank', 'book'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer text-[#1F5BB8]">Sổ tiền gửi ngân hàng</button>
+                  </div>
+                </div>
+
+                <div class="relative flyout-parent">
+                  <button onclick="openModule('general', 'vouchers'); closeTopMenus()" class="w-full px-3 py-2 hover:bg-[#E8F0FB] flex items-center justify-between text-left cursor-pointer">
+                    <span class="font-medium">Tổng hợp &amp; Công nợ</span>
+                    <span class="text-[#6B7684]">▸</span>
+                  </button>
+                  <div class="flyout-child hidden absolute left-full top-0 ml-0.5 w-56 bg-white border border-[#CBD2DA] rounded-lg shadow-xl py-1">
+                    <button onclick="openModule('general', 'vouchers'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Chứng từ nghiệp vụ khác</button>
+                    <button onclick="openModule('general', 'settlement'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Gạch nợ công nợ (131/331)</button>
+                    <button onclick="openModule('general', 'offset'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Bù trừ công nợ</button>
+                    <div class="my-1 border-t border-[#E2E6EB]"></div>
+                    <button onclick="openModule('settings', 'opening'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left cursor-pointer">Số dư đầu kỳ</button>
+                  </div>
+                </div>
+
+                <div class="my-1 border-t border-[#E2E6EB]"></div>
+                <div class="px-3 py-1 text-[11px] font-semibold text-[#6B7684] uppercase tracking-wider">Sắp ra mắt (Đợt 8–9)</div>
+                <button onclick="openModule('purchase', 'invoices'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#F4F6F8] text-left text-[#5B6673] flex items-center justify-between cursor-pointer">
+                  <span>Mua hàng</span><span class="text-[11px] px-1.5 rounded bg-[#EEF1F4]">Đợt 8</span>
+                </button>
+                <button onclick="openModule('sales', 'invoices'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#F4F6F8] text-left text-[#5B6673] flex items-center justify-between cursor-pointer">
+                  <span>Bán hàng &amp; HĐĐT</span><span class="text-[11px] px-1.5 rounded bg-[#EEF1F4]">Đợt 8</span>
+                </button>
+                <button onclick="openModule('inventory', 'in'); closeTopMenus()" class="w-full px-3 py-1.5 hover:bg-[#F4F6F8] text-left text-[#5B6673] flex items-center justify-between cursor-pointer">
+                  <span>Kho &amp; Giá vốn</span><span class="text-[11px] px-1.5 rounded bg-[#EEF1F4]">Đợt 9</span>
+                </button>
+              </div>
+            </div>
+            <button onclick="openModule('reports', 'ledger')" class="px-2.5 py-1.5 rounded hover:bg-[#22395A] cursor-pointer">Báo cáo</button>
+            <button onclick="openModule('catalogs', 'hub')" class="px-2.5 py-1.5 rounded hover:bg-[#22395A] cursor-pointer">Danh mục</button>
+            <button onclick="openModule('settings', 'opening')" class="px-2.5 py-1.5 rounded hover:bg-[#22395A] cursor-pointer">Thiết lập</button>
+          </nav>
+
+          <!-- Responsive Ctrl+K Search -->
+          <button onclick="alert('Ctrl+K vẫn tìm thấy mọi chứng từ, số TK (111, 131, 331...) và 25+ danh mục con!')" class="ml-2 flex-1 max-w-[260px] min-w-[140px] h-7 bg-[#22395A] hover:bg-[#2B466D] rounded px-2.5 flex items-center gap-2 text-xs text-[#A9B6C6] cursor-pointer">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span class="truncate">Tìm nhanh chức năng…</span>
+            <span class="ml-auto text-[11px] opacity-70 hidden sm:inline">Ctrl+K</span>
+          </button>
+
+          <!-- Right Context Controls -->
+          <div class="ml-auto flex items-center gap-1.5 text-xs">
+            <div class="h-7 px-2 rounded bg-[#22395A] flex items-center gap-1.5 max-w-[240px]">
+              <span class="px-1.5 py-0.5 rounded bg-[#F0EAFB] text-[#5B21B6] font-bold text-[11px]">TT99</span>
+              <span class="truncate font-medium">MinhAn2026 · TM Minh An</span>
+              <span class="opacity-60">▾</span>
+            </div>
+            <div class="h-7 px-2 rounded bg-[#22395A] flex items-center font-medium shrink-0">Năm 2026</div>
+            <div class="hidden md:flex items-center gap-1.5 px-1.5 text-[#A9D8BF]">
+              <span class="w-2 h-2 rounded-full bg-[#3CC47C]"></span>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-[#1F5BB8] text-white font-semibold flex items-center justify-center text-[11px]" title="Đào Thanh Hà">TH</div>
+          </div>
+        </div>
+
+        <!-- Body: Sidebar + Main MDI Workspace -->
+        <div class="flex flex-1 min-h-0">
+          <!-- Proposed Compact Sidebar -->
+          <aside id="sb-sidebar" class="w-[224px] shrink-0 bg-white border-r border-[#E2E6EB] flex flex-col transition-all duration-150">
+            <!-- Quick Create Button -->
+            <div class="p-2.5 border-b border-[#EEF1F4] relative">
+              <button id="quick-create-btn" onclick="toggleQuickCreate()" class="w-full h-9 rounded-lg bg-[#1F5BB8] hover:bg-[#174A96] text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                <span class="sb-label">Lập chứng từ</span>
+                <span class="sb-label text-[10px] opacity-80 ml-0.5">▾</span>
+              </button>
+              <!-- Quick Create Popover -->
+              <div id="quick-create-menu" class="hidden absolute left-2.5 right-2.5 top-full mt-1 bg-white border border-[#CBD2DA] rounded-lg shadow-xl py-1.5 z-40 text-xs min-w-[200px]">
+                <div class="px-3 py-1 text-[11px] font-semibold text-[#6B7684] uppercase">Tạo nhanh (đang hoạt động)</div>
+                <button onclick="openModule('cash', 'receipts'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Phiếu thu (111)</span><span class="text-[#6B7684]">PT</span></button>
+                <button onclick="openModule('cash', 'payments'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Phiếu chi (111)</span><span class="text-[#6B7684]">PC</span></button>
+                <button onclick="openModule('bank', 'credits'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Báo có (112)</span><span class="text-[#6B7684]">BC</span></button>
+                <button onclick="openModule('bank', 'debits'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Báo nợ (112)</span><span class="text-[#6B7684]">BN</span></button>
+                <div class="my-1 border-t border-[#EEF1F4]"></div>
+                <button onclick="openModule('general', 'vouchers'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Chứng từ NV khác</span><span class="text-[#6B7684]">NK</span></button>
+                <button onclick="openModule('general', 'offset'); toggleQuickCreate(false)" class="w-full px-3 py-1.5 hover:bg-[#E8F0FB] text-left flex justify-between cursor-pointer"><span>Bù trừ công nợ</span><span class="text-[#6B7684]">BT</span></button>
+              </div>
+            </div>
+
+            <!-- Nav Items (dynamically rendered) -->
+            <div id="sb-nav-container" class="flex-1 overflow-y-auto sb-sidebar-scroll py-2 px-2 space-y-0.5"></div>
+
+            <!-- Pinned Footer: Settings & Collapse -->
+            <div class="border-t border-[#E2E6EB] p-2 space-y-0.5 bg-[#FAFBFC]">
+              <button id="nav-settings" onclick="openModule('settings', 'opening')" class="w-full h-8 px-2.5 rounded-md flex items-center gap-2.5 text-[13px] text-[#2C3744] hover:bg-[#F0F3F7] cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+                <span class="sb-label truncate">Thiết lập &amp; Đầu kỳ</span>
+              </button>
+              <button onclick="toggleSidebarCollapse()" class="w-full h-7 px-2.5 rounded-md flex items-center gap-2.5 text-xs text-[#5B6673] hover:bg-[#EEF1F4] cursor-pointer">
+                <span id="collapse-icon" class="w-4 text-center font-bold">«</span>
+                <span class="sb-label truncate">Thu gọn menu</span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main MDI Tab Area -->
+          <main class="flex-1 min-w-0 flex flex-col bg-[#F4F6F8]">
+            <!-- MDI Tab Strip -->
+            <div id="mdi-tabs" class="h-9 bg-[#EAEEF2] border-b border-[#E2E6EB] px-2 flex items-end gap-1 overflow-x-auto text-xs select-none"></div>
+
+            <!-- Active Screen Content -->
+            <div id="screen-content" class="flex-1 p-5 overflow-y-auto space-y-4"></div>
+          </main>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="h-6 bg-white border-t border-[#E2E6EB] px-3 flex items-center gap-3 text-[11.5px] text-[#5B6673]">
+          <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#1E7A4E]"></span>Sẵn sàng</span>
+          <span>·</span>
+          <span>CSDL: sline_c_0108123456</span>
+          <span>·</span>
+          <span>Chế độ: TT99 (2026.1)</span>
+          <span class="ml-auto">Người dùng: Đào Thanh Hà</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: BEFORE vs AFTER COMPARISON -->
+    <section id="view-compare" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- BEFORE -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs font-semibold">HIỆN TẠI (Claude thiết kế)</span>
+            <h2 class="text-sm font-bold mt-1">26 mục phẳng · Phình dài, trùng lặp phân hệ &amp; chứng từ</h2>
+          </div>
+          <span class="text-xs font-mono px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">~980px chiều cao</span>
+        </div>
+
+        <div class="bg-white text-[#16202B] border border-[#E2E6EB] rounded-lg p-3 max-w-[340px] mx-auto text-xs space-y-0.5">
+          <div class="px-2.5 py-1.5 rounded bg-[#E8F0FB] text-[#174A96] font-semibold">Tổng quan</div>
+          <div class="pt-2 pb-0.5 px-2.5 text-[11px] font-semibold text-[#6B7684] uppercase">NGHIỆP VỤ (19 mục phẳng!)</div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673] bg-amber-50/70"><span>Tiền mặt</span><span class="text-[11px] text-amber-700">Đang phát triển ⚠</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673] bg-amber-50/70"><span>Tiền gửi</span><span class="text-[11px] text-amber-700">Đang phát triển ⚠</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Mua hàng</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Bán hàng</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Hóa đơn điện tử</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Kho</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Công cụ dụng cụ</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Tài sản cố định</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Tiền lương</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Thuế</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Giá thành</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673] bg-amber-50/70"><span>Tổng hợp</span><span class="text-[11px] text-amber-700">Đang phát triển ⚠</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Phiếu thu</span><span class="text-[11px]">Lẽ ra ở Tiền mặt!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Phiếu chi</span><span class="text-[11px]">Lẽ ra ở Tiền mặt!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Báo có</span><span class="text-[11px]">Lẽ ra ở Tiền gửi!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Báo nợ</span><span class="text-[11px]">Lẽ ra ở Tiền gửi!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Bù trừ công nợ</span><span class="text-[11px]">Lẽ ra ở Tổng hợp!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Chứng từ NV khác</span><span class="text-[11px]">Lẽ ra ở Tổng hợp!</span></div>
+          <div class="px-2.5 py-1 rounded flex justify-between bg-red-50 text-red-900 font-medium"><span>Gạch nợ công nợ</span><span class="text-[11px]">Lẽ ra ở Tổng hợp!</span></div>
+          <div class="pt-2 pb-0.5 px-2.5 text-[11px] font-semibold text-[#6B7684] uppercase">BÁO CÁO &amp; HỆ THỐNG (6 mục trộn lẫn)</div>
+          <div class="px-2.5 py-1 rounded flex justify-between text-[#5B6673]"><span>Báo cáo</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+          <div class="px-2.5 py-1 rounded">Danh mục</div>
+          <div class="px-2.5 py-1 rounded bg-red-50 text-red-900 font-medium flex justify-between"><span>Sổ chi tiết TK</span><span class="text-[11px]">Tách khỏi Báo cáo!</span></div>
+          <div class="px-2.5 py-1 rounded">Số dư đầu kỳ</div>
+          <div class="px-2.5 py-1 rounded">Tùy chọn</div>
+          <div class="px-2.5 py-1 rounded text-[#5B6673] flex justify-between"><span>Hệ thống</span><span class="text-[11px] opacity-60">Đang phát triển</span></div>
+        </div>
+      </div>
+
+      <!-- AFTER -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-semibold">ĐỀ XUẤT MỚI (2 tầng gọn)</span>
+            <h2 class="text-sm font-bold mt-1">10 mục phân hệ · Không cuộn · Mở rộng tới Đợt 9+ không phình</h2>
+          </div>
+          <span class="text-xs font-mono px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">~480px chiều cao</span>
+        </div>
+
+        <div class="bg-white text-[#16202B] border border-[#E2E6EB] rounded-lg p-3 max-w-[340px] mx-auto text-xs space-y-1">
+          <div class="h-8 rounded-lg bg-[#1F5BB8] text-white font-semibold flex items-center justify-center mb-2">+ Lập chứng từ nhanh ▾</div>
+          <div class="px-2.5 py-1.5 rounded bg-[#E8F0FB] text-[#174A96] font-semibold">Tổng quan</div>
+
+          <div class="pt-2 pb-0.5 px-2.5 text-[11px] font-semibold text-[#6B7684] uppercase">NGHIỆP VỤ (6 phân hệ)</div>
+          <div class="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200/70">
+            <div class="font-semibold text-[#16202B]">Tiền mặt (111)</div>
+            <div class="text-[11px] text-[#5B6673]">Sub-tabs: Phiếu thu · Phiếu chi · Sổ quỹ</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200/70">
+            <div class="font-semibold text-[#16202B]">Tiền gửi ngân hàng (112)</div>
+            <div class="text-[11px] text-[#5B6673]">Sub-tabs: Báo có · Báo nợ · Chuyển tiền · Sổ NH</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200/70">
+            <div class="font-semibold text-[#16202B]">Tổng hợp &amp; Công nợ</div>
+            <div class="text-[11px] text-[#5B6673]">Sub-tabs: CT NV khác · Gạch nợ · Bù trừ · Kết chuyển</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded border border-dashed border-[#CBD2DA] text-[#5B6673]">
+            <div class="flex justify-between"><span>Mua hàng</span><span class="text-[11px]">Đợt 8</span></div>
+            <div class="text-[11px]">HĐ mua · Trả lại · Công nợ 331</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded border border-dashed border-[#CBD2DA] text-[#5B6673]">
+            <div class="flex justify-between"><span>Bán hàng</span><span class="text-[11px]">Đợt 8</span></div>
+            <div class="text-[11px]">HĐ bán · HĐĐT · Giảm trừ · Công nợ 131</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded border border-dashed border-[#CBD2DA] text-[#5B6673]">
+            <div class="flex justify-between"><span>Kho</span><span class="text-[11px]">Đợt 9 · Theo lĩnh vực</span></div>
+            <div class="text-[11px]">Nhập/Xuất · Giá vốn · Thẻ kho</div>
+          </div>
+          <div class="px-2.5 py-1 text-[11px] text-[#5B6673] flex justify-between">
+            <span>▸ Phân hệ mở rộng (Thuế, TSCĐ, CCDC, Lương, Giá thành)</span>
+          </div>
+
+          <div class="pt-2 pb-0.5 px-2.5 text-[11px] font-semibold text-[#6B7684] uppercase">BÁO CÁO &amp; DANH MỤC</div>
+          <div class="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200/70">
+            <div class="font-semibold">Báo cáo &amp; Sổ sách</div>
+            <div class="text-[11px] text-[#5B6673]">Sổ chi tiết TK · Sổ cái · Bảng kê thuế · BCTC</div>
+          </div>
+          <div class="px-2.5 py-1.5 rounded">
+            <div class="font-semibold">Danh mục</div>
+            <div class="text-[11px] text-[#5B6673]">CatalogHub (Đối tượng, TK, Ngân hàng, Kho…)</div>
+          </div>
+
+          <div class="mt-2 pt-2 border-t border-[#E2E6EB] px-2.5 py-1.5 rounded bg-[#F7F9FB]">
+            <div class="font-semibold">Thiết lập &amp; Đầu kỳ (ghim đáy)</div>
+            <div class="text-[11px] text-[#5B6673]">Số dư đầu kỳ · Tùy chọn nghiệp vụ · Hệ thống &amp; Quyền</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 3: IA MAPPING TABLE -->
+    <section id="view-map" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto">
+      <h2 class="text-sm font-bold mb-1">Bảng ánh xạ toàn bộ 26 mục hiện tại → Cấu trúc mới (không bỏ sót chức năng nào)</h2>
+      <p class="text-xs text-[var(--muted-foreground)] mb-3">Mọi màn hình con vẫn giữ nguyên <code>ModuleId</code> để tìm trực tiếp qua <code>Ctrl+K</code> hoặc mở từ Top Menu phân cấp.</p>
+      <table class="w-full text-xs border-collapse min-w-[680px]">
+        <thead>
+          <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+            <th class="py-2 px-3">Mục Sidebar mới</th>
+            <th class="py-2 px-3">Gom các mục hiện tại</th>
+            <th class="py-2 px-3">Trạng thái</th>
+            <th class="py-2 px-3">Cách tổ chức bên trong (Sub-tabs / Hub)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--border)]">
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Tổng quan</td>
+            <td class="py-2.5 px-3"><code>dashboard</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">KPI 111/112/131/331 + Nút lập chứng từ nhanh + Chứng từ gần đây</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Tiền mặt</td>
+            <td class="py-2.5 px-3"><code>cash</code> (bỏ placeholder), <code>cash-receipts</code>, <code>cash-payments</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Workspace 3 sub-tabs: <b>Phiếu thu</b> | <b>Phiếu chi</b> | <b>Sổ quỹ (111)</b></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Tiền gửi</td>
+            <td class="py-2.5 px-3"><code>bank</code> (bỏ placeholder), <code>bank-credits</code>, <code>bank-debits</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Workspace 4 sub-tabs: <b>Báo có</b> | <b>Báo nợ</b> | <b>Chuyển tiền nội bộ</b> | <b>Sổ tiền gửi (112)</b></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Tổng hợp &amp; Công nợ</td>
+            <td class="py-2.5 px-3"><code>general-ledger</code>, <code>general-vouchers</code>, <code>settlement</code>, <code>offset-vouchers</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Workspace 4 sub-tabs: <b>Chứng từ NV khác</b> | <b>Gạch nợ</b> | <b>Bù trừ công nợ</b> | <b>Khóa sổ &amp; Kết chuyển</b></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Mua hàng</td>
+            <td class="py-2.5 px-3"><code>purchase</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-medium">Đợt 8</span></td>
+            <td class="py-2.5 px-3">Sub-tabs: Hóa đơn mua hàng/dịch vụ | Trả lại &amp; Giảm giá | Công nợ phải trả (331)</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Bán hàng</td>
+            <td class="py-2.5 px-3"><code>sales</code>, <code>einvoice</code> (gộp)</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-medium">Đợt 8</span></td>
+            <td class="py-2.5 px-3">Sub-tabs: Hóa đơn bán hàng/dịch vụ | Hóa đơn điện tử | Giảm trừ DT | Công nợ phải thu (131)</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Kho</td>
+            <td class="py-2.5 px-3"><code>inventory</code> (ẩn nếu chỉ Dịch vụ)</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-medium">Đợt 9</span></td>
+            <td class="py-2.5 px-3">Sub-tabs: Nhập – Xuất kho | Tính giá xuất kho | Thẻ kho &amp; Tồn kho</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Phân hệ mở rộng ▸</td>
+            <td class="py-2.5 px-3"><code>tax</code>, <code>fixed-assets</code>, <code>tools</code>, <code>payroll</code>, <code>costing</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">Gom gọn</span></td>
+            <td class="py-2.5 px-3">Nhóm thu gọn mặc định ở cuối mục Nghiệp vụ; khi xây xong phân hệ nào thì nhấc lên nhóm chính nếu cần</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Báo cáo &amp; Sổ sách</td>
+            <td class="py-2.5 px-3"><code>reports</code>, <code>account-ledger</code></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Hub báo cáo (giống CatalogHub) + mở nhanh <b>Sổ chi tiết tài khoản</b> ngay tab đầu</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Danh mục</td>
+            <td class="py-2.5 px-3"><code>catalogs</code> (+ 25 danh mục con giữ nguyên ADR-030)</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Giữ nguyên <code>CatalogHub</code> (đã gọn và đúng hướng)</td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">Thiết lập &amp; Đầu kỳ</td>
+            <td class="py-2.5 px-3"><code>opening-balances</code>, <code>options</code>, <code>system</code>, <code>ui-gallery</code> (Debug)</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Đang dùng</span></td>
+            <td class="py-2.5 px-3">Ghim cuối sidebar; bên trong có 3 sub-tabs: <b>Số dư đầu kỳ</b> | <b>Tùy chọn nghiệp vụ</b> | <b>Hệ thống &amp; Quyền</b></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </div>
+
+  <script>
+    const state = {
+      mode: 'proposed',
+      sector: 'trade',
+      collapsed: false,
+      extraExpanded: false,
+      activeModule: 'cash',
+      activeSubTab: 'receipts',
+      openTabs: [
+        { id: 'dashboard', title: 'Tổng quan', subTab: 'overview' },
+        { id: 'cash', title: 'Tiền mặt', subTab: 'receipts' }
+      ]
+    };
+
+    const icons = {
+      home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+      cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+      bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
+      sum: 'M5 4h14l-7 8 7 8H5',
+      cart: 'M3 4h2l2.5 11h11L21 7H7',
+      tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+      box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+      rep: 'M4 4h16v16H4zM8 15v-3M12 15V9M16 15v-5',
+      list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+      more: 'M5 12h.01M12 12h.01M19 12h.01'
+    };
+
+    const modules = {
+      dashboard: { title: 'Tổng quan', icon: 'home', live: true, subTabs: [] },
+      cash: {
+        title: 'Tiền mặt', icon: 'cash', live: true,
+        subtitle: 'Quỹ tiền mặt (TK 111) · gom Phiếu thu, Phiếu chi và Sổ quỹ trong cùng phân hệ',
+        primaryAction: '+ Lập phiếu thu',
+        subTabs: [
+          { id: 'receipts', label: 'Phiếu thu', count: 14 },
+          { id: 'payments', label: 'Phiếu chi', count: 21 },
+          { id: 'book', label: 'Sổ quỹ tiền mặt (111)' }
+        ]
+      },
+      bank: {
+        title: 'Tiền gửi', icon: 'bank', live: true,
+        subtitle: 'Tiền gửi ngân hàng (TK 112) · chọn theo từng tài khoản ngân hàng gắn 1-1 với TK lá',
+        primaryAction: '+ Lập báo nợ / UNC',
+        subTabs: [
+          { id: 'credits', label: 'Báo có (Thu)', count: 9 },
+          { id: 'debits', label: 'Báo nợ (Chi)', count: 16 },
+          { id: 'transfer', label: 'Chuyển tiền nội bộ', count: 2 },
+          { id: 'book', label: 'Sổ tiền gửi ngân hàng (112)' }
+        ]
+      },
+      general: {
+        title: 'Tổng hợp & Công nợ', icon: 'sum', live: true,
+        subtitle: 'Chứng từ nghiệp vụ khác, gạch nợ 131/331 (FIFO/chọn tay) và bù trừ công nợ',
+        primaryAction: '+ Chứng từ NV khác',
+        subTabs: [
+          { id: 'vouchers', label: 'Chứng từ NV khác', count: 6 },
+          { id: 'settlement', label: 'Gạch nợ công nợ' },
+          { id: 'offset', label: 'Bù trừ công nợ', count: 1 },
+          { id: 'closing', label: 'Khóa sổ & Kết chuyển', badge: 'Đợt 8' }
+        ]
+      },
+      purchase: {
+        title: 'Mua hàng', icon: 'cart', live: false, badge: 'Đợt 8',
+        subtitle: 'Hóa đơn mua dịch vụ, hàng hóa, chi phí, TSCĐ và công nợ phải trả (331)',
+        subTabs: [
+          { id: 'invoices', label: 'Hóa đơn mua hàng' },
+          { id: 'returns', label: 'Trả lại & Giảm giá' },
+          { id: 'payables', label: 'Công nợ phải trả (331)' }
+        ]
+      },
+      sales: {
+        title: 'Bán hàng', icon: 'tag', live: false, badge: 'Đợt 8',
+        subtitle: 'Hóa đơn bán hàng/dịch vụ, hóa đơn điện tử, giảm trừ doanh thu và phải thu (131)',
+        subTabs: [
+          { id: 'invoices', label: 'Hóa đơn bán hàng' },
+          { id: 'einvoice', label: 'Hóa đơn điện tử' },
+          { id: 'deductions', label: 'Giảm trừ doanh thu' },
+          { id: 'receivables', label: 'Công nợ phải thu (131)' }
+        ]
+      },
+      inventory: {
+        title: 'Kho', icon: 'box', live: false, badge: 'Đợt 9', sectors: ['trade', 'mfg'],
+        subtitle: 'Nhập xuất kho, tính giá xuất kho (BQCK, BQTT, FIFO, Đích danh) và thẻ kho',
+        subTabs: [
+          { id: 'in', label: 'Nhập – Xuất kho' },
+          { id: 'costing', label: 'Tính giá xuất kho' },
+          { id: 'card', label: 'Thẻ kho & Tồn kho' }
+        ]
+      },
+      reports: {
+        title: 'Báo cáo & Sổ sách', icon: 'rep', live: true,
+        subtitle: 'Sổ chi tiết tài khoản (111, 112, 131, 331), Sổ cái, Nhật ký chung và Báo cáo tài chính',
+        subTabs: [
+          { id: 'ledger', label: 'Sổ chi tiết tài khoản' },
+          { id: 'hub', label: 'Danh sách báo cáo' }
+        ]
+      },
+      catalogs: {
+        title: 'Danh mục', icon: 'list', live: true,
+        subtitle: 'CatalogHub (ADR-030) · Giữ nguyên kiến trúc gom nhóm danh mục theo lĩnh vực',
+        subTabs: []
+      },
+      settings: {
+        title: 'Thiết lập & Đầu kỳ', icon: 'more', live: true,
+        subtitle: 'Số dư đầu kỳ, hồ sơ nghiệp vụ, chính sách kế toán theo ngày hiệu lực và phân quyền',
+        subTabs: [
+          { id: 'opening', label: 'Số dư đầu kỳ' },
+          { id: 'options', label: 'Tùy chọn nghiệp vụ' },
+          { id: 'system', label: 'Hệ thống & Phân quyền', badge: 'Sau' }
+        ]
+      }
+    };
+
+    function svgIcon(name) {
+      return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name] || icons.list}"/></svg>`;
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      ['proposed', 'compare', 'map'].forEach(m => {
+        const btn = document.getElementById('mode-' + m);
+        const view = document.getElementById('view-' + m);
+        const active = m === mode;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer bg-[#1F5BB8] text-white'
+          : 'px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        view.classList.toggle('hidden', !active);
+      });
+    }
+
+    function setSector(sector) {
+      state.sector = sector;
+      if (sector === 'service' && state.activeModule === 'inventory') {
+        openModule('dashboard');
+      }
+      renderSidebar();
+    }
+
+    function toggleSidebarCollapse() {
+      state.collapsed = !state.collapsed;
+      const aside = document.getElementById('sb-sidebar');
+      aside.style.width = state.collapsed ? '58px' : '224px';
+      document.getElementById('collapse-icon').textContent = state.collapsed ? '»' : '«';
+      renderSidebar();
+    }
+
+    function toggleQuickCreate(force) {
+      const el = document.getElementById('quick-create-menu');
+      if (typeof force === 'boolean') el.classList.toggle('hidden', !force);
+      else el.classList.toggle('hidden');
+    }
+
+    function toggleTopMenu(name) {
+      if (name === 'business') {
+        document.getElementById('menu-business-dropdown').classList.toggle('hidden');
+      } else {
+        closeTopMenus();
+      }
+    }
+
+    function closeTopMenus() {
+      document.getElementById('menu-business-dropdown').classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#btn-menu-business') && !e.target.closest('#menu-business-dropdown')) {
+        closeTopMenus();
+      }
+      if (!e.target.closest('#quick-create-btn') && !e.target.closest('#quick-create-menu')) {
+        toggleQuickCreate(false);
+      }
+    });
+
+    function openModule(id, subTab) {
+      const mod = modules[id];
+      if (!mod) return;
+      const chosenSub = subTab || (mod.subTabs[0]?.id ?? '');
+      state.activeModule = id;
+      state.activeSubTab = chosenSub;
+      const existing = state.openTabs.find(t => t.id === id);
+      if (existing) {
+        existing.subTab = chosenSub;
+      } else {
+        state.openTabs.push({ id, title: mod.title, subTab: chosenSub });
+      }
+      renderAll();
+    }
+
+    function closeTab(id, ev) {
+      ev.stopPropagation();
+      if (state.openTabs.length <= 1) return;
+      state.openTabs = state.openTabs.filter(t => t.id !== id);
+      if (state.activeModule === id) {
+        const last = state.openTabs[state.openTabs.length - 1];
+        state.activeModule = last.id;
+        state.activeSubTab = last.subTab;
+      }
+      renderAll();
+    }
+
+    function renderSidebar() {
+      const showRoadmap = document.getElementById('toggle-roadmap').checked;
+      const container = document.getElementById('sb-nav-container');
+      const lblClass = state.collapsed ? 'hidden' : '';
+
+      document.querySelectorAll('#sb-sidebar .sb-label').forEach(el => el.classList.toggle('hidden', state.collapsed));
+
+      const navBtn = (id) => {
+        const m = modules[id];
+        if (m.sectors && !m.sectors.includes(state.sector)) return '';
+        if (!m.live && !showRoadmap) return '';
+        const active = state.activeModule === id;
+        const cls = active
+          ? 'bg-[#E8F0FB] text-[#174A96] font-semibold'
+          : (m.live ? 'text-[#2C3744] hover:bg-[#F4F6F8]' : 'text-[#6B7684] hover:bg-[#F4F6F8]');
+        const badge = (!state.collapsed && m.badge)
+          ? `<span class="ml-auto text-[10.5px] px-1.5 py-0.5 rounded bg-[#EEF1F4] text-[#5B6673] font-medium">${m.badge}</span>`
+          : '';
+        return `
+          <button onclick="openModule('${id}')" title="${m.title}" class="w-full h-8 px-2.5 rounded-md flex items-center ${state.collapsed ? 'justify-center' : 'gap-2.5'} text-[13px] cursor-pointer transition ${cls}">
+            ${svgIcon(m.icon)}
+            <span class="truncate ${lblClass}">${m.title}</span>
+            ${badge}
+          </button>`;
+      };
+
+      const groupLabel = (text) => state.collapsed
+        ? `<div class="my-2 border-t border-[#EEF1F4]"></div>`
+        : `<div class="px-2.5 pt-3 pb-1 text-[10.5px] font-semibold text-[#6B7684] uppercase tracking-wider">${text}</div>`;
+
+      const extraList = [
+        'Thuế (333)',
+        'Tài sản cố định (211)',
+        'Công cụ dụng cụ (242)',
+        'Tiền lương (334)',
+        ...(state.sector === 'mfg' ? ['Giá thành (154)'] : [])
+      ];
+
+      const extraSection = (!showRoadmap || state.collapsed) ? '' : `
+        <div class="pt-1">
+          <button onclick="state.extraExpanded = !state.extraExpanded; renderSidebar()" class="w-full h-7 px-2.5 rounded-md flex items-center gap-2 text-xs text-[#6B7684] hover:bg-[#F4F6F8] cursor-pointer">
+            <span>${state.extraExpanded ? '▾' : '▸'}</span>
+            <span>Phân hệ khác (${extraList.length})</span>
+          </button>
+          ${state.extraExpanded ? `<div class="pl-6 pr-2 py-1 space-y-1 text-xs text-[#6B7684]">
+            ${extraList.map(x => `<div class="py-0.5 flex justify-between"><span>${x}</span><span class="text-[10.5px] opacity-70">Sau</span></div>`).join('')}
+          </div>` : ''}
+        </div>`;
+
+      container.innerHTML = `
+        ${navBtn('dashboard')}
+        ${groupLabel('Nghiệp vụ')}
+        ${navBtn('cash')}
+        ${navBtn('bank')}
+        ${navBtn('general')}
+        ${navBtn('purchase')}
+        ${navBtn('sales')}
+        ${navBtn('inventory')}
+        ${extraSection}
+        ${groupLabel('Báo cáo & Danh mục')}
+        ${navBtn('reports')}
+        ${navBtn('catalogs')}
+      `;
+
+      const setBtn = document.getElementById('nav-settings');
+      setBtn.className = state.activeModule === 'settings'
+        ? `w-full h-8 px-2.5 rounded-md flex items-center ${state.collapsed ? 'justify-center' : 'gap-2.5'} text-[13px] bg-[#E8F0FB] text-[#174A96] font-semibold cursor-pointer`
+        : `w-full h-8 px-2.5 rounded-md flex items-center ${state.collapsed ? 'justify-center' : 'gap-2.5'} text-[13px] text-[#2C3744] hover:bg-[#F0F3F7] cursor-pointer`;
+    }
+
+    function renderTabs() {
+      const strip = document.getElementById('mdi-tabs');
+      strip.innerHTML = state.openTabs.map(t => {
+        const active = t.id === state.activeModule;
+        return `
+          <div onclick="openModule('${t.id}', '${t.subTab}')" class="h-8 px-3 rounded-t-md border border-b-0 flex items-center gap-2 cursor-pointer shrink-0 ${active ? 'bg-[#F4F6F8] border-[#E2E6EB] font-semibold text-[#16202B]' : 'bg-transparent border-transparent text-[#5B6673] hover:bg-[#E2E6EB]/60'}">
+            <span>${t.title}</span>
+            ${state.openTabs.length > 1 ? `<button onclick="closeTab('${t.id}', event)" class="w-4 h-4 rounded hover:bg-[#CBD2DA] flex items-center justify-center text-[#5B6673]">×</button>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function renderScreen() {
+      const mod = modules[state.activeModule];
+      const host = document.getElementById('screen-content');
+
+      if (state.activeModule === 'dashboard') {
+        host.innerHTML = `
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">Tổng quan</h2>
+              <p class="text-xs text-[#5B6673] mt-0.5">MinhAn2026 · Công ty TNHH TM Minh An · Năm tài chính 2026</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openModule('cash', 'receipts')" class="h-8 px-3 rounded-md bg-[#1F5BB8] text-white text-xs font-semibold cursor-pointer">+ Phiếu thu / chi</button>
+              <button onclick="openModule('bank', 'debits')" class="h-8 px-3 rounded-md border border-[#CBD2DA] bg-white text-xs font-medium cursor-pointer">+ Báo nợ / Báo có</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            ${[
+              ['Tiền mặt (111)', '486.250.000', '14 phiếu thu · 21 phiếu chi'],
+              ['Tiền gửi (112)', '3.218.640.500', '3 tài khoản ngân hàng'],
+              ['Phải thu khách hàng (131)', '1.942.300.000', 'Gạch nợ 12 hóa đơn mở'],
+              ['Phải trả người bán (331)', '1.105.780.000', '6 khoản đến hạn tuần này']
+            ].map(([k, v, sub]) => `
+              <div class="bg-white border border-[#E2E6EB] rounded-lg p-3.5">
+                <div class="text-xs text-[#5B6673]">${k}</div>
+                <div class="num text-lg font-bold mt-1">${v}</div>
+                <div class="text-xs text-[#6B7684] mt-1">${sub}</div>
+              </div>`).join('')}
+          </div>
+          <div class="bg-white border border-[#E2E6EB] rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold">Truy cập nhanh theo phân hệ</h3>
+              <span class="text-xs text-[#5B6673]">Thay vì tìm trong 20 dòng sidebar</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <button onclick="openModule('cash', 'receipts')" class="p-3 rounded-lg border border-[#E2E6EB] hover:border-[#1F5BB8] hover:bg-[#F7FAFE] text-left cursor-pointer">
+                <div class="font-semibold text-[#174A96]">Tiền mặt (111)</div>
+                <div class="text-[#5B6673] mt-0.5">Phiếu thu, Phiếu chi, Sổ quỹ</div>
+              </button>
+              <button onclick="openModule('bank', 'credits')" class="p-3 rounded-lg border border-[#E2E6EB] hover:border-[#1F5BB8] hover:bg-[#F7FAFE] text-left cursor-pointer">
+                <div class="font-semibold text-[#174A96]">Tiền gửi ngân hàng (112)</div>
+                <div class="text-[#5B6673] mt-0.5">Báo có, Báo nợ, Chuyển tiền, Sổ NH</div>
+              </button>
+              <button onclick="openModule('general', 'settlement')" class="p-3 rounded-lg border border-[#E2E6EB] hover:border-[#1F5BB8] hover:bg-[#F7FAFE] text-left cursor-pointer">
+                <div class="font-semibold text-[#174A96]">Tổng hợp &amp; Công nợ</div>
+                <div class="text-[#5B6673] mt-0.5">CT NV khác, Gạch nợ FIFO, Bù trừ</div>
+              </button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.activeModule === 'catalogs') {
+        host.innerHTML = `
+          <div>
+            <h2 class="text-xl font-bold">Danh mục</h2>
+            <p class="text-xs text-[#5B6673] mt-0.5">Giữ nguyên mô hình CatalogHub (ADR-030) — đã rất gọn và nhất quán với thiết kế mới</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            ${[
+              ['Đối tượng', ['Khách hàng', 'Nhà cung cấp', 'Nhân viên', 'Nhóm KH/NCC']],
+              ['Tài khoản & Ngân hàng', ['Hệ thống tài khoản', 'Ngân hàng', 'Tài khoản ngân hàng (112)']],
+              ['Vật tư & Chi phí', ['Vật tư hàng hóa', 'Kho', 'Đơn vị tính', 'Khoản mục chi phí']]
+            ].map(([g, items]) => `
+              <div class="bg-white border border-[#E2E6EB] rounded-lg p-3.5 space-y-2">
+                <div class="font-semibold text-sm">${g}</div>
+                <div class="space-y-1 text-[#1F5BB8]">${items.map(i => `<div class="hover:underline cursor-pointer">${i}</div>`).join('')}</div>
+              </div>`).join('')}
+          </div>`;
+        return;
+      }
+
+      const subTabsHtml = mod.subTabs.length ? `
+        <div class="border-b border-[#E2E6EB] flex items-center gap-1 overflow-x-auto">
+          ${mod.subTabs.map(st => {
+            const active = state.activeSubTab === st.id;
+            return `
+              <button onclick="openModule('${state.activeModule}', '${st.id}')" class="px-3.5 py-2 text-xs font-medium border-b-2 transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${active ? 'border-[#1F5BB8] text-[#174A96] font-semibold' : 'border-transparent text-[#5B6673] hover:text-[#16202B]'}">
+                <span>${st.label}</span>
+                ${st.count != null ? `<span class="num px-1.5 py-0.5 rounded-full bg-[#EEF1F4] text-[#5B6673] text-[11px]">${st.count}</span>` : ''}
+                ${st.badge ? `<span class="px-1.5 py-0.5 rounded bg-[#FDF1E3] text-[#9A4A06] text-[10.5px]">${st.badge}</span>` : ''}
+              </button>`;
+          }).join('')}
+        </div>` : '';
+
+      let bodyHtml = '';
+      if (!mod.live) {
+        bodyHtml = `
+          <div class="bg-white border border-dashed border-[#CBD2DA] rounded-lg p-8 text-center space-y-2">
+            <div class="inline-block px-2.5 py-1 rounded-full bg-[#E8F0FB] text-[#174A96] text-xs font-semibold">${mod.badge} · Đang lên kế hoạch</div>
+            <div class="text-sm font-semibold">Phân hệ ${mod.title} sẽ dùng chung cấu trúc Sub-tab này</div>
+            <div class="text-xs text-[#5B6673] max-w-md mx-auto">Khi triển khai Đợt 8–9, các loại chứng từ mới được thêm vào thanh Sub-tab phía trên thay vì nối dài Sidebar bên trái.</div>
+          </div>`;
+      } else {
+        const activeSubObj = mod.subTabs.find(s => s.id === state.activeSubTab) || { label: mod.title };
+        const sampleRows = state.activeModule === 'cash'
+          ? [
+              ['PT00014', '05/12/2026', 'Công ty CP Phú Thịnh', 'Thu tiền bán hàng HĐ 00001236', '186.450.000', 'Đã ghi sổ'],
+              ['PT00013', '04/12/2026', 'Nguyễn Văn Bình', 'Thu hoàn tạm ứng công tác', '3.500.000', 'Đã ghi sổ'],
+              ['PT00012', '03/12/2026', 'Khách lẻ quầy số 2', 'Thu tiền bán hàng tiền mặt', '24.600.000', 'Lưu tạm']
+            ]
+          : state.activeModule === 'bank'
+          ? [
+              ['BN00016', '05/12/2026', 'Năng lượng Sông Hồng', 'VCB 001100234567 · Thanh toán tiền điện T11', '8.742.500', 'Đã ghi sổ'],
+              ['BC00009', '04/12/2026', 'Công ty TNHH Sao Việt', 'TCB 190312345678 · Khách hàng chuyển khoản', '95.000.000', 'Đã ghi sổ']
+            ]
+          : [
+              ['NK00006', '05/12/2026', 'Công ty TNHH Vinatech', 'Bù trừ công nợ 131 & 331 theo BB số 04/BB-BT', '42.000.000', 'Đã ghi sổ'],
+              ['NK00005', '01/12/2026', '—', 'Phân bổ chi phí trả trước tháng 12/2026', '12.500.000', 'Lưu tạm']
+            ];
+
+        bodyHtml = `
+          <div class="bg-white border border-[#E2E6EB] rounded-lg overflow-hidden">
+            <div class="p-3 border-b border-[#EEF1F4] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <input class="h-8 px-2.5 rounded border border-[#CBD2DA] w-56" placeholder="Tìm số chứng từ, diễn giải, đối tượng…" />
+                <select class="h-8 px-2 rounded border border-[#CBD2DA] bg-white">
+                  <option>Tất cả trạng thái</option>
+                  <option>Đã ghi sổ</option>
+                  <option>Lưu tạm</option>
+                </select>
+              </div>
+              <div class="text-[#5B6673]">Đang xem: <b class="text-[#16202B]">${activeSubObj.label}</b></div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs border-collapse min-w-[600px]">
+                <thead>
+                  <tr class="bg-[#F7F9FB] text-[#5B6673] border-b border-[#E2E6EB] text-left">
+                    <th class="py-2 px-3">Số CT</th>
+                    <th class="py-2 px-3">Ngày hạch toán</th>
+                    <th class="py-2 px-3">Đối tượng</th>
+                    <th class="py-2 px-3">Diễn giải</th>
+                    <th class="py-2 px-3 text-right">Số tiền</th>
+                    <th class="py-2 px-3">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EEF1F4]">
+                  ${sampleRows.map(r => `
+                    <tr class="hover:bg-[#F7FAFE]">
+                      <td class="py-2.5 px-3 font-semibold text-[#1F5BB8]">${r[0]}</td>
+                      <td class="py-2.5 px-3 num">${r[1]}</td>
+                      <td class="py-2.5 px-3">${r[2]}</td>
+                      <td class="py-2.5 px-3">${r[3]}</td>
+                      <td class="py-2.5 px-3 num text-right font-medium">${r[4]}</td>
+                      <td class="py-2.5 px-3">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${r[5] === 'Đã ghi sổ' ? 'bg-[#E6F4EC] text-[#1E7A4E]' : 'bg-[#FDF1E3] text-[#9A4A06]'}">${r[5]}</span>
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      host.innerHTML = `
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">${mod.title}</h2>
+            <p class="text-xs text-[#5B6673] mt-0.5">${mod.subtitle || ''}</p>
+          </div>
+          ${mod.primaryAction ? `<button class="h-8 px-3.5 rounded-md bg-[#1F5BB8] hover:bg-[#174A96] text-white text-xs font-semibold cursor-pointer">${mod.primaryAction}</button>` : ''}
+        </div>
+        ${subTabsHtml}
+        ${bodyHtml}
+      `;
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderTabs();
+      renderScreen();
+    }
+
+    setMode('proposed');
+    renderAll();
+  </script>
+</body>
+</html>

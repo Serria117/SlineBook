@@ -139,13 +139,13 @@ public class ModuleRegistryTests
     }
 
     [Fact]
-    public void Catalog_hub_is_in_reports_and_system_while_child_catalogs_stay_searchable()
+    public void Catalog_hub_is_in_reports_and_catalogs_while_child_catalogs_stay_searchable()
     {
         var registry = Registry();
 
         var catalogsHub = registry.Find("catalogs");
         catalogsHub.ShouldNotBeNull();
-        catalogsHub.Group.ShouldBe(UiText.GroupReportsSystem);
+        catalogsHub.Group.ShouldBe(UiText.GroupReportsCatalogs);
         catalogsHub.ShowInSidebar.ShouldBeTrue();
         catalogsHub.ShowInMenu.ShouldBeTrue();
 
