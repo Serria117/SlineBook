@@ -5,6 +5,7 @@ using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
 using SlineBook.Application.Invoices;
 using SlineBook.Application.Partners;
+using SlineBook.Application.Reports;
 using SlineBook.Application.Vouchers;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Vouchers;
@@ -270,5 +271,36 @@ public sealed class InvoiceTests
         after.OutputBalance.ShouldBe(50_000m);
         (await ctx.RunAsync<CloseVatCommand, Result<SavedVoucher>>(new CloseVatCommand(Day))).Error!.Code.ShouldBe("vat_closing.exists");
         (await ctx.RunAsync<CloseVatCommand, Result<SavedVoucher>>(new CloseVatCommand(new DateOnly(2026, 2, 1)))).Error!.Code.ShouldBe("vat_closing.exists");
+    }
+
+    [Fact]
+    public async Task Vat_listings_aging_and_debt_summary_follow_the_posted_vouchers()
+    {
+        await using var ctx = await CreateAsync();
+        var invoice = await PostedAsync(ctx, Purchase(ctx, PaymentMethod.Cash, 650_000m)); // 1.650.000, 650.000 paid
+        var back = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.PurchaseAdjustment, invoice, VatDirection.Input, 200_000m));
+        back.IsSuccess.ShouldBeTrue(back.Error?.Message);
+        (await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(back.Value.Id, true))).IsSuccess.ShouldBeTrue();
+        (await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(Purchase(ctx))).IsSuccess.ShouldBeTrue(); // a draft is left out
+
+        var listing = (await ctx.RunAsync<GetVatListingQuery, Result<VatListing>>(
+            new GetVatListingQuery(VatDirection.Input, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 1)))).Value;
+        listing.Rows.Count.ShouldBe(2);
+        listing.TotalGoods.ShouldBe(1_300_000m);
+        listing.TotalVat.ShouldBe(130_000m);
+        (await ctx.RunAsync<GetVatListingQuery, Result<VatListing>>(
+            new GetVatListingQuery(VatDirection.Output, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)))).Value.Rows.ShouldBeEmpty();
+
+        // 1.650.000 - 650.000 paid - 220.000 returned = 780.000, 42 days after the invoice date.
+        var aging = (await ctx.RunAsync<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>>(
+            new GetDebtAgingQuery(DebtSide.Payable, Day.AddDays(42)))).Value.Single();
+        aging.From31To60.ShouldBe(780_000m);
+        aging.Balance.ShouldBe(780_000m);
+
+        var summary = (await ctx.RunAsync<GetDebtSummaryQuery, Result<IReadOnlyList<DebtSummaryRow>>>(
+            new GetDebtSummaryQuery(DebtSide.Payable, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)))).Value.Single();
+        summary.Increase.ShouldBe(1_650_000m);
+        summary.Decrease.ShouldBe(870_000m);
+        summary.Closing.ShouldBe(780_000m);
     }
 }

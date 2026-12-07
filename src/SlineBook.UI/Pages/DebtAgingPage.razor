@@ -1,0 +1,112 @@
+@* Tuổi nợ phải thu / phải trả. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Reports
+@inject IQueryHandler<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>> GetAging
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@ReportPageTexts.Aging</h1>
+            <div class="sb-subtitle">@ReportPageTexts.AgingHint</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@ReportPageTexts.Side">
+            <select @bind="_side" @bind:after="LoadAsync">
+                <option value="@DebtSide.Receivable">@ReportPageTexts.Receivable</option>
+                <option value="@DebtSide.Payable">@ReportPageTexts.Payable</option>
+            </select>
+        </SbFormField>
+        <SbFormField Label="@ReportPageTexts.AsOf">
+            <SbDateInput Value="_asOf" ValueChanged="async d => { _asOf = d; await LoadAsync(); }" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@ReportPageTexts.Empty" Icon="list" />
+    }
+    else
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th>@ReportPageTexts.Partner</th>
+                        <th class="num">@ReportPageTexts.UpTo30</th>
+                        <th class="num">@ReportPageTexts.From31</th>
+                        <th class="num">@ReportPageTexts.From61</th>
+                        <th class="num">@ReportPageTexts.Over90</th>
+                        <th class="num">@ReportPageTexts.Overdue</th>
+                        <th class="num">@ReportPageTexts.Unapplied</th>
+                        <th class="num">@ReportPageTexts.Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode – @r.PartnerName</td>
+                            <td class="num">@SbFormat.Number(r.UpTo30, 0)</td>
+                            <td class="num">@SbFormat.Number(r.From31To60, 0)</td>
+                            <td class="num">@SbFormat.Number(r.From61To90, 0)</td>
+                            <td class="num">@SbFormat.Number(r.Over90, 0)</td>
+                            <td class="num">@SbFormat.Number(r.Overdue, 0)</td>
+                            <td class="num">@SbFormat.Number(r.Unapplied, 0)</td>
+                            <td class="num sb-strong">@SbFormat.Number(r.Balance, 0)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td>@ReportPageTexts.Total</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.UpTo30), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.From31To60), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.From61To90), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Over90), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Overdue), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Unapplied), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Balance), 0)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<DebtAgingRow> _rows = [];
+    private string? _error;
+    private DebtSide _side = DebtSide.Receivable;
+    private DateOnly? _asOf = DateOnly.FromDateTime(DateTime.Today);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _rows = [];
+        if (_asOf is not { } asOf)
+        {
+            return;
+        }
+
+        var result = await GetAging.HandleAsync(new GetDebtAgingQuery(_side, asOf));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _rows = result.Value;
+    }
+}

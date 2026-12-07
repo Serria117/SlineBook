@@ -42,6 +42,10 @@ public static class BuiltInModules
         ["offset-vouchers"] = "general-ledger",
         ["einvoice"] = "sales",
         ["account-ledger"] = "reports",
+        ["vat-purchases"] = "reports",
+        ["vat-sales"] = "reports",
+        ["debt-aging"] = "reports",
+        ["debt-summary"] = "reports",
         ["opening-balances"] = "setup",
         ["options"] = "setup",
         ["ui-gallery"] = "setup",
@@ -245,6 +249,32 @@ public static class BuiltInModules
 
         yield return new ModuleDefinition("vat-closing", VatClosingPageTexts.Title, "sum", UiText.GroupBusiness, typeof(VatClosingPage), Permissions.VoucherView,
             ["kết chuyển thuế", "gtgt", "vat", "33311", "1331"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        foreach (var (id, direction, title) in new[]
+        {
+            ("vat-purchases", VatDirection.Input, ReportPageTexts.PurchaseListing),
+            ("vat-sales", VatDirection.Output, ReportPageTexts.SalesListing),
+        })
+        {
+            yield return new ModuleDefinition(id, title, "list", UiText.GroupBusiness, typeof(VatListingPage), Permissions.VoucherView,
+                ["bảng kê", "gtgt", "vat", "thuế"], new Dictionary<string, object?> { [nameof(VatListingPage.Direction)] = direction })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuBusiness,
+            };
+        }
+
+        yield return new ModuleDefinition("debt-aging", ReportPageTexts.Aging, "sum", UiText.GroupBusiness, typeof(DebtAgingPage), Permissions.VoucherView,
+            ["tuổi nợ", "quá hạn", "131", "331"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("debt-summary", ReportPageTexts.Summary, "sum", UiText.GroupBusiness, typeof(DebtSummaryPage), Permissions.VoucherView,
+            ["đối chiếu công nợ", "tổng hợp công nợ", "131", "331"])
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,

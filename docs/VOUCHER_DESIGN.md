@@ -1,6 +1,6 @@
 # Thiết kế phân hệ chứng từ, công nợ và thu chi (bản chờ duyệt)
 
-Trạng thái: kế hoạch đã duyệt ngày 2026-12-06; bước 6.1 và 6.2 đã làm; đợt 6, 7 và bước 8.1 đến 8.3 và 8.5 đã làm; 8.4 hoãn. Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
+Trạng thái: kế hoạch đã duyệt ngày 2026-12-06; bước 6.1 và 6.2 đã làm; đợt 6, 7 và đợt 8 đã làm xong trừ 8.4 (hoãn). Phân tích nghiệp vụ đầy đủ (bảng định khoản, sơ đồ) nằm ở trang artifact "Luồng hạch toán Mua Bán Thu Chi". Các quyết định D1–D12 đã được chủ dự án chốt ngày 2026-12-06 và ghi ở ADR-032 đến ADR-040 trong [DECISIONS.md](DECISIONS.md).
 
 ## 1. Nguyên tắc
 
@@ -80,7 +80,7 @@ Mỗi bước nhỏ: build sạch với `-warnaserror`, viết test cho quy tắ
 | 8.3 ✓ | Giảm giá, chiết khấu, hàng trả lại, giảm trừ doanh thu; chiết khấu thanh toán trong lưới gạch nợ. Đã làm, xem ADR-046. | có |
 | 8.4 (hoãn, ADR-047) | Thuế GTGT trực tiếp: nhóm tỷ lệ trên dòng bán, chứng từ cuối kỳ `Nợ 511 / Có 33311` theo nhóm. | không |
 | 8.5 ✓ | Kết chuyển thuế GTGT cuối kỳ `Nợ 33311 / Có 1331, 1332`. | không |
-| 8.6 | Báo cáo: bảng kê mua vào, bán ra, tuổi nợ, đối chiếu công nợ. | không |
+| 8.6 ✓ | Báo cáo: bảng kê mua vào, bán ra, tuổi nợ, đối chiếu công nợ. | không |
 
 ### Đợt 9. Kho và giá vốn
 Vật tư và kho (bảng riêng), migration `InventoryLines`, nhập xuất kho gộp trong hóa đơn mua bán hàng hóa kèm "không qua kho", bốn phương pháp giá xuất (giá tạm với bình quân cuối kỳ), giá vốn tự sinh, kiểm kê định kỳ cho TT133 và TT200 (kết chuyển cuối kỳ), chi phí mua hàng tính vào giá nhập (ADR-037).

@@ -1,0 +1,106 @@
+@* Đối chiếu công nợ: opening, movement and closing per partner. Line detail is in the account ledger. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Reports
+@inject IQueryHandler<GetDebtSummaryQuery, Result<IReadOnlyList<DebtSummaryRow>>> GetSummary
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@ReportPageTexts.Summary</h1>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@ReportPageTexts.Side">
+            <select @bind="_side" @bind:after="LoadAsync">
+                <option value="@DebtSide.Receivable">@ReportPageTexts.Receivable</option>
+                <option value="@DebtSide.Payable">@ReportPageTexts.Payable</option>
+            </select>
+        </SbFormField>
+        <SbFormField Label="@ReportPageTexts.From">
+            <SbDateInput Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
+        </SbFormField>
+        <SbFormField Label="@ReportPageTexts.To">
+            <SbDateInput Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@ReportPageTexts.Empty" Icon="list" />
+    }
+    else
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th>@ReportPageTexts.Partner</th>
+                        <th class="num">@ReportPageTexts.Opening</th>
+                        <th class="num">@ReportPageTexts.Increase</th>
+                        <th class="num">@ReportPageTexts.Decrease</th>
+                        <th class="num">@ReportPageTexts.Closing</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode – @r.PartnerName</td>
+                            <td class="num">@SbFormat.Number(r.Opening, 0)</td>
+                            <td class="num">@SbFormat.Number(r.Increase, 0)</td>
+                            <td class="num">@SbFormat.Number(r.Decrease, 0)</td>
+                            <td class="num sb-strong">@SbFormat.Number(r.Closing, 0)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td>@ReportPageTexts.Total</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Opening), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Increase), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Decrease), 0)</td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.Closing), 0)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<DebtSummaryRow> _rows = [];
+    private string? _error;
+    private DebtSide _side = DebtSide.Receivable;
+    private DateOnly? _from = new DateOnly(DateTime.Today.Year, 1, 1);
+    private DateOnly? _to = DateOnly.FromDateTime(DateTime.Today);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _rows = [];
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await GetSummary.HandleAsync(new GetDebtSummaryQuery(_side, from, to));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _rows = result.Value;
+    }
+}

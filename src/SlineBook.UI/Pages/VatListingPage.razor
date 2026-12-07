@@ -1,0 +1,124 @@
+@* Bảng kê hóa đơn mua vào / bán ra. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Reports
+@using SlineBook.Domain.Vouchers
+@inject IQueryHandler<GetVatListingQuery, Result<VatListing>> GetListing
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@(Direction == VatDirection.Input ? ReportPageTexts.PurchaseListing : ReportPageTexts.SalesListing)</h1>
+            <div class="sb-subtitle">@ReportPageTexts.ListingHint</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@ReportPageTexts.From">
+            <SbDateInput Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
+        </SbFormField>
+        <SbFormField Label="@ReportPageTexts.To">
+            <SbDateInput Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_data is { Rows.Count: 0 })
+    {
+        <SbEmptyState Title="@ReportPageTexts.Empty" Icon="list" />
+    }
+    else if (_data is not null)
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th>@ReportPageTexts.Invoice</th>
+                        <th>@ReportPageTexts.InvoiceDate</th>
+                        <th>@ReportPageTexts.Voucher</th>
+                        <th>@ReportPageTexts.Partner</th>
+                        <th>@ReportPageTexts.TaxCode</th>
+                        <th class="num">@ReportPageTexts.Goods</th>
+                        <th class="num">@ReportPageTexts.Rate</th>
+                        <th class="num">@ReportPageTexts.Vat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _data.Rows)
+                    {
+                        <tr>
+                            <td>@r.InvoiceSeries @r.InvoiceNo</td>
+                            <td>@SbFormat.Date(r.InvoiceDate)</td>
+                            <td>@r.VoucherNumber</td>
+                            <td>@r.PartnerName</td>
+                            <td>@r.PartnerTaxCode</td>
+                            <td class="num">@SbFormat.Number(r.GoodsAmount, 0)</td>
+                            <td class="num">@(SbFormat.Number(r.VatRatePercent, 2))%</td>
+                            <td class="num">@SbFormat.Number(r.VatAmount, 0) @(r.IsDeductible ? null : $"({ReportPageTexts.NotDeductible})")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    @foreach (var t in _data.ByRate)
+                    {
+                        <tr>
+                            <td colspan="5">@ReportPageTexts.Total @(SbFormat.Number(t.VatRatePercent, 2))%</td>
+                            <td class="num">@SbFormat.Number(t.GoodsAmount, 0)</td>
+                            <td></td>
+                            <td class="num">@SbFormat.Number(t.VatAmount, 0)</td>
+                        </tr>
+                    }
+                    <tr class="sb-strong">
+                        <td colspan="5">@ReportPageTexts.Total</td>
+                        <td class="num">@SbFormat.Number(_data.TotalGoods, 0)</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(_data.TotalVat, 0)</td>
+                    </tr>
+                    @if (Direction == VatDirection.Input)
+                    {
+                        <tr>
+                            <td colspan="7">@ReportPageTexts.DeductibleTotal</td>
+                            <td class="num">@SbFormat.Number(_data.DeductibleVat, 0)</td>
+                        </tr>
+                    }
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private VatListing? _data;
+    private string? _error;
+    private DateOnly? _from = new DateOnly(DateTime.Today.Year, 1, 1);
+    private DateOnly? _to = DateOnly.FromDateTime(DateTime.Today);
+
+    [Parameter, EditorRequired] public VatDirection Direction { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _data = null;
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await GetListing.HandleAsync(new GetVatListingQuery(Direction, from, to));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _data = result.Value;
+    }
+}
