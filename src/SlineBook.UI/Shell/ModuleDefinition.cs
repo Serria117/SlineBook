@@ -28,6 +28,18 @@ public sealed record ModuleDefinition(
     /// <summary>Menu bar entry the module belongs to (Nghiệp vụ, Báo cáo, Tiện ích…).</summary>
     public string MenuGroup { get; init; } = Group;
 
+    /// <summary>
+    /// Workspace this module is a sub-tab of; opening the module opens the workspace tab on that sub-tab. Null for
+    /// top-level modules.
+    /// </summary>
+    public string? ParentId { get; init; }
+
+    /// <summary>Short note shown next to the title in the sidebar (e.g. the wave that delivers a placeholder).</summary>
+    public string? Badge { get; init; }
+
+    /// <summary>The sidebar entry sits below the scrolling list (Thiết lập &amp; Đầu kỳ).</summary>
+    public bool PinToBottom { get; init; }
+
     /// <summary>Whether the module appears in the left sidebar.</summary>
     public bool ShowInSidebar { get; init; } = true;
 

@@ -16,15 +16,34 @@ public sealed partial class NavItem(ModuleDefinition module) : ObservableObject
 
     public string Title => Module.Title;
 
+    public string? Badge => Module.Badge;
+
+    public bool HasBadge => !string.IsNullOrEmpty(Module.Badge);
+
     public Geometry Icon { get; } = IconGeometry.Of(module.Icon);
 
     [ObservableProperty]
     private bool _isSelected;
 }
 
-public sealed record NavGroup(string Title, IReadOnlyList<NavItem> Items)
+public sealed partial class NavGroup(string title, IReadOnlyList<NavItem> items, bool collapsible) : ObservableObject
 {
+    public string Title { get; } = title;
+
+    public IReadOnlyList<NavItem> Items { get; } = items;
+
     public bool HasTitle => !string.IsNullOrEmpty(Title);
+
+    /// <summary>The group heading toggles its items (Phân hệ mở rộng starts collapsed).</summary>
+    public bool IsCollapsible { get; } = collapsible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ItemsVisible), nameof(Arrow))]
+    private bool _isExpanded = !collapsible;
+
+    public bool ItemsVisible => IsExpanded;
+
+    public string Arrow => !IsCollapsible ? string.Empty : IsExpanded ? "▾" : "▸";
 }
 
 public sealed record MenuGroup(string Title, IReadOnlyList<NavItem> Items);
@@ -67,6 +86,43 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     public ObservableCollection<NavGroup> NavGroups { get; } = [];
+
+    /// <summary>Sidebar entries pinned under the scrolling list (Thiết lập &amp; Đầu kỳ).</summary>
+    public ObservableCollection<NavItem> PinnedItems { get; } = [];
+
+    /// <summary>Entries of the "Lập chứng từ nhanh" menu the user may open.</summary>
+    public ObservableCollection<QuickCreateEntry> QuickCreateItems { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarWidth), nameof(IsSidebarExpanded), nameof(CollapseToggleText))]
+    private bool _isSidebarCollapsed;
+
+    public bool IsSidebarExpanded => !IsSidebarCollapsed;
+
+    public double SidebarWidth => IsSidebarCollapsed ? 56 : 232;
+
+    public string CollapseToggleText => IsSidebarCollapsed ? "»" : "« " + UiText.CollapseMenu;
+
+    [RelayCommand]
+    private void ToggleSidebar() => IsSidebarCollapsed = !IsSidebarCollapsed;
+
+    [RelayCommand]
+    private static void ToggleGroup(NavGroup? group)
+    {
+        if (group is { IsCollapsible: true })
+        {
+            group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
+    [RelayCommand]
+    private void QuickCreate(QuickCreateEntry? entry)
+    {
+        if (entry is not null)
+        {
+            SlineBook.UI.Shell.QuickCreate.OpenNew(_shell, entry.Type);
+        }
+    }
 
     public ObservableCollection<MenuGroup> MenuGroups { get; } = [];
 
@@ -112,9 +168,23 @@ public sealed partial class ShellViewModel : ObservableObject
         _allItems = _modules.Visible(_shell.Permissions, session.Sectors).Select(m => new NavItem(m)).ToList();
 
         NavGroups.Clear();
-        foreach (var group in _allItems.Where(i => i.Module.ShowInSidebar).GroupBy(i => i.Module.Group))
+        PinnedItems.Clear();
+        var sidebar = _allItems.Where(i => i.Module.ShowInSidebar).ToList();
+        foreach (var item in sidebar.Where(i => i.Module.PinToBottom))
         {
-            NavGroups.Add(new NavGroup(group.Key, group.ToList()));
+            PinnedItems.Add(item);
+        }
+
+        foreach (var group in sidebar.Where(i => !i.Module.PinToBottom).GroupBy(i => i.Module.Group))
+        {
+            NavGroups.Add(new NavGroup(group.Key, group.ToList(), group.Key == SlineBook.UI.UiText.GroupExtensions));
+        }
+
+        QuickCreateItems.Clear();
+        var visibleIds = _allItems.Select(i => i.Module.Id).ToHashSet();
+        foreach (var entry in SlineBook.UI.Shell.QuickCreate.Entries.Where(e => visibleIds.Contains(e.ModuleId)))
+        {
+            QuickCreateItems.Add(entry);
         }
 
         MenuGroups.Clear();

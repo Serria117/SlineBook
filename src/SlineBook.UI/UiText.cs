@@ -12,6 +12,13 @@ public static class UiText
     public const string MenuUtilities = "Tiện ích";
 
     public const string Dashboard = "Tổng quan";
+    public const string GroupExtensions = "Phân hệ mở rộng";
+    public const string GroupReportsCatalogs = "Báo cáo & Danh mục";
+    public const string SetupWorkspace = "Thiết lập & Đầu kỳ";
+    public const string WaveBadge8 = "Đợt 8";
+    public const string WaveBadge9 = "Đợt 9";
+    public const string WorkspaceEmpty = "Chưa có chức năng nào trong nhóm này";
+    public const string WorkspaceEmptyDetail = "Các chức năng sẽ xuất hiện khi phân hệ được phát triển hoặc khi bạn có quyền truy cập.";
     public const string Cash = "Tiền mặt";
     public const string Bank = "Tiền gửi";
     public const string Purchase = "Mua hàng";
@@ -23,8 +30,8 @@ public static class UiText
     public const string Payroll = "Tiền lương";
     public const string Tax = "Thuế";
     public const string Costing = "Giá thành";
-    public const string GeneralLedger = "Tổng hợp";
-    public const string Reports = "Báo cáo";
+    public const string GeneralLedger = "Tổng hợp & Công nợ";
+    public const string Reports = "Báo cáo & Sổ sách";
     public const string Catalogs = "Danh mục";
     public const string System = "Hệ thống";
     public const string UiGallery = "Mẫu giao diện";

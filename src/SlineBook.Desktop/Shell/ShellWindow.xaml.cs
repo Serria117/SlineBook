@@ -65,6 +65,20 @@ public partial class ShellWindow : Window
         _shell.OpenModule("dashboard");
     }
 
+    private void QuickCreateButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = QuickCreateButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var subStyle = (Style)FindResource("SubMenuItem");
+        foreach (var entry in _viewModel.QuickCreateItems)
+        {
+            var item = new MenuItem { Header = $"{entry.Title}  ({entry.Code})", Style = subStyle, Foreground = (Brush)FindResource("SbText") };
+            item.Click += (_, _) => _viewModel.QuickCreateCommand.Execute(entry);
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = menu.Items.Count > 0;
+    }
+
     private void BuildMenu()
     {
         MainMenu.Items.Clear();
@@ -89,13 +103,47 @@ public partial class ShellWindow : Window
         file.Items.Add(Sub(UiText.Exit, Close, "Alt+F4"));
         MainMenu.Items.Add(file);
 
+        var allItems = _viewModel.MenuGroups.SelectMany(g => g.Items).ToList();
+
+        // Hierarchical menu: a workspace is a submenu of its sub-tabs; the extension modules share one submenu.
+        MenuItem Entry(NavItem item)
+        {
+            var children = allItems.Where(i => i.Module.ParentId == item.Module.Id).ToList();
+            if (children.Count == 0)
+            {
+                var moduleId = item.Module.Id;
+                return Sub(item.Title, () => _shell.OpenModule(moduleId));
+            }
+
+            var parent = new MenuItem { Header = item.Title, Style = subStyle, Foreground = text };
+            foreach (var child in children)
+            {
+                var childId = child.Module.Id;
+                parent.Items.Add(Sub(child.Title, () => _shell.OpenModule(childId)));
+            }
+
+            return parent;
+        }
+
         foreach (var title in new[] { UiText.MenuBusiness, UiText.MenuReports, UiText.MenuUtilities })
         {
             var top = Top(title);
-            foreach (var item in _viewModel.MenuGroups.Where(g => g.Title == title).SelectMany(g => g.Items))
+            var extensions = new MenuItem { Header = SlineBook.UI.UiText.GroupExtensions, Style = subStyle, Foreground = text };
+            foreach (var item in allItems.Where(i => i.Module.MenuGroup == title && i.Module.ParentId is null))
             {
-                var moduleId = item.Module.Id;
-                top.Items.Add(Sub(item.Title, () => _shell.OpenModule(moduleId)));
+                if (item.Module.Group == SlineBook.UI.UiText.GroupExtensions)
+                {
+                    extensions.Items.Add(Entry(item));
+                }
+                else
+                {
+                    top.Items.Add(Entry(item));
+                }
+            }
+
+            if (extensions.Items.Count > 0)
+            {
+                top.Items.Add(extensions);
             }
 
             if (top.Items.Count > 0)

@@ -157,8 +157,29 @@ public sealed class ShellService(
             return;
         }
 
+        if (module.ParentId is not null && modules.Find(module.ParentId) is { } parent)
+        {
+            // A child module is a sub-tab of its workspace: open (or reuse) the workspace tab and select the sub-tab.
+            var parameters = new Dictionary<string, object?>(parent.Parameters ?? new Dictionary<string, object?>())
+            {
+                ["ActiveChild"] = module.Id,
+            };
+            OnUi(() =>
+            {
+                var existed = Tabs.Find(parent.Id) is not null;
+                OpenTab(new TabRequest(parent.Id, parent.Title, parent.RootComponent, parameters));
+                if (existed)
+                {
+                    SubTabRequested?.Invoke(this, new SubTabRequest(parent.Id, module.Id));
+                }
+            });
+            return;
+        }
+
         OpenTab(new TabRequest(module.Id, module.Title, module.RootComponent, module.Parameters));
     }
+
+    public event EventHandler<SubTabRequest>? SubTabRequested;
 
     public void ActivateTab(string key) => OnUi(() => Tabs.Activate(key));
 

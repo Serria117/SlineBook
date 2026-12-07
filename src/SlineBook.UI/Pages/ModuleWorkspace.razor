@@ -1,0 +1,85 @@
+@* Workspace tab of the navigation redesign: one sidebar entry whose sub-tabs host the screens of its child modules
+   (ModuleDefinition.ParentId). Opening a child module from Ctrl+K or the menu opens this tab on that sub-tab. *@
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Policies
+@implements IDisposable
+@inject IModuleRegistry Modules
+@inject IDatasetContext Dataset
+@inject ICurrentSession CurrentSession
+@inject IShellService Shell
+@inject TabContext Tab
+
+<div class="sb-workspace">
+    @if (_children.Count == 0)
+    {
+        <div class="sb-page"><div class="sb-card"><SbEmptyState Title="@UiText.WorkspaceEmpty" Text="@UiText.WorkspaceEmptyDetail" Icon="list" /></div></div>
+    }
+    else
+    {
+        <div class="sb-subtabs" role="tablist">
+            @foreach (var child in _children)
+            {
+                <button type="button" role="tab" class="sb-subtab @(child.Id == _active?.Id ? "active" : "")"
+                        aria-selected="@(child.Id == _active?.Id)" @onclick="() => Select(child)">@child.Title</button>
+            }
+        </div>
+        <div class="sb-workspace-body">
+            @if (_active is not null)
+            {
+                <DynamicComponent @key="_active.Id" Type="_active.RootComponent" Parameters="ParametersOf(_active)" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<ModuleDefinition> _children = [];
+    private ModuleDefinition? _active;
+
+    [Parameter, EditorRequired]
+    public string WorkspaceId { get; set; } = string.Empty;
+
+    /// <summary>Sub-tab to show first (a child module id).</summary>
+    [Parameter]
+    public string? ActiveChild { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var permissions = CurrentSession.User?.IsSystemAdmin == true
+            ? null
+            : Dataset.Session?.Permissions ?? new HashSet<string>();
+        var sectors = Dataset.Session?.Sectors ?? BusinessSector.None;
+
+        _children = Modules.Visible(permissions, sectors).Where(m => m.ParentId == WorkspaceId).ToList();
+        _active = _children.FirstOrDefault(c => c.Id == ActiveChild) ?? _children.FirstOrDefault();
+        Shell.SubTabRequested += OnSubTabRequested;
+    }
+
+    private void OnSubTabRequested(object? sender, SubTabRequest request)
+    {
+        if (request.WorkspaceKey != Tab.Key)
+        {
+            return;
+        }
+
+        var child = _children.FirstOrDefault(c => c.Id == request.ChildId);
+        if (child is not null)
+        {
+            _ = InvokeAsync(() =>
+            {
+                _active = child;
+                StateHasChanged();
+            });
+        }
+    }
+
+    private void Select(ModuleDefinition child) => _active = child;
+
+    private static IDictionary<string, object> ParametersOf(ModuleDefinition module) =>
+        (module.Parameters ?? new Dictionary<string, object?>())
+            .Where(p => p.Value is not null)
+            .ToDictionary(p => p.Key, p => p.Value!);
+
+    public void Dispose() => Shell.SubTabRequested -= OnSubTabRequested;
+}

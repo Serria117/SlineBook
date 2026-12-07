@@ -218,3 +218,12 @@ a { color: var(--sb-accent); }
 .sb-detail-panel .sb-section-header { justify-content: flex-start; gap: 6px; font-weight: 600; }
 .sb-input-group input { min-width: 140px; }
 .sb-invalid, input.sb-invalid { border-color: var(--sb-danger); }
+
+/* Workspace tab: sub-tabs over the screens of the child modules. */
+.sb-workspace { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.sb-subtabs { display: flex; gap: 2px; padding: 0 16px; background: var(--sb-surface); border-bottom: 1px solid var(--sb-border); flex: none; }
+.sb-subtab { height: 36px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--sb-text-muted);
+  font: inherit; font-weight: 600; cursor: pointer; }
+.sb-subtab:hover { color: var(--sb-text); background: var(--sb-accent-soft); }
+.sb-subtab.active { color: var(--sb-accent); border-bottom-color: var(--sb-accent); }
+.sb-workspace-body { flex: 1; min-height: 0; overflow: auto; }

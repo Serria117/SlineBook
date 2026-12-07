@@ -98,7 +98,7 @@ Sidebar và menu lọc phân hệ theo lĩnh vực: Kho cho Thương mại/Sản
 
 ### 6.1 Shell WPF
 
-`ShellWindow` (mockup 02): title bar tự vẽ (`WindowChrome`) gồm logo, menu Tệp / Nghiệp vụ / Báo cáo / Tiện ích / Trợ giúp, ô tìm chức năng (Ctrl+K), nút dữ liệu làm việc (badge chế độ, bấm để đổi dữ liệu), nút năm tài chính, trạng thái kết nối, chữ viết tắt người dùng. Bên trái là sidebar 232px dựng từ **module registry**; giữa là thanh tab MDI (chấm cam = chưa lưu, × hoặc chuột giữa để đóng); dưới cùng là status bar (CSDL · chế độ + phiên bản gói · người dùng).
+`ShellWindow` (mockup 02): title bar tự vẽ (`WindowChrome`) gồm logo, menu Tệp / Nghiệp vụ / Báo cáo / Tiện ích / Trợ giúp, ô tìm chức năng (Ctrl+K), nút dữ liệu làm việc (badge chế độ, bấm để đổi dữ liệu), nút năm tài chính, trạng thái kết nối, chữ viết tắt người dùng. Bên trái là sidebar 232px (thu gọn còn 56px) dựng từ **module registry**, 10 mục phân hệ, mỗi mục là workspace có sub-tab (ADR-042); giữa là thanh tab MDI (chấm cam = chưa lưu, × hoặc chuột giữa để đóng); dưới cùng là status bar (CSDL · chế độ + phiên bản gói · người dùng).
 
 - **Đổi dữ liệu:** đóng mọi tab (hỏi nếu có tab chưa lưu) rồi quay về màn hình đăng nhập, vẫn đăng nhập, ở bước chọn đơn vị/dữ liệu.
 - **Đổi năm tài chính:** chọn năm từ năm bắt đầu hạch toán đến năm sau năm hiện tại; mở lại dataset với năm đó, đóng các tab và mở lại Tổng quan.

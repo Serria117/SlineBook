@@ -74,6 +74,10 @@ public static class UiText
 
     // Shell (P2)
     public const string MenuFile = "Tệp";
+    public const string QuickCreate = "Lập chứng từ nhanh";
+    public const string QuickCreateLabel = "+ Lập chứng từ nhanh ▾";
+    public const string CollapseMenu = "Thu gọn menu";
+    public const string ExpandMenu = "Mở rộng menu";
     public const string MenuBusiness = "Nghiệp vụ";
     public const string MenuReports = "Báo cáo";
     public const string MenuUtilities = "Tiện ích";

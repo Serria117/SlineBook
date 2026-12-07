@@ -67,6 +67,42 @@ public class ModuleRegistryTests
     }
 
     [Fact]
+    public void Sidebar_lists_the_workspaces_in_display_order_with_setup_pinned()
+    {
+        var sidebar = Registry().All.Where(m => m.ShowInSidebar).OrderBy(m => m.Order).Select(m => m.Id).ToList();
+
+        sidebar.ShouldBe(
+        [
+            "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "inventory",
+            "tools", "fixed-assets", "payroll", "tax", "costing", "reports", "catalogs", "setup",
+        ]);
+        Registry().Find("setup")!.PinToBottom.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Child_modules_keep_their_id_and_belong_to_a_workspace()
+    {
+        var registry = Registry();
+
+        registry.Find("cash-receipts")!.ParentId.ShouldBe("cash");
+        registry.Find("settlement")!.ParentId.ShouldBe("general-ledger");
+        registry.Find("account-ledger")!.ParentId.ShouldBe("reports");
+        registry.Find("opening-balances")!.ParentId.ShouldBe("setup");
+        registry.All.Where(m => m.ParentId is not null).ShouldAllBe(m => !m.ShowInSidebar && registry.Find(m.ParentId!) != null);
+        registry.Search("phieu thu", null).Select(m => m.Id).ShouldContain("cash-receipts");
+    }
+
+    [Fact]
+    public void A_workspace_without_visible_sub_tabs_is_hidden()
+    {
+        var visible = Registry().Visible(new HashSet<string>()).Select(m => m.Id).ToList();
+
+        visible.ShouldNotContain("cash");
+        visible.ShouldNotContain("setup");
+        visible.ShouldContain("purchase");
+    }
+
+    [Fact]
     public void Every_built_in_icon_has_path_data()
     {
         foreach (var module in BuiltInModules.All(includeDeveloperPages: true))

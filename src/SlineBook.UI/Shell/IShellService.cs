@@ -16,8 +16,14 @@ public sealed record TabRequest(string Key, string Title, Type Component, IReadO
 /// Blazor → WPF bridge (brief §6.2). Implemented by the Desktop shell as a singleton; methods are safe to call
 /// from any thread. Per-tab operations take the tab key, which components get from <see cref="TabContext"/>.
 /// </summary>
+/// <summary>Asks the open workspace tab <see cref="WorkspaceKey"/> to show the sub-tab of module <see cref="ChildId"/>.</summary>
+public sealed record SubTabRequest(string WorkspaceKey, string ChildId);
+
 public interface IShellService
 {
+    /// <summary>Raised when a child module is opened while its workspace tab already exists.</summary>
+    event EventHandler<SubTabRequest>? SubTabRequested;
+
     void OpenTab(TabRequest request);
 
     void OpenModule(string moduleId);

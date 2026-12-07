@@ -44,11 +44,19 @@ public sealed class ModuleRegistry : IModuleRegistry
 
     public ModuleDefinition? Find(string id) => _modules.FirstOrDefault(m => m.Id == id);
 
-    public IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions, BusinessSector sectors = BusinessSector.None) =>
-        _modules
+    public IReadOnlyList<ModuleDefinition> Visible(IReadOnlySet<string>? permissions, BusinessSector sectors = BusinessSector.None)
+    {
+        var visible = _modules
             .Where(m => permissions is null || m.Permission is null || permissions.Contains(m.Permission))
             .Where(m => sectors == BusinessSector.None || m.AppliesTo(sectors))
             .ToList();
+
+        // A workspace whose sub-tabs are all hidden (no permission, wrong business sector) is hidden too.
+        var visibleParents = visible.Where(m => m.ParentId is not null).Select(m => m.ParentId!).ToHashSet();
+        var allParents = _modules.Where(m => m.ParentId is not null).Select(m => m.ParentId!).ToHashSet();
+        visible.RemoveAll(m => allParents.Contains(m.Id) && !visibleParents.Contains(m.Id));
+        return visible;
+    }
 
     public IReadOnlyList<ModuleDefinition> Search(string text, IReadOnlySet<string>? permissions, int max = 20, BusinessSector sectors = BusinessSector.None)
     {

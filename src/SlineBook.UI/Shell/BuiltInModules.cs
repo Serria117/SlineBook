@@ -12,7 +12,107 @@ namespace SlineBook.UI.Shell;
 /// </summary>
 public static class BuiltInModules
 {
+    /// <summary>
+    /// Sidebar top level in display order (NavigationRedesign mockup: 26 flat entries → 10). Each entry is a workspace
+    /// whose sub-tabs are the modules naming it as <see cref="ModuleDefinition.ParentId"/>; every other module keeps
+    /// its id and stays reachable through Ctrl+K, the menu bar and the catalog hub.
+    /// </summary>
+    private static readonly string[] SidebarOrder =
+    [
+        "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "inventory",
+        "tools", "fixed-assets", "payroll", "tax", "costing",
+        "reports", "catalogs", "setup",
+    ];
+
+    private static readonly string[] ExtensionModules = ["tools", "fixed-assets", "payroll", "tax", "costing"];
+
+    private static readonly Dictionary<string, string> ParentOf = new()
+    {
+        ["cash-receipts"] = "cash",
+        ["cash-payments"] = "cash",
+        ["bank-credits"] = "bank",
+        ["bank-debits"] = "bank",
+        ["general-vouchers"] = "general-ledger",
+        ["settlement"] = "general-ledger",
+        ["offset-vouchers"] = "general-ledger",
+        ["einvoice"] = "sales",
+        ["account-ledger"] = "reports",
+        ["opening-balances"] = "setup",
+        ["options"] = "setup",
+        ["ui-gallery"] = "setup",
+    };
+
+    private static readonly Dictionary<string, string> Badges = new()
+    {
+        ["purchase"] = UiText.WaveBadge8,
+        ["sales"] = UiText.WaveBadge8,
+        ["inventory"] = UiText.WaveBadge9,
+    };
+
     public static IEnumerable<ModuleDefinition> All(bool includeDeveloperPages)
+    {
+        var defined = Define(includeDeveloperPages).ToList();
+        var setupOrder = defined.Count;
+        defined.Add(new ModuleDefinition("setup", UiText.SetupWorkspace, "gear", string.Empty, typeof(ModuleWorkspace),
+            Parameters: new Dictionary<string, object?> { ["WorkspaceId"] = "setup" })
+        {
+            Order = setupOrder,
+            MenuGroup = UiText.MenuUtilities,
+            Keywords = ["thiết lập", "đầu kỳ", "số dư đầu kỳ", "tùy chọn", "hệ thống"],
+        });
+
+        var parents = ParentOf.Values.ToHashSet();
+        foreach (var module in defined)
+        {
+            var id = module.Id;
+            var sidebarIndex = Array.IndexOf(SidebarOrder, id);
+            var result = module;
+
+            if (ParentOf.TryGetValue(id, out var parent))
+            {
+                result = result with { ParentId = parent, ShowInSidebar = false };
+            }
+            else if (sidebarIndex < 0)
+            {
+                result = result with { ShowInSidebar = false };
+            }
+
+            if (sidebarIndex >= 0)
+            {
+                result = result with { Group = GroupOf(id) };
+                if (parents.Contains(id))
+                {
+                    result = result with
+                    {
+                        RootComponent = typeof(ModuleWorkspace),
+                        Parameters = new Dictionary<string, object?> { ["WorkspaceId"] = id },
+                    };
+                }
+
+                if (id == "setup")
+                {
+                    result = result with { PinToBottom = true };
+                }
+
+                if (Badges.TryGetValue(id, out var badge))
+                {
+                    result = result with { Badge = badge };
+                }
+            }
+
+            yield return result with { Order = sidebarIndex >= 0 ? sidebarIndex : 1000 + module.Order };
+        }
+    }
+
+    private static string GroupOf(string id) => id switch
+    {
+        "dashboard" or "setup" => string.Empty,
+        "reports" or "catalogs" => UiText.GroupReportsCatalogs,
+        _ when ExtensionModules.Contains(id) => UiText.GroupExtensions,
+        _ => UiText.GroupBusiness,
+    };
+
+    private static IEnumerable<ModuleDefinition> Define(bool includeDeveloperPages)
     {
         var order = 0;
 
@@ -43,7 +143,7 @@ public static class BuiltInModules
             Keywords = ["154", "giá thành", "công trình"],
             Sectors = BusinessSector.Manufacturing | BusinessSector.Construction,
         };
-        yield return Pending("general-ledger", UiText.GeneralLedger, "sum", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["khóa sổ", "kết chuyển"] };
+        yield return Pending("general-ledger", UiText.GeneralLedger, "sum", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["khóa sổ", "kết chuyển", "công nợ", "131", "331"] };
         ModuleDefinition PartnerList(string id, string title, string icon, PartnerRoleType role, string[] keywords) =>
             new(id, title, icon, UiText.GroupCatalogs, typeof(PartnerList), Permissions.PartnerView, keywords,
                 new Dictionary<string, object?> { [nameof(Pages.PartnerList.Role)] = role })
