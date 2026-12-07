@@ -10,6 +10,8 @@ public sealed class TabState(TabRequest request)
     public string Title { get; set; } = request.Title;
 
     public bool IsDirty { get; set; }
+
+    public bool IsPinned { get; set; }
 }
 
 public enum OpenTabOutcome
@@ -79,14 +81,40 @@ public sealed class TabRegistry
     }
 
     /// <summary>
-    /// Closes a tab. When it is dirty, <paramref name="confirmDiscard"/> decides; returns false when the user cancels.
+    /// Pins or unpins a tab. Pinned tabs stay grouped at the left of the strip and cannot be closed until unpinned.
     /// </summary>
-    public async Task<bool> CloseAsync(string key, Func<TabState, Task<bool>> confirmDiscard)
+    public void SetPinned(string key, bool isPinned)
+    {
+        var tab = Find(key);
+        if (tab is null || tab.IsPinned == isPinned)
+        {
+            return;
+        }
+
+        var oldIndex = _tabs.IndexOf(tab);
+        _tabs.RemoveAt(oldIndex);
+        tab.IsPinned = isPinned;
+
+        var pinnedCount = _tabs.Count(t => t.IsPinned);
+        _tabs.Insert(pinnedCount, tab);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Closes a tab. Pinned tabs are kept unless <paramref name="includePinned"/> is true (e.g. switching dataset).
+    /// When a tab is dirty, <paramref name="confirmDiscard"/> decides; returns false when the user cancels.
+    /// </summary>
+    public async Task<bool> CloseAsync(string key, Func<TabState, Task<bool>> confirmDiscard, bool includePinned = false)
     {
         var tab = Find(key);
         if (tab is null)
         {
             return true;
+        }
+
+        if (!includePinned && tab.IsPinned)
+        {
+            return false;
         }
 
         if (tab.IsDirty && !await confirmDiscard(tab))
@@ -105,12 +133,20 @@ public sealed class TabRegistry
         return true;
     }
 
-    /// <summary>Closes every tab (e.g. when switching dataset). Stops at the first dirty tab the user keeps.</summary>
-    public async Task<bool> CloseAllAsync(Func<TabState, Task<bool>> confirmDiscard)
+    /// <summary>
+    /// Closes open tabs (skipping pinned ones unless <paramref name="includePinned"/> is true).
+    /// Stops at the first dirty tab the user keeps.
+    /// </summary>
+    public async Task<bool> CloseAllAsync(Func<TabState, Task<bool>> confirmDiscard, bool includePinned = false)
     {
         foreach (var tab in _tabs.ToList())
         {
-            if (!await CloseAsync(tab.Key, confirmDiscard))
+            if (!includePinned && tab.IsPinned)
+            {
+                continue;
+            }
+
+            if (!await CloseAsync(tab.Key, confirmDiscard, includePinned))
             {
                 return false;
             }

@@ -100,6 +100,15 @@ public static class UiText
     public const string Maximize = "Phóng to";
     public const string CloseWindow = "Đóng";
     public const string CloseTab = "Đóng tab (Ctrl+W)";
+    public const string PinTab = "Ghim tab";
+    public const string UnpinTab = "Bỏ ghim tab";
+    public const string CloseOtherTabs = "Đóng các tab khác";
+    public const string CloseTabsToRight = "Đóng các tab bên phải";
+    public const string OpenTabsHeader = "Tab đang mở";
+    public const string ScrollTabsLeft = "Cuộn tab sang trái";
+    public const string ScrollTabsRight = "Cuộn tab sang phải";
+    public const string TabListTooltip = "Danh sách các tab đang mở";
+    public const string PinnedTabHint = "Đã ghim";
     public const string UnsavedTitle = "Chưa lưu";
     public const string UnsavedCloseTab = "Tab \"{0}\" có thay đổi chưa lưu. Đóng và bỏ thay đổi?";
     public const string ConfirmExit = "Thoát SlineBook?";

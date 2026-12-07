@@ -360,60 +360,180 @@
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
 
-          <!-- MDI tab strip -->
+          <!-- MDI tab strip: no Windows scrollbar; mouse-wheel / chevron scrolling, fade edges, pinned tabs & tab-list popup. -->
           <Border Grid.Row="0" Background="{StaticResource SbTabStrip}" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,0,0,1">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding Tabs}" Margin="6,0,0,0">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type s:TabHeader}">
-                    <Border x:Name="TabBd" Margin="0,5,2,-1" Padding="12,0,4,0" CornerRadius="6,6,0,0" BorderThickness="1,1,1,0"
-                            BorderBrush="Transparent" Background="Transparent" Cursor="Hand" MaxWidth="240"
-                            MouseLeftButtonUp="OnTabClick" MouseDown="OnTabMouseDown" Tag="{Binding}">
-                      <DockPanel>
-                        <Ellipse x:Name="Dirty" DockPanel.Dock="Left" Width="7" Height="7" Fill="{StaticResource SbWarning}" Margin="0,0,6,0"
-                                 Visibility="Collapsed" VerticalAlignment="Center" />
-                        <Button DockPanel.Dock="Right" Width="20" Height="20" Margin="6,0,0,0" ToolTip="{x:Static d:UiText.CloseTab}"
-                                Focusable="False" Cursor="Hand"
-                                Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                CommandParameter="{Binding}">
-                          <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                              <Border x:Name="X" CornerRadius="4" Background="Transparent">
-                                <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.3"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
-                              </Border>
-                              <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                  <Setter TargetName="X" Property="Background" Value="{StaticResource SbBorder}" />
-                                </Trigger>
-                              </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                          </Button.Template>
-                        </Button>
-                        <TextBlock x:Name="TabTitle" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource SbTextMuted}" />
-                      </DockPanel>
-                    </Border>
-                    <DataTemplate.Triggers>
-                      <DataTrigger Binding="{Binding IsActive}" Value="True">
-                        <Setter TargetName="TabBd" Property="Background" Value="{StaticResource SbSurface}" />
-                        <Setter TargetName="TabBd" Property="BorderBrush" Value="{StaticResource SbBorder}" />
-                        <Setter TargetName="TabTitle" Property="Foreground" Value="{StaticResource SbText}" />
-                        <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
-                      </DataTrigger>
-                      <DataTrigger Binding="{Binding IsDirty}" Value="True">
-                        <Setter TargetName="Dirty" Property="Visibility" Value="Visible" />
-                      </DataTrigger>
-                    </DataTemplate.Triggers>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+            <DockPanel LastChildFill="True">
+              <!-- Pinned right overflow controls -->
+              <Border DockPanel.Dock="Right" Background="#E3E8EE" BorderBrush="{StaticResource SbBorder}" BorderThickness="1,0,0,0" Padding="4,0,6,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button x:Name="TabScrollLeftBtn" Width="24" Height="24" Focusable="False" Cursor="Hand" Visibility="Collapsed"
+                          ToolTip="{x:Static d:UiText.ScrollTabsLeft}" Click="OnScrollTabsLeft">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent">
+                          <Path Data="M6,2 L2,6 L6,10" Stroke="{StaticResource SbText}" StrokeThickness="1.6"
+                                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#D4DCE6" />
+                          </Trigger>
+                          <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                  <Button x:Name="TabScrollRightBtn" Width="24" Height="24" Focusable="False" Cursor="Hand" Visibility="Collapsed"
+                          ToolTip="{x:Static d:UiText.ScrollTabsRight}" Click="OnScrollTabsRight">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent">
+                          <Path Data="M2,2 L6,6 L2,10" Stroke="{StaticResource SbText}" StrokeThickness="1.6"
+                                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#D4DCE6" />
+                          </Trigger>
+                          <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                  <Border x:Name="TabOverflowSep" Width="1" Height="16" Background="{StaticResource SbBorderStrong}" Margin="4,0" Visibility="Collapsed" />
+                  <Button x:Name="TabListBtn" Height="24" Padding="8,0" Focusable="False" Cursor="Hand"
+                          ToolTip="{x:Static d:UiText.TabListTooltip}" Click="OnToggleTabList">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorderStrong}"
+                                BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding TabCount}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource SbText}" />
+                            <TextBlock Text=" ▾" FontSize="10.5" Foreground="{StaticResource SbTextMuted}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbAccentSoft}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource SbAccent}" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                </StackPanel>
+              </Border>
+
+              <!-- Scrollable tab track with edge fades -->
+              <Grid ClipToBounds="True">
+                <ScrollViewer x:Name="TabScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                              PreviewMouseWheel="OnTabStripMouseWheel" ScrollChanged="OnTabScrollChanged" SizeChanged="OnTabScrollChanged">
+                  <ItemsControl x:Name="TabItemsControl" ItemsSource="{Binding Tabs}" Margin="6,0,6,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type s:TabHeader}">
+                        <Border x:Name="TabBd" Height="31" VerticalAlignment="Bottom" Margin="0,5,2,-1" Padding="10,0,6,0"
+                                CornerRadius="6,6,0,0" BorderThickness="1,1,1,0" BorderBrush="Transparent" Cursor="Hand" MaxWidth="200"
+                                MouseLeftButtonUp="OnTabClick" MouseDown="OnTabMouseDown" MouseRightButtonUp="OnTabRightClick" Tag="{Binding}">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="Background" Value="Transparent" />
+                              <Style.Triggers>
+                                <MultiDataTrigger>
+                                  <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsActive}" Value="False" />
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                  </MultiDataTrigger.Conditions>
+                                  <Setter Property="Background" Value="#DFE5EC" />
+                                </MultiDataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <DockPanel>
+                            <Viewbox x:Name="PinIcon" DockPanel.Dock="Left" Width="12" Height="12" Margin="0,0,5,0"
+                                     Visibility="Collapsed" VerticalAlignment="Center" ToolTip="{x:Static d:UiText.PinnedTabHint}">
+                              <Path Width="24" Height="24" Data="M15 4.5l-4 4L7 10l-1.5 1.5 7 7L14 17l1.5-4 4-4M9 15l-4.5 4.5M14.5 4L20 9.5"
+                                    Stroke="{StaticResource SbAccent}" StrokeThickness="2" StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Viewbox>
+                            <Ellipse x:Name="Dirty" DockPanel.Dock="Left" Width="7" Height="7" Fill="{StaticResource SbWarning}" Margin="0,0,6,0"
+                                     Visibility="Collapsed" VerticalAlignment="Center" />
+                            <Button x:Name="CloseBtn" DockPanel.Dock="Right" Width="18" Height="18" Margin="6,0,0,0"
+                                    ToolTip="{x:Static d:UiText.CloseTab}" Focusable="False" Cursor="Hand" Opacity="0"
+                                    Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}">
+                              <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                  <Border x:Name="X" CornerRadius="4" Background="Transparent">
+                                    <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.3"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  </Border>
+                                  <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                      <Setter TargetName="X" Property="Background" Value="{StaticResource SbBorder}" />
+                                    </Trigger>
+                                  </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                              </Button.Template>
+                            </Button>
+                            <TextBlock x:Name="TabTitle" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource SbTextMuted}" ToolTip="{Binding Title}" />
+                          </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding IsActive}" Value="True">
+                            <Setter TargetName="TabBd" Property="Background" Value="{StaticResource SbSurface}" />
+                            <Setter TargetName="TabBd" Property="BorderBrush" Value="{StaticResource SbBorder}" />
+                            <Setter TargetName="TabTitle" Property="Foreground" Value="{StaticResource SbText}" />
+                            <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
+                            <Setter TargetName="CloseBtn" Property="Opacity" Value="1" />
+                          </DataTrigger>
+                          <Trigger SourceName="TabBd" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CloseBtn" Property="Opacity" Value="1" />
+                          </Trigger>
+                          <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                            <Setter TargetName="Dirty" Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                            <Setter TargetName="PinIcon" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="CloseBtn" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="TabBd" Property="Padding" Value="10,0,10,0" />
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Left & right fade gradients when tabs overflow -->
+                <Border x:Name="TabFadeLeft" HorizontalAlignment="Left" Width="22" IsHitTestVisible="False" Visibility="Collapsed">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                      <GradientStop Color="#EAEEF2" Offset="0" />
+                      <GradientStop Color="#00EAEEF2" Offset="1" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+                <Border x:Name="TabFadeRight" HorizontalAlignment="Right" Width="22" IsHitTestVisible="False" Visibility="Collapsed">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                      <GradientStop Color="#00EAEEF2" Offset="0" />
+                      <GradientStop Color="#EAEEF2" Offset="1" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+              </Grid>
+            </DockPanel>
           </Border>
 
           <!-- One BlazorWebView per tab is added here by ShellService. -->
@@ -475,6 +595,139 @@
                 </Style>
               </TextBlock.Style>
             </TextBlock>
+          </StackPanel>
+        </Border>
+      </Popup>
+
+      <!-- Open tabs overflow popup (draws above the WebViews). -->
+      <Popup x:Name="TabListPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=TabListBtn}"
+             HorizontalOffset="-220" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+        <Border Width="276" Background="{StaticResource SbSurface}" BorderBrush="{StaticResource SbBorderStrong}" BorderThickness="1"
+                CornerRadius="8" Margin="6,2,8,8">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.2" />
+          </Border.Effect>
+          <StackPanel>
+            <Border Background="#F7F9FB" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,0,0,1"
+                    CornerRadius="8,8,0,0" Padding="10,8">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding TabCount}" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource SbTextMuted}" VerticalAlignment="Center" />
+                <TextBlock Text="{x:Static d:UiText.OpenTabsHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SbText}" />
+              </DockPanel>
+            </Border>
+
+            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Tabs}" Margin="0,4">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type s:TabHeader}">
+                    <Border x:Name="RowBd" Padding="10,6,8,6" Cursor="Hand" Background="Transparent"
+                            MouseLeftButtonUp="OnTabListItemClick" Tag="{Binding}">
+                      <DockPanel>
+                        <Button x:Name="PopCloseBtn" DockPanel.Dock="Right" Width="20" Height="20" Margin="2,0,0,0"
+                                Focusable="False" Cursor="Hand" ToolTip="{x:Static d:UiText.CloseTab}"
+                                Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Border x:Name="X" CornerRadius="4" Background="Transparent">
+                                <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.3"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="X" Property="Background" Value="{StaticResource SbBorder}" />
+                                </Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                        </Button>
+                        <Button x:Name="PopPinBtn" DockPanel.Dock="Right" Width="20" Height="20" Margin="4,0,0,0"
+                                Focusable="False" Cursor="Hand" ToolTip="{x:Static d:UiText.PinTab}"
+                                Command="{Binding DataContext.TogglePinTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Border x:Name="P" CornerRadius="4" Background="Transparent">
+                                <Viewbox Width="12" Height="12">
+                                  <Path x:Name="PinPath" Width="24" Height="24"
+                                        Data="M15 4.5l-4 4L7 10l-1.5 1.5 7 7L14 17l1.5-4 4-4M9 15l-4.5 4.5M14.5 4L20 9.5"
+                                        Stroke="{StaticResource SbTextMuted}" StrokeThickness="1.8" StrokeLineJoin="Round"
+                                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                </Viewbox>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="P" Property="Background" Value="{StaticResource SbBorder}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                  <Setter TargetName="PinPath" Property="Stroke" Value="{StaticResource SbAccent}" />
+                                </DataTrigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                        </Button>
+                        <Ellipse x:Name="PopDirty" DockPanel.Dock="Left" Width="6" Height="6" Fill="{StaticResource SbWarning}"
+                                 Margin="0,0,6,0" Visibility="Collapsed" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PopTitle" Text="{Binding Title}" FontSize="12.5" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource SbText}" />
+                      </DockPanel>
+                    </Border>
+                    <DataTemplate.Triggers>
+                      <Trigger SourceName="RowBd" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="RowBd" Property="Background" Value="{StaticResource SbBg}" />
+                      </Trigger>
+                      <DataTrigger Binding="{Binding IsActive}" Value="True">
+                        <Setter TargetName="RowBd" Property="Background" Value="{StaticResource SbAccentSoft}" />
+                        <Setter TargetName="PopTitle" Property="Foreground" Value="{StaticResource NavSelectedText}" />
+                        <Setter TargetName="PopTitle" Property="FontWeight" Value="SemiBold" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                        <Setter TargetName="PopDirty" Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                        <Setter TargetName="PopCloseBtn" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="PopPinBtn" Property="ToolTip" Value="{x:Static d:UiText.UnpinTab}" />
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <Border Background="#F7F9FB" BorderBrush="{StaticResource SbBorder}" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,8,8" Padding="6">
+              <DockPanel>
+                <Button DockPanel.Dock="Left" Padding="8,4" Focusable="False" Cursor="Hand" Click="OnPopupCloseOtherTabs">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border x:Name="Bd" CornerRadius="4" Padding="{TemplateBinding Padding}" Background="Transparent">
+                        <TextBlock Text="{x:Static d:UiText.CloseOtherTabs}" FontSize="12" Foreground="{StaticResource SbAccent}" FontWeight="Medium" />
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbAccentSoft}" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Padding="8,4" Focusable="False" Cursor="Hand" Click="OnPopupCloseAllTabs">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border x:Name="Bd" CornerRadius="4" Padding="{TemplateBinding Padding}" Background="Transparent">
+                        <TextBlock Text="{x:Static d:UiText.CloseAllTabs}" FontSize="12" Foreground="{StaticResource SbDanger}" FontWeight="Medium" />
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="Bd" Property="Background" Value="#FDECEA" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+              </DockPanel>
+            </Border>
           </StackPanel>
         </Border>
       </Popup>

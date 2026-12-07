@@ -40,6 +40,7 @@ public partial class ShellWindow : Window
         _shell.CommandPaletteRequested += OnPaletteRequested;
         _shell.DatasetRefreshHandler = RefreshDatasetAsync;
         _shell.ToastRequested += OnToastRequested;
+        _shell.Tabs.Changed += OnTabsChanged;
         _toastTimer.Tick += (_, _) =>
         {
             _toastTimer.Stop();
@@ -51,6 +52,7 @@ public partial class ShellWindow : Window
         {
             _shell.CommandPaletteRequested -= OnPaletteRequested;
             _shell.ToastRequested -= OnToastRequested;
+            _shell.Tabs.Changed -= OnTabsChanged;
             _shell.DatasetRefreshHandler = null;
         };
     }
@@ -63,6 +65,7 @@ public partial class ShellWindow : Window
         Title = $"{UiText.AppName} – {session.Alias}";
         BuildMenu();
         _shell.OpenModule("dashboard");
+        _shell.SetTabPinned("dashboard", true);
     }
 
     private void QuickCreateButton_Click(object sender, RoutedEventArgs e)
@@ -167,7 +170,7 @@ public partial class ShellWindow : Window
     private async void SwitchDataset()
     {
         var current = _shell.Session;
-        if (!await _shell.CloseAllTabsAsync())
+        if (!await _shell.CloseAllTabsAsync(includePinned: true))
         {
             return;
         }
@@ -202,7 +205,7 @@ public partial class ShellWindow : Window
             return;
         }
 
-        if (!await _shell.CloseAllTabsAsync())
+        if (!await _shell.CloseAllTabsAsync(includePinned: true))
         {
             return;
         }
@@ -210,6 +213,7 @@ public partial class ShellWindow : Window
         _shell.ReplaceSession(opened.Value);
         _viewModel.Initialize(opened.Value);
         _shell.OpenModule("dashboard");
+        _shell.SetTabPinned("dashboard", true);
     }
 
     /// <summary>Reloads the session of the open dataset and fiscal year, then rebuilds sidebar and menu (tabs stay open).</summary>
@@ -239,7 +243,7 @@ public partial class ShellWindow : Window
         }
 
         e.Cancel = true;
-        if (await _shell.CloseAllTabsAsync())
+        if (await _shell.CloseAllTabsAsync(includePinned: true))
         {
             _closeConfirmed = true;
             Close();
@@ -268,6 +272,120 @@ public partial class ShellWindow : Window
             _viewModel.CloseTabCommand.Execute(tab);
             e.Handled = true;
         }
+    }
+
+    private void OnTabRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: TabHeader tab } element)
+        {
+            return;
+        }
+
+        var text = (Brush)FindResource("SbText");
+        var subStyle = (Style)FindResource("SubMenuItem");
+
+        MenuItem Item(string header, Action action, bool enabled = true)
+        {
+            var item = new MenuItem { Header = header, Style = subStyle, Foreground = text, IsEnabled = enabled };
+            item.Click += (_, _) => action();
+            return item;
+        }
+
+        var menu = new ContextMenu { PlacementTarget = element };
+        menu.Items.Add(Item(tab.IsPinned ? UiText.UnpinTab : UiText.PinTab, () => _viewModel.TogglePinTabCommand.Execute(tab)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item(UiText.CloseTab, () => _viewModel.CloseTabCommand.Execute(tab), enabled: !tab.IsPinned));
+        menu.Items.Add(Item(UiText.CloseOtherTabs, () => _viewModel.CloseOtherTabsCommand.Execute(tab)));
+        menu.Items.Add(Item(UiText.CloseTabsToRight, () => _viewModel.CloseTabsToRightCommand.Execute(tab)));
+        menu.Items.Add(Item(UiText.CloseAllTabs, () => _viewModel.CloseAllUnpinnedTabsCommand.Execute(null)));
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private void OnTabStripMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (TabScrollViewer.ScrollableWidth <= 0)
+        {
+            return;
+        }
+
+        var target = Math.Clamp(TabScrollViewer.HorizontalOffset - (e.Delta / 2.0), 0, TabScrollViewer.ScrollableWidth);
+        TabScrollViewer.ScrollToHorizontalOffset(target);
+        e.Handled = true;
+    }
+
+    private void OnScrollTabsLeft(object sender, RoutedEventArgs e) =>
+        TabScrollViewer.ScrollToHorizontalOffset(Math.Max(0, TabScrollViewer.HorizontalOffset - 180));
+
+    private void OnScrollTabsRight(object sender, RoutedEventArgs e) =>
+        TabScrollViewer.ScrollToHorizontalOffset(Math.Min(TabScrollViewer.ScrollableWidth, TabScrollViewer.HorizontalOffset + 180));
+
+    private void OnTabScrollChanged(object sender, EventArgs e) => UpdateTabOverflowVisuals();
+
+    private void OnToggleTabList(object sender, RoutedEventArgs e) => TabListPopup.IsOpen = !TabListPopup.IsOpen;
+
+    private void OnTabListItemClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: TabHeader tab })
+        {
+            _viewModel.ActivateTabCommand.Execute(tab);
+            TabListPopup.IsOpen = false;
+        }
+    }
+
+    private void OnPopupCloseOtherTabs(object sender, RoutedEventArgs e)
+    {
+        TabListPopup.IsOpen = false;
+        _viewModel.CloseOtherTabsCommand.Execute(null);
+    }
+
+    private void OnPopupCloseAllTabs(object sender, RoutedEventArgs e)
+    {
+        TabListPopup.IsOpen = false;
+        _viewModel.CloseAllUnpinnedTabsCommand.Execute(null);
+    }
+
+    private void OnTabsChanged(object? sender, EventArgs e) =>
+        _ = Dispatcher.InvokeAsync(ScrollActiveTabIntoView, DispatcherPriority.Loaded);
+
+    private void ScrollActiveTabIntoView()
+    {
+        TabItemsControl.UpdateLayout();
+        var active = _viewModel.Tabs.FirstOrDefault(t => t.IsActive);
+        if (active is not null && TabItemsControl.ItemContainerGenerator.ContainerFromItem(active) is FrameworkElement container)
+        {
+            var left = container.TranslatePoint(new Point(0, 0), TabItemsControl).X;
+            var right = left + container.ActualWidth;
+            var viewLeft = TabScrollViewer.HorizontalOffset;
+            var viewRight = viewLeft + TabScrollViewer.ViewportWidth;
+
+            if (left < viewLeft)
+            {
+                TabScrollViewer.ScrollToHorizontalOffset(Math.Max(0, left - 8));
+            }
+            else if (right > viewRight)
+            {
+                TabScrollViewer.ScrollToHorizontalOffset(Math.Min(TabScrollViewer.ScrollableWidth, right - TabScrollViewer.ViewportWidth + 16));
+            }
+        }
+
+        UpdateTabOverflowVisuals();
+    }
+
+    private void UpdateTabOverflowVisuals()
+    {
+        var hasOverflow = TabScrollViewer.ScrollableWidth > 1;
+        var vis = hasOverflow ? Visibility.Visible : Visibility.Collapsed;
+        TabScrollLeftBtn.Visibility = vis;
+        TabScrollRightBtn.Visibility = vis;
+        TabOverflowSep.Visibility = vis;
+
+        var canLeft = hasOverflow && TabScrollViewer.HorizontalOffset > 1;
+        var canRight = hasOverflow && TabScrollViewer.HorizontalOffset < TabScrollViewer.ScrollableWidth - 1;
+        TabScrollLeftBtn.IsEnabled = canLeft;
+        TabScrollRightBtn.IsEnabled = canRight;
+        TabFadeLeft.Visibility = canLeft ? Visibility.Visible : Visibility.Collapsed;
+        TabFadeRight.Visibility = canRight ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnPaletteRequested(object? sender, EventArgs e)

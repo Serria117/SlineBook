@@ -59,12 +59,20 @@ public sealed class ShellService(
         Tabs.Changed += OnTabsChanged;
     }
 
-    /// <summary>Closes every tab (asking about unsaved ones); false when the user keeps a tab open.</summary>
-    public Task<bool> CloseAllTabsAsync() => OnUiAsync(async () =>
+    /// <summary>
+    /// Closes open tabs (skipping pinned ones unless <paramref name="includePinned"/> is true).
+    /// Returns false when the user keeps a dirty tab open.
+    /// </summary>
+    public Task<bool> CloseAllTabsAsync(bool includePinned = false) => OnUiAsync(async () =>
     {
-        foreach (var key in Tabs.Tabs.Select(t => t.Key).ToList())
+        foreach (var tab in Tabs.Tabs.ToList())
         {
-            if (!await CloseTabCoreAsync(key))
+            if (!includePinned && tab.IsPinned)
+            {
+                continue;
+            }
+
+            if (!await CloseTabCoreAsync(tab.Key, includePinned))
             {
                 return false;
             }
@@ -72,6 +80,43 @@ public sealed class ShellService(
 
         return true;
     });
+
+    /// <summary>Closes every unpinned tab except <paramref name="keepKey"/>.</summary>
+    public Task<bool> CloseOtherTabsAsync(string keepKey) => OnUiAsync(async () =>
+    {
+        foreach (var tab in Tabs.Tabs.Where(t => t.Key != keepKey && !t.IsPinned).ToList())
+        {
+            if (!await CloseTabCoreAsync(tab.Key, includePinned: false))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    });
+
+    /// <summary>Closes every unpinned tab positioned after <paramref name="fromKey"/>.</summary>
+    public Task<bool> CloseTabsToRightAsync(string fromKey) => OnUiAsync(async () =>
+    {
+        var list = Tabs.Tabs.ToList();
+        var index = list.FindIndex(t => t.Key == fromKey);
+        if (index < 0)
+        {
+            return true;
+        }
+
+        foreach (var tab in list.Skip(index + 1).Where(t => !t.IsPinned).ToList())
+        {
+            if (!await CloseTabCoreAsync(tab.Key, includePinned: false))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    });
+
+    public void SetTabPinned(string key, bool isPinned) => OnUi(() => Tabs.SetPinned(key, isPinned));
 
     /// <summary>Detaches the shell window after all tabs were closed.</summary>
     public void Detach()
@@ -183,7 +228,7 @@ public sealed class ShellService(
 
     public void ActivateTab(string key) => OnUi(() => Tabs.Activate(key));
 
-    public Task<bool> CloseTabAsync(string key) => OnUiAsync(() => CloseTabCoreAsync(key));
+    public Task<bool> CloseTabAsync(string key) => OnUiAsync(() => CloseTabCoreAsync(key, includePinned: false));
 
     public void SetTitle(string key, string title) => OnUi(() => Tabs.SetTitle(key, title));
 
@@ -227,10 +272,13 @@ public sealed class ShellService(
 
     public void OpenCommandPalette() => OnUi(() => CommandPaletteRequested?.Invoke(this, EventArgs.Empty));
 
-    private async Task<bool> CloseTabCoreAsync(string key)
+    private async Task<bool> CloseTabCoreAsync(string key, bool includePinned)
     {
-        var closed = await Tabs.CloseAsync(key, tab => Task.FromResult(
-            Confirm(string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.UnsavedCloseTab, tab.Title), UiText.UnsavedTitle)));
+        var closed = await Tabs.CloseAsync(
+            key,
+            tab => Task.FromResult(
+                Confirm(string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.UnsavedCloseTab, tab.Title), UiText.UnsavedTitle)),
+            includePinned);
         if (closed && _views.Remove(key, out var view))
         {
             // The close may come from inside this WebView (Ctrl+W via JS interop): dispose after the call returns.

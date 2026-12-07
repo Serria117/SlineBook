@@ -49,7 +49,7 @@ public sealed partial class NavGroup(string title, IReadOnlyList<NavItem> items,
 public sealed record MenuGroup(string Title, IReadOnlyList<NavItem> Items);
 
 /// <summary>A tab header of the MDI strip.</summary>
-public sealed record TabHeader(string Key, string Title, bool IsDirty, bool IsActive);
+public sealed record TabHeader(string Key, string Title, bool IsDirty, bool IsActive, bool IsPinned);
 
 /// <summary>Converts the SVG path data of <see cref="ModuleIcons"/> into frozen WPF geometries.</summary>
 public static class IconGeometry
@@ -129,6 +129,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public ObservableCollection<MenuGroup> MenuGroups { get; } = [];
 
     public ObservableCollection<TabHeader> Tabs { get; } = [];
+
+    public int TabCount => Tabs.Count;
 
     public ObservableCollection<NavItem> PaletteResults { get; } = [];
 
@@ -230,16 +232,47 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private async Task CloseTabAsync(TabHeader? tab)
     {
-        if (tab is not null)
+        if (tab is { IsPinned: false })
         {
             await _shell.CloseTabAsync(tab.Key);
         }
     }
 
     [RelayCommand]
+    private void TogglePinTab(TabHeader? tab)
+    {
+        if (tab is not null)
+        {
+            _shell.SetTabPinned(tab.Key, !tab.IsPinned);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseOtherTabsAsync(TabHeader? tab)
+    {
+        var keepKey = tab?.Key ?? _shell.Tabs.Active?.Key;
+        if (keepKey is not null)
+        {
+            await _shell.CloseOtherTabsAsync(keepKey);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseTabsToRightAsync(TabHeader? tab)
+    {
+        if (tab is not null)
+        {
+            await _shell.CloseTabsToRightAsync(tab.Key);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseAllUnpinnedTabsAsync() => await _shell.CloseAllTabsAsync(includePinned: false);
+
+    [RelayCommand]
     private async Task CloseActiveTabAsync()
     {
-        if (_shell.Tabs.Active is { } active)
+        if (_shell.Tabs.Active is { IsPinned: false } active)
         {
             await _shell.CloseTabAsync(active.Key);
         }
@@ -291,8 +324,10 @@ public sealed partial class ShellViewModel : ObservableObject
         Tabs.Clear();
         foreach (var tab in _shell.Tabs.Tabs)
         {
-            Tabs.Add(new TabHeader(tab.Key, tab.Title, tab.IsDirty, ReferenceEquals(tab, _shell.Tabs.Active)));
+            Tabs.Add(new TabHeader(tab.Key, tab.Title, tab.IsDirty, ReferenceEquals(tab, _shell.Tabs.Active), tab.IsPinned));
         }
+
+        OnPropertyChanged(nameof(TabCount));
 
         var activeKey = _shell.Tabs.Active?.Key;
         foreach (var item in _allItems)
