@@ -97,5 +97,11 @@ These apply to every task unless the owner says otherwise in that task.
       matches by prefix); unique codes use a normalized column (`code_normalized`).
     - No `pg_trgm`, `citext` or custom collation for now; adding any of them needs the owner's approval (ADR).
     Column types stay `varchar(n)`; search behaviour never depends on the database collation.
+13. **Add and edit in a modal dialog** (added 2026-12-07, owner decision). Creating or editing a record (voucher,
+    partner, catalog item, account, ...) always happens in a modal dialog (`SbDialog`) opened over the list that
+    shows the records. Never open a form as a new tab on the tab bar. A form reused in both ways takes
+    `IsDialog` / `OnClose` parameters (see `PartnerForm`, `VoucherForm`, `CashBankVoucherForm`); the list reloads
+    when the dialog closes. Shell actions that create a record (quick-create menu) open the list and ask it to show
+    the dialog (`NewRecordBroker`). Tabs are for lists, reports and workspaces only.
 
 <!-- Add new global rules above this line, numbered, with the date they were added. -->

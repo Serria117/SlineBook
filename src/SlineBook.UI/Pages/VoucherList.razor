@@ -77,14 +77,14 @@
     }
 </div>
 
-<SbDialog @bind-IsOpen="_formOpen" Title="@VoucherPageTexts.NewTitle" Width="1160px" Dismissible="false">
+<SbDialog @bind-IsOpen="_formOpen" Title="@(_formVoucherId is null ? VoucherPageTexts.NewTitle : _formNumber)" Width="1160px" Dismissible="false">
     @if (Type is VoucherType.General or VoucherType.Offset)
     {
-        <VoucherForm @key="_formKey" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
+        <VoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
     }
     else
     {
-        <CashBankVoucherForm @key="_formKey" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
+        <CashBankVoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" OnClose="CloseFormAsync" />
     }
 </SbDialog>
 
@@ -96,6 +96,8 @@
     private string? _error;
     private bool _loading = true, _canCreate, _formOpen;
     private int _formKey;
+    private Guid? _formVoucherId;
+    private string? _formNumber;
 
     [Parameter, EditorRequired] public VoucherType Type { get; set; }
 
@@ -128,6 +130,8 @@
     {
         if (_canCreate)
         {
+            _formVoucherId = null;
+            _formNumber = null;
             _formKey++;
             _formOpen = true;
         }
@@ -177,10 +181,9 @@
             return;
         }
 
-        Shell.OpenTab(new TabRequest(
-            $"voucher:{item.Id}",
-            item.Number,
-            Type is VoucherType.General or VoucherType.Offset ? typeof(VoucherForm) : typeof(CashBankVoucherForm),
-            new Dictionary<string, object?> { [nameof(VoucherForm.VoucherId)] = item.Id, [nameof(VoucherForm.Type)] = Type }));
+        _formVoucherId = item.Id;
+        _formNumber = item.Number;
+        _formKey++;
+        _formOpen = true;
     }
 }
