@@ -135,7 +135,6 @@ public static class BuiltInModules
         yield return Pending("bank", UiText.Bank, "bank", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["112", "ngân hàng", "ủy nhiệm chi"] };
         yield return Pending("purchase", UiText.Purchase, "cart", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["331", "nhà cung cấp"] };
         yield return Pending("sales", UiText.Sales, "tag", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["131", "khách hàng", "511"] };
-        yield return Pending("einvoice", UiText.EInvoice, "inv", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["hđđt", "hóa đơn"] };
         yield return Pending("inventory", UiText.Inventory, "box", UiText.GroupBusiness, UiText.MenuBusiness) with
         {
             Keywords = ["152", "156", "nhập kho", "xuất kho"],
@@ -247,12 +246,6 @@ public static class BuiltInModules
             };
         }
 
-        yield return new ModuleDefinition("vat-closing", VatClosingPageTexts.Title, "sum", UiText.GroupBusiness, typeof(VatClosingPage), Permissions.VoucherView,
-            ["kết chuyển thuế", "gtgt", "vat", "33311", "1331"])
-        {
-            Order = order++,
-            MenuGroup = UiText.MenuBusiness,
-        };
         foreach (var (id, direction, title) in new[]
         {
             ("vat-purchases", VatDirection.Input, ReportPageTexts.PurchaseListing),
@@ -299,6 +292,13 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
+        yield return new ModuleDefinition("vat-closing", VatClosingPageTexts.Title, "sum", UiText.GroupBusiness, typeof(VatClosingPage), Permissions.VoucherView,
+            ["kết chuyển thuế", "gtgt", "vat", "33311", "1331"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return Pending("einvoice", UiText.EInvoice, "inv", UiText.GroupBusiness, UiText.MenuBusiness) with { Keywords = ["hđđt", "hóa đơn"] };
         yield return new ModuleDefinition("account-ledger", LedgerPageTexts.Title, "rep", UiText.GroupReportsSystem, typeof(AccountLedgerPage), Permissions.VoucherView,
             ["sổ chi tiết", "sổ quỹ", "sổ tiền gửi", "sổ công nợ", "111", "112", "131", "331"])
         {

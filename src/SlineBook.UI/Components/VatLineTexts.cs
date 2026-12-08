@@ -14,7 +14,7 @@ public static class VatLineTexts
     public const string Manual = "Sửa tay";
     public const string ManualTooltip = "Bật để nhập tiền thuế theo hóa đơn khi lệch làm tròn";
     public const string Deductible = "Được khấu trừ";
-    public const string FilingPeriod = "Kỳ kê khai (đầu tháng)";
+    public const string FilingPeriod = "Kỳ kê khai (đầu kỳ)";
     public const string AddLine = "Thêm dòng thuế";
     public const string Total = "Cộng";
     public const string Empty = "Chưa có dòng thuế.";

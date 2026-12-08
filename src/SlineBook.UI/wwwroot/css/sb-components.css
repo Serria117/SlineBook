@@ -395,3 +395,10 @@ a { color: var(--sb-accent); }
   padding: 5px 10px; background: var(--sb-surface-alt); border-top: 1px solid var(--sb-border);
   color: var(--sb-text-muted); font-size: 11.5px;
 }
+/* VAT line grid: keep dates and invoice numbers readable; the wrapper scrolls sideways when the window is narrow. */
+.sb-vat-lines th, .sb-vat-lines td { padding-left: 6px; padding-right: 6px; }
+.sb-vat-lines th:nth-child(1), .sb-vat-lines th:nth-child(6) { min-width: 72px; }
+.sb-vat-lines th:nth-child(2), .sb-vat-lines th:nth-child(4), .sb-vat-lines th:nth-child(5), .sb-vat-lines th:nth-child(7) { min-width: 112px; }
+.sb-vat-lines th:nth-child(3) { min-width: 146px; }
+.sb-vat-lines .sb-date-input, .sb-vat-lines td input.sb-input { min-width: 0; }
+.sb-vat-lines td:nth-last-child(2) { min-width: 146px; }
