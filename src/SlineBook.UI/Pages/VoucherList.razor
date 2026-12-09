@@ -31,6 +31,14 @@
             <option value="@VoucherStatus.Draft">@VoucherPageTexts.Draft</option>
             <option value="@VoucherStatus.Posted">@VoucherPageTexts.Posted</option>
         </select>
+        @if (Type == VoucherType.PurchaseInvoice)
+        {
+            <select class="sb-input" aria-label="@InvoiceTexts.PurchaseKindLabel" @onchange="OnPurchaseKindAsync">
+                <option value="">@InvoiceTexts.PurchaseKindAll</option>
+                <option value="@PurchaseKind.Goods">@InvoiceTexts.PurchaseKindGoods</option>
+                <option value="@PurchaseKind.Services">@InvoiceTexts.PurchaseKindServices</option>
+            </select>
+        }
     </div>
 
     @if (_error is not null)
@@ -56,6 +64,10 @@
                         <th style="width:200px">@VoucherPageTexts.Partner</th>
                         <th>@VoucherPageTexts.Description</th>
                         <th style="width:150px" class="num">@VoucherPageTexts.Amount</th>
+                        @if (Type == VoucherType.PurchaseInvoice)
+                        {
+                            <th style="width:130px">@InvoiceTexts.PurchaseKindColumn</th>
+                        }
                         <th style="width:120px">@UiText.Status</th>
                     </tr>
                 </thead>
@@ -68,6 +80,10 @@
                             <td>@item.PartnerName</td>
                             <td>@item.Description</td>
                             <td class="num">@SbFormat.Number(item.TotalAmount, 0)</td>
+                            @if (Type == VoucherType.PurchaseInvoice)
+                            {
+                                <td>@(item.PurchaseKind == PurchaseKind.Services ? InvoiceTexts.PurchaseKindServices : InvoiceTexts.PurchaseKindGoods)</td>
+                            }
                             <td><span class="sb-badge @(item.Status == VoucherStatus.Posted ? "sb-badge-success" : "sb-badge-muted")">@(item.Status == VoucherStatus.Posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span></td>
                         </tr>
                     }
@@ -97,6 +113,7 @@
     private int _total;
     private string _search = string.Empty;
     private VoucherStatus? _status;
+    private PurchaseKind? _purchaseKind;
     private string? _error;
     private bool _loading = true, _canCreate, _formOpen;
     private int _formKey;
@@ -157,7 +174,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        var result = await ListHandler.HandleAsync(new ListVouchersQuery(new VoucherListFilter([Type], _status, Search: _search), 0, 200));
+        var result = await ListHandler.HandleAsync(new ListVouchersQuery(new VoucherListFilter([Type], _status, Search: _search, PurchaseKind: _purchaseKind), 0, 200));
         _loading = false;
         if (result.IsFailure)
         {
@@ -179,6 +196,12 @@
     private Task OnStatusAsync(ChangeEventArgs e)
     {
         _status = Enum.TryParse<VoucherStatus>(e.Value?.ToString(), out var status) ? status : null;
+        return LoadAsync();
+    }
+
+    private Task OnPurchaseKindAsync(ChangeEventArgs e)
+    {
+        _purchaseKind = Enum.TryParse<PurchaseKind>(e.Value?.ToString(), out var kind) ? kind : null;
         return LoadAsync();
     }
 

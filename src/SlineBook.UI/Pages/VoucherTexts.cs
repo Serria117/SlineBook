@@ -41,7 +41,7 @@ public static class VoucherPageTexts
 
     public static string TypeName(VoucherType type) => type switch
     {
-        VoucherType.PurchaseInvoice => "Hóa đơn mua hàng",
+        VoucherType.PurchaseInvoice => "Chứng từ mua hàng",
         VoucherType.SalesInvoice => "Hóa đơn bán hàng",
         VoucherType.CashReceipt => "Phiếu thu",
         VoucherType.CashPayment => "Phiếu chi",

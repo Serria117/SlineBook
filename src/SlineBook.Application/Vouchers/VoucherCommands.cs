@@ -24,7 +24,7 @@ public sealed record SaveVoucherCommand(
     uint RowVersion = 0,
     IReadOnlyList<VatLineInput>? VatLines = null);
 
-public sealed record SavedVoucher(Guid Id, string Number, uint RowVersion);
+public sealed record SavedVoucher(Guid Id, string Number, uint RowVersion, IReadOnlyList<string>? Warnings = null);
 
 public sealed class SaveVoucherHandler(
     IDatasetDbContextFactory dbFactory,

@@ -65,13 +65,27 @@ public sealed class GetVatListingHandler(IDatasetDbContextFactory dbFactory, Aut
             .OrderBy(x => x.Line.InvoiceDate ?? x.Voucher.PostingDate)
             .ThenBy(x => x.Voucher.Number, StringComparer.Ordinal)
             .ThenBy(x => x.Line.LineNo)
-            .Select(x =>
+            .GroupBy(x => string.IsNullOrWhiteSpace(x.Line.InvoiceNo)
+                ? (object)x.Line.Id
+                : (
+                    x.Line.InvoiceSeries?.Trim() ?? string.Empty,
+                    x.Line.InvoiceNo.Trim(),
+                    x.Line.InvoiceDate,
+                    x.Line.PartnerTaxCode ?? (x.Voucher.PartnerId is { } pid ? pid.ToString() : string.Empty),
+                    x.Line.VatRatePercent,
+                    x.Line.IsDeductible,
+                    x.Line.FilingPeriodStart,
+                    x.Voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment))
+            .Select(g =>
             {
-                var sign = x.Voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment ? -1m : 1m;
-                var name = x.Voucher.PartnerId is { } id ? names.GetValueOrDefault(id) : null;
+                // One supplier invoice split over several vouchers is one row of the listing (owner decision 2026-12-09).
+                var first = g.First();
+                var sign = first.Voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment ? -1m : 1m;
+                var name = first.Voucher.PartnerId is { } id ? names.GetValueOrDefault(id) : null;
+                var voucherNumbers = string.Join(", ", g.Select(x => x.Voucher.Number).Distinct());
                 return new VatListingRow(
-                    x.Line.FilingPeriodStart, x.Line.InvoiceSeries, x.Line.InvoiceNo, x.Line.InvoiceDate, x.Voucher.Number, x.Voucher.PostingDate,
-                    name, x.Line.PartnerTaxCode, sign * x.Line.GoodsAmount, x.Line.VatRatePercent, sign * x.Line.VatAmount, x.Line.IsDeductible);
+                    first.Line.FilingPeriodStart, first.Line.InvoiceSeries, first.Line.InvoiceNo, first.Line.InvoiceDate, voucherNumbers, first.Voucher.PostingDate,
+                    name, first.Line.PartnerTaxCode, sign * g.Sum(x => x.Line.GoodsAmount), first.Line.VatRatePercent, sign * g.Sum(x => x.Line.VatAmount), first.Line.IsDeductible);
             })
             .ToList();
 

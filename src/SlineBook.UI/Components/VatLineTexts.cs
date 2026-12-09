@@ -4,6 +4,7 @@ namespace SlineBook.UI;
 public static class VatLineTexts
 {
     public const string Title = "Thuế GTGT";
+    public const string SupplierInvoices = "Hóa đơn của nhà cung cấp (thuế GTGT)";
     public const string InvoiceSeries = "Ký hiệu";
     public const string InvoiceNo = "Số hóa đơn";
     public const string InvoiceDate = "Ngày hóa đơn";

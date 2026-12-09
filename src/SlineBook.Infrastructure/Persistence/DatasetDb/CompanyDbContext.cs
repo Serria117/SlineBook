@@ -310,6 +310,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(v => v.ExchangeRate).HasPrecision(18, 6);
             b.Property(v => v.PostedBy).HasMaxLength(100);
             b.Property(v => v.AdjustmentKind).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.PurchaseKind).HasConversion<string>().HasMaxLength(10);
             b.Property(v => v.SearchText).HasMaxLength(Voucher.SearchTextMaxLength).IsRequired();
             b.HasOne<Partner>().WithMany().HasForeignKey(v => v.PartnerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BankAccount>().WithMany().HasForeignKey(v => v.BankAccountId).OnDelete(DeleteBehavior.Restrict);

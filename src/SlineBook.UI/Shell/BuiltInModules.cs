@@ -220,7 +220,7 @@ public static class BuiltInModules
         }
 
         yield return new ModuleDefinition("purchase-invoices", VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice), "cart", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
-            ["hóa đơn mua", "mua hàng", "mua dịch vụ", "331", "133", "nhà cung cấp", "mh"],
+            ["chứng từ mua hàng", "hóa đơn mua", "mua hàng", "mua dịch vụ", "331", "133", "nhà cung cấp", "mh"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.PurchaseInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice) })
         {
             Order = order++,

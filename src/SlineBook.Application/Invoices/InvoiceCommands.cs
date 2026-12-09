@@ -44,7 +44,8 @@ public sealed record SaveInvoiceCommand(
     Guid? BankAccountId = null,
     decimal PaymentAmount = 0m,
     bool IsFixedAsset = false,
-    uint RowVersion = 0);
+    uint RowVersion = 0,
+    PurchaseKind? PurchaseKind = null);
 
 public sealed class SaveInvoiceHandler(
     IDatasetDbContextFactory dbFactory,
@@ -93,6 +94,12 @@ public sealed class SaveInvoiceHandler(
                 return accounts.Error!;
             }
 
+            var purchaseKind = command.PurchaseKind ?? PurchaseKind.Goods;
+            if (isPurchase && purchaseKind == PurchaseKind.Services && command.IsFixedAsset)
+            {
+                return new Error("invoice.services_fixed_asset", VoucherTexts.InvoiceServicesFixedAsset);
+            }
+
             if (isPurchase)
             {
                 var lineAccountIds = command.Lines.Select(l => l.AccountId).Distinct().ToList();
@@ -100,11 +107,11 @@ public sealed class SaveInvoiceHandler(
                     .ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
                 for (var i = 0; i < command.Lines.Count; i++)
                 {
-                    if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !PurchaseDebitAccounts.IsAllowed(number, command.IsFixedAsset))
+                    if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !PurchaseDebitAccounts.IsAllowed(number, purchaseKind, command.IsFixedAsset))
                     {
                         return new Error(
                             "invoice.debit_account_not_allowed",
-                            string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceDebitAccountNotAllowed, i + 1, number, command.IsFixedAsset ? " mua tài sản cố định" : string.Empty));
+                            string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceDebitAccountNotAllowed, i + 1, number, KindLabel(purchaseKind, command.IsFixedAsset)));
                     }
                 }
             }
@@ -124,7 +131,8 @@ public sealed class SaveInvoiceHandler(
                 command.Description,
                 command.PaymentMethod,
                 command.PaymentMethod == PaymentMethod.Bank ? command.BankAccountId : null,
-                command.PaymentMethod == PaymentMethod.None ? 0m : command.PaymentAmount);
+                command.PaymentMethod == PaymentMethod.None ? 0m : command.PaymentAmount,
+                PurchaseKind: isPurchase ? purchaseKind : null);
 
             var save = new SaveVoucherCommand(command.Id, command.Type, command.Number, header, built.Value, command.RowVersion, vatLines);
             var staged = await SaveVoucherHandler.StageAsync(db, save, session.User?.UserName, clock.Now, cancellationToken);
@@ -158,7 +166,8 @@ public sealed class SaveInvoiceHandler(
             }
 
             await transaction.CommitAsync(cancellationToken);
-            return Result.Success(new SavedVoucher(invoice.Id, invoice.Number, invoice.RowVersion));
+            var warnings = isPurchase ? await DuplicateInvoiceWarningsAsync(db, invoice.Id, command.PartnerId, vatLines, cancellationToken) : [];
+            return Result.Success(new SavedVoucher(invoice.Id, invoice.Number, invoice.RowVersion, warnings));
         }
         catch (DomainException ex)
         {
@@ -172,6 +181,35 @@ public sealed class SaveInvoiceHandler(
         {
             return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
         }
+    }
+
+    private static string KindLabel(PurchaseKind kind, bool isFixedAsset) =>
+        kind == PurchaseKind.Services ? " mua dịch vụ" : isFixedAsset ? " mua tài sản cố định" : " mua hàng hóa";
+
+    /// <summary>
+    /// A supplier invoice may be split over several vouchers (e.g. goods and services), so a repeated invoice is only a
+    /// warning: it names the other voucher and the goods amount already entered there.
+    /// </summary>
+    private static async Task<IReadOnlyList<string>> DuplicateInvoiceWarningsAsync(
+        IDatasetDbContext db, Guid voucherId, Guid? partnerId, IReadOnlyList<VatLineInput> vatLines, CancellationToken cancellationToken)
+    {
+        var warnings = new List<string>();
+        foreach (var key in vatLines.Where(v => !string.IsNullOrWhiteSpace(v.InvoiceNo))
+                     .Select(v => (Series: v.InvoiceSeries?.Trim() ?? string.Empty, No: v.InvoiceNo!.Trim())).Distinct())
+        {
+            var others = await db.Vouchers.AsNoTracking()
+                .Where(v => v.Id != voucherId && v.PartnerId == partnerId && v.Type == VoucherType.PurchaseInvoice)
+                .SelectMany(v => v.VatLines.Where(l => l.InvoiceNo == key.No && (l.InvoiceSeries ?? string.Empty) == key.Series)
+                    .Select(l => new { v.Number, l.GoodsAmount }))
+                .ToListAsync(cancellationToken);
+            foreach (var group in others.GroupBy(o => o.Number))
+            {
+                warnings.Add(string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceDuplicateWarning,
+                    string.Join(' ', new[] { key.Series, key.No }.Where(s => s.Length > 0)), group.Key, group.Sum(o => o.GoodsAmount)));
+            }
+        }
+
+        return warnings;
     }
 
     /// <summary>Fills what the user left empty on each VAT line: invoice date, partner tax code, and the filing period of the policy (ADR-044).</summary>

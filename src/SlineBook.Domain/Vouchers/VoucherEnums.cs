@@ -49,6 +49,16 @@ public enum VoucherType
     ProfitCarryForward = 15,
 }
 
+/// <summary>What a purchase voucher buys (owner decision 2026-12-09). Decides the debit accounts it may use.</summary>
+public enum PurchaseKind
+{
+    /// <summary>Mua hàng hóa (kho, nguyên vật liệu, công cụ; tài sản cố định khi tick).</summary>
+    Goods = 1,
+
+    /// <summary>Mua dịch vụ, chi phí.</summary>
+    Services = 2,
+}
+
 /// <summary>Why an adjustment reduces its original invoice. Decides the revenue-deduction account of a sale.</summary>
 public enum AdjustmentKind
 {

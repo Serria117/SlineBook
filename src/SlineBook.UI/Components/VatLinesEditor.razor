@@ -1,6 +1,6 @@
 @using SlineBook.Domain.Vouchers
 @* Grid of the VAT lines of an invoice: several rates per invoice, tax amount computed or typed by hand. *@
-<div class="sb-section-header sb-mt">@VatLineTexts.Title</div>
+<div class="sb-section-header sb-mt">@(Direction == VatDirection.Input ? VatLineTexts.SupplierInvoices : VatLineTexts.Title)</div>
 <div class="sb-table-wrap">
     <table class="sb-table sb-vat-lines">
         <thead>
