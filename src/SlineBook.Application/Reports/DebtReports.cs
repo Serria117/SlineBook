@@ -58,7 +58,7 @@ public sealed record DebtSummaryRow(
 
 internal static class DebtData
 {
-    public sealed record Entry(Guid Id, Guid PartnerId, DateOnly PostingDate, DateOnly? RefDate, DateOnly? InvoiceDate, bool IsOpening, bool IsIncrease, decimal Amount);
+    public sealed record Entry(Guid Id, Guid VoucherId, Guid PartnerId, DateOnly PostingDate, DateOnly? RefDate, DateOnly? InvoiceDate, bool IsOpening, bool IsIncrease, decimal Amount);
 
     /// <summary>Ledger entries with a partner on the debt accounts, up to a date.</summary>
     public static async Task<List<Entry>> LoadAsync(IDatasetDbContext db, DebtSide side, DateOnly upTo, CancellationToken cancellationToken)
@@ -73,7 +73,7 @@ internal static class DebtData
             select new { Entry = e, v.InvoiceDate })
             .ToListAsync(cancellationToken);
         return raw
-            .Select(x => new Entry(x.Entry.Id, x.Entry.PartnerId!.Value, x.Entry.PostingDate, x.Entry.RefDate, x.InvoiceDate,
+            .Select(x => new Entry(x.Entry.Id, x.Entry.VoucherId, x.Entry.PartnerId!.Value, x.Entry.PostingDate, x.Entry.RefDate, x.InvoiceDate,
                 x.Entry.IsOpening, x.Entry.Side == increaseSide, x.Entry.Amount))
             .ToList();
     }

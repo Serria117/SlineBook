@@ -236,3 +236,7 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - **Bảng kê mua vào, bán ra:** dòng thuế của chứng từ đã ghi sổ, lọc theo `filing_period_start`; giảm trừ ghi số âm; cộng theo thuế suất. Đây là bảng kê để đối chiếu, **chưa** theo mẫu tờ khai nào (mẫu biểu pháp lý cần chủ dự án cung cấp).
 - **Tuổi nợ:** phần chưa gạch của từng khoản nợ 131/331 tại ngày chọn, chia 0–30, 31–60, 61–90, trên 90 ngày kể từ ngày hóa đơn (số dư đầu kỳ dùng ngày hóa đơn gốc); "quá hạn" theo số ngày được nợ của đối tượng, chưa khai báo thì không tính. Khoản trả trước chưa đối trừ tách cột riêng để cột số dư khớp sổ cái. Các mốc ngày là mặc định, chủ dự án đổi được.
 - **Đối chiếu công nợ:** dư đầu, tăng, giảm, dư cuối theo đối tượng; chi tiết từng dòng xem ở sổ chi tiết tài khoản. Chưa có mẫu biên bản đối chiếu để in và chưa xuất Excel.
+
+## ADR-049 · Xuất Excel và biên bản đối chiếu công nợ (2026-12-09, bước 8.6)
+- Bảng kê, tuổi nợ, đối chiếu công nợ xuất Excel đúng các cột trên màn hình (ClosedXML).
+- Biên bản đối chiếu công nợ dùng mẫu do SlineBook tự thiết kế, chủ dự án đã duyệt; không phải mẫu theo quy định. Liệt kê từng chứng từ trong kỳ; người đại diện và chức vụ để trống để ghi tay. Thay cho ghi chú "chưa có mẫu biên bản" ở ADR-048.

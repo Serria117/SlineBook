@@ -14,6 +14,10 @@ public static class ReportPageTexts
     public const string DeductibleColumn = "Được khấu trừ";
     public const string Yes = "Có";
     public const string No = "Không";
+    public const string Statement = "Biên bản";
+    public const string StatementTitle = "Biên bản đối chiếu công nợ";
+    public const string Print = "In";
+    public const string Close = "Đóng";
     public const string ListingHint = "Lọc theo kỳ kê khai (ngày đầu tháng hoặc đầu quý) của dòng thuế, chỉ chứng từ đã ghi sổ. Giảm trừ ghi số âm.";
     public const string AgingHint = "Tuổi nợ tính từ ngày hóa đơn. Quá hạn tính theo số ngày được nợ của đối tượng.";
     public const string Empty = "Không có dữ liệu.";

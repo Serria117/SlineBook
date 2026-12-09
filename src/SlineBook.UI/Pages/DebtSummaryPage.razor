@@ -4,6 +4,8 @@
 @using SlineBook.Application.Reports
 @inject IQueryHandler<GetDebtSummaryQuery, Result<IReadOnlyList<DebtSummaryRow>>> GetSummary
 @inject IReportExcel Excel
+@inject IQueryHandler<GetDebtStatementQuery, Result<DebtStatement>> GetStatement
+@inject IJSRuntime Js
 @inject IShellService Shell
 
 <div class="sb-page">
@@ -51,6 +53,7 @@
                         <th class="num">@ReportPageTexts.Increase</th>
                         <th class="num">@ReportPageTexts.Decrease</th>
                         <th class="num">@ReportPageTexts.Closing</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -62,6 +65,7 @@
                             <td class="num">@SbFormat.Number(r.Increase, 0)</td>
                             <td class="num">@SbFormat.Number(r.Decrease, 0)</td>
                             <td class="num sb-strong">@SbFormat.Number(r.Closing, 0)</td>
+                            <td class="num"><button type="button" class="sb-btn" @onclick="() => OpenStatementAsync(r.PartnerId)">@ReportPageTexts.Statement</button></td>
                         </tr>
                     }
                 </tbody>
@@ -72,6 +76,7 @@
                         <td class="num">@SbFormat.Number(_rows.Sum(r => r.Increase), 0)</td>
                         <td class="num">@SbFormat.Number(_rows.Sum(r => r.Decrease), 0)</td>
                         <td class="num">@SbFormat.Number(_rows.Sum(r => r.Closing), 0)</td>
+                        <td></td>
                     </tr>
                 </tfoot>
             </table>
@@ -79,7 +84,41 @@
     }
 </div>
 
+<SbDialog @bind-IsOpen="_statementOpen" Title="@ReportPageTexts.StatementTitle" Width="900px">
+    <ChildContent>
+        <iframe @ref="_frame" srcdoc="@_statement" style="width: 100%; height: 65vh; border: 1px solid var(--sb-border); background: #fff;"></iframe>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="() => _statementOpen = false">@ReportPageTexts.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" @onclick="PrintAsync">@ReportPageTexts.Print</button>
+    </Footer>
+</SbDialog>
+
 @code {
+    private bool _statementOpen;
+    private string? _statement;
+    private ElementReference _frame;
+
+    private async Task OpenStatementAsync(Guid partnerId)
+    {
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await GetStatement.HandleAsync(new GetDebtStatementQuery(_side, partnerId, from, to));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _statement = DebtStatementDocument.Build(result.Value);
+        _statementOpen = true;
+    }
+
+    private async Task PrintAsync() => await Js.InvokeVoidAsync("sbPrintFrame", _frame);
+
     private async Task ExportAsync()
     {
         if (_rows.Count == 0 || _from is not { } from || _to is not { } to)

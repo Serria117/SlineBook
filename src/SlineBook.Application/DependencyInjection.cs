@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<GetVatListingQuery, Result<VatListing>>, GetVatListingHandler>();
         services.AddTransient<IQueryHandler<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>>, GetDebtAgingHandler>();
         services.AddTransient<IQueryHandler<GetDebtSummaryQuery, Result<IReadOnlyList<DebtSummaryRow>>>, GetDebtSummaryHandler>();
+        services.AddTransient<IQueryHandler<GetDebtStatementQuery, Result<DebtStatement>>, GetDebtStatementHandler>();
         services.AddTransient<IQueryHandler<GetVatClosingQuery, Result<VatClosingDto>>, GetVatClosingHandler>();
         services.AddTransient<ICommandHandler<CloseVatCommand, Result<SavedVoucher>>, CloseVatHandler>();
         services.AddTransient<ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>>, SaveAdjustmentHandler>();

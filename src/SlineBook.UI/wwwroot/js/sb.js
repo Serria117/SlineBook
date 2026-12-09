@@ -23,3 +23,6 @@ window.sb.shortcuts = {
     }, true);
   }
 };
+
+// Prints one embedded document (a report preview) without the application around it.
+window.sbPrintFrame = (frame) => { frame.contentWindow.focus(); frame.contentWindow.print(); };
