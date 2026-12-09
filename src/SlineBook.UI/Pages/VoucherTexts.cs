@@ -32,6 +32,8 @@ public static class VoucherPageTexts
     public const string PostedToast = "Đã ghi sổ chứng từ {0}";
     public const string UnpostedToast = "Đã bỏ ghi sổ chứng từ {0}";
     public const string ConfirmDelete = "Xóa chứng từ {0}?";
+    public const string ViewTooltip = "Xem chứng từ (chỉ đọc nếu đã ghi sổ)";
+    public const string EditTooltip = "Bỏ ghi sổ và sửa chứng từ";
     public const string ConfirmUnpost = "Bỏ ghi sổ chứng từ {0}? Các bút toán trong sổ cái sẽ bị xóa.";
     public const string ConfirmWarnings = "Chứng từ có cảnh báo:\n{0}\n\nVẫn ghi sổ?";
     public const string Locked = "Chứng từ đã ghi sổ, bỏ ghi sổ để sửa.";

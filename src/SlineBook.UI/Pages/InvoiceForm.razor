@@ -34,6 +34,10 @@
         <SbToolbar>
             <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
             <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
+            @if (_posted)
+            {
+                <SbToolbarButton Text="@UiText.Edit" Tooltip="@VoucherPageTexts.EditTooltip" Disabled="@(_busy || !_canUnpost || !_canUpdate)" OnClick="EditAsync" />
+            }
             <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
             <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
             <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
@@ -293,6 +297,9 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>Opened with "Sửa": a posted voucher is unposted on load so it can be edited at once.</summary>
+    [Parameter] public bool StartEditing { get; set; }
+
     /// <summary>Kind preselected on a new purchase voucher (chosen on the list's split button).</summary>
     [Parameter] public TradeKind? InitialKind { get; set; }
 
@@ -449,6 +456,10 @@
         if (_id is { } id)
         {
             await LoadAsync(id);
+            if (StartEditing && _posted)
+            {
+                await UnpostForEditAsync(id);
+            }
         }
         else
         {
@@ -720,15 +731,33 @@
             return;
         }
 
+        await UnpostCoreAsync(id);
+    }
+
+    /// <summary>"Sửa" on a posted voucher: unposts it without a prompt and leaves the form editable.</summary>
+    private Task EditAsync() => _id is { } id ? UnpostForEditAsync(id) : Task.CompletedTask;
+
+    private async Task UnpostForEditAsync(Guid id)
+    {
+        if (await UnpostCoreAsync(id) is false && _formError is { } message)
+        {
+            Toasts.Show(message, ToastKind.Error, 8000);
+        }
+    }
+
+    private async Task<bool> UnpostCoreAsync(Guid id)
+    {
+        _formError = null;
         var result = await UnpostHandler.HandleAsync(new UnpostVoucherCommand(id));
         if (result.IsFailure)
         {
             _formError = result.Error!.Message;
-            return;
+            return false;
         }
 
         Toasts.Show(string.Format(VoucherPageTexts.UnpostedToast, _number), ToastKind.Success);
         await LoadAsync(id);
+        return true;
     }
 
     private async Task DeleteAsync()
