@@ -628,6 +628,74 @@ else
         MarkDirty();
     }
 
+    private static readonly string[] AdminPrefixes =
+        ["thanh pho ", "tinh ", "tp. ", "tp.", "tp ", "phuong ", "xa ", "thi tran ", "dac khu ", "p. ", "p.", "x. ", "x."];
+
+    private static string AdminKey(string text)
+    {
+        var key = SlineBook.Domain.Common.SearchText.Normalize(text).Trim();
+        foreach (var prefix in AdminPrefixes)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return key[prefix.Length..].Trim();
+            }
+        }
+
+        return key;
+    }
+
+    private static LookupItem? MatchAdminUnit(string segment, IReadOnlyList<LookupItem> units)
+    {
+        var full = SlineBook.Domain.Common.SearchText.Normalize(segment).Trim();
+        var key = AdminKey(segment);
+        if (key.Length == 0)
+        {
+            return null;
+        }
+
+        var matches = units.Where(u => AdminKey(u.Name) == key).ToList();
+        if (matches.Count <= 1)
+        {
+            return matches.FirstOrDefault();
+        }
+
+        return matches.FirstOrDefault(u => SlineBook.Domain.Common.SearchText.Normalize(u.Name).Trim() == full);
+    }
+
+    /// <summary>Fills province and ward from the tail of a tax-registration address ("..., Phường X, TP Y"); leaves them alone when nothing matches.</summary>
+    private async Task GuessAdminUnitsAsync(string address)
+    {
+        if (_lookups is null || _lookups.Provinces.Count == 0)
+        {
+            return;
+        }
+
+        var segments = address.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (var i = segments.Length - 1; i >= Math.Max(0, segments.Length - 2); i--)
+        {
+            var province = MatchAdminUnit(segments[i], _lookups.Provinces);
+            if (province is null)
+            {
+                continue;
+            }
+
+            _info.ProvinceCode = province.Code;
+            _info.WardCode = null;
+            await LoadWardsAsync();
+            for (var j = i - 1; j >= Math.Max(0, i - 2); j--)
+            {
+                if (MatchAdminUnit(segments[j], _wards) is { } ward)
+                {
+                    _info.WardCode = ward.Code;
+                    break;
+                }
+            }
+
+            return;
+        }
+    }
+
     private async Task LoadWardsAsync()
     {
         _wards = [];
@@ -698,6 +766,7 @@ else
             if (!string.IsNullOrWhiteSpace(info.Address))
             {
                 _info.Address = info.Address;
+                await GuessAdminUnitsAsync(info.Address);
             }
 
             MarkDirty();
