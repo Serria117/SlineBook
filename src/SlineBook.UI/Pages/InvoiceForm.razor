@@ -56,19 +56,19 @@
     }
     else
     {
-        @if (IsPurchase && !IsAdjustment)
+        @if (HasTradeKind)
         {
             <div class="sb-kind-switch" role="radiogroup" aria-label="@InvoiceTexts.PurchaseKindLabel">
                 <span class="sb-muted">@InvoiceTexts.PurchaseKindLabel</span>
                 <label class="sb-radio">
-                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == PurchaseKind.Goods)" disabled="@(!CanEdit)"
-                           @onchange="() => SetPurchaseKind(PurchaseKind.Goods)" />
-                    @InvoiceTexts.PurchaseKindGoods
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Goods)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(TradeKind.Goods)" />
+                    @(IsPurchase ? InvoiceTexts.PurchaseKindGoods : InvoiceTexts.SalesKindGoods)
                 </label>
                 <label class="sb-radio">
-                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == PurchaseKind.Services)" disabled="@(!CanEdit)"
-                           @onchange="() => SetPurchaseKind(PurchaseKind.Services)" />
-                    @InvoiceTexts.PurchaseKindServices
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Services)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(TradeKind.Services)" />
+                    @(IsPurchase ? InvoiceTexts.PurchaseKindServices : InvoiceTexts.SalesKindServices)
                 </label>
             </div>
         }
@@ -118,7 +118,7 @@
                 <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
             </SbFormField>
         </div>
-        @if (IsPurchase && (IsAdjustment || _purchaseKind == PurchaseKind.Goods))
+        @if (IsPurchase && (IsAdjustment || _purchaseKind == TradeKind.Goods))
         {
             <label class="sb-checkbox sb-pad">
                 <input type="checkbox" checked="@_isFixedAsset" disabled="@(!CanEdit)" @onchange="e => { _isFixedAsset = (bool)e.Value!; MarkDirty(); }" />
@@ -286,7 +286,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>Kind preselected on a new purchase voucher (chosen on the list's split button).</summary>
-    [Parameter] public PurchaseKind? InitialPurchaseKind { get; set; }
+    [Parameter] public TradeKind? InitialKind { get; set; }
 
     [Parameter, EditorRequired] public VoucherType Type { get; set; }
 
@@ -301,10 +301,12 @@
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
 
-    private IReadOnlyList<SbComboOption>? _purchaseGoodsOptions, _purchaseFixedAssetOptions, _purchaseServicesOptions;
-    private PurchaseKind _purchaseKind = PurchaseKind.Goods;
+    private IReadOnlyList<SbComboOption>? _purchaseGoodsOptions, _purchaseFixedAssetOptions, _purchaseServicesOptions, _salesGoodsOptions, _salesServicesOptions;
 
-    private void SetPurchaseKind(PurchaseKind kind)
+    private bool HasTradeKind => Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice;
+    private TradeKind _purchaseKind = TradeKind.Goods;
+
+    private void SetPurchaseKind(TradeKind kind)
     {
         if (_purchaseKind == kind)
         {
@@ -312,7 +314,7 @@
         }
 
         _purchaseKind = kind;
-        if (kind == PurchaseKind.Services)
+        if (kind == TradeKind.Services)
         {
             _isFixedAsset = false;
         }
@@ -325,19 +327,27 @@
     {
         get
         {
-            if (!IsPurchase || IsAdjustment)
+            if (IsAdjustment)
             {
                 return _accountOptions;
             }
 
-            if (_purchaseKind == PurchaseKind.Services)
+            if (!IsPurchase)
             {
-                return _purchaseServicesOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, PurchaseKind.Services, false));
+                // Sales invoice lines offer only the revenue accounts of the chosen kind (owner decisions 2026-12-09).
+                return _purchaseKind == TradeKind.Services
+                    ? _salesServicesOptions ??= SbComboOptions.FromAccounts(_options, a => SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Services))
+                    : _salesGoodsOptions ??= SbComboOptions.FromAccounts(_options, a => SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Goods));
+            }
+
+            if (_purchaseKind == TradeKind.Services)
+            {
+                return _purchaseServicesOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false));
             }
 
             return _isFixedAsset
-                ? _purchaseFixedAssetOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, PurchaseKind.Goods, true))
-                : _purchaseGoodsOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, PurchaseKind.Goods, false));
+                ? _purchaseFixedAssetOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true))
+                : _purchaseGoodsOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false));
         }
     }
 
@@ -394,7 +404,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _purchaseKind = InitialPurchaseKind ?? PurchaseKind.Goods;
+        _purchaseKind = InitialKind ?? TradeKind.Goods;
         _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
         _canUpdate = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
         _canPost = Authorizer.Require(PermissionCodes.VoucherPost) is null;
@@ -411,7 +421,7 @@
 
         _options = options.Value;
         _accountOptions = SbComboOptions.FromAccounts(_options);
-        _purchaseGoodsOptions = _purchaseFixedAssetOptions = _purchaseServicesOptions = null;
+        _purchaseGoodsOptions = _purchaseFixedAssetOptions = _purchaseServicesOptions = _salesGoodsOptions = _salesServicesOptions = null;
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _banks = banks.Value;
         if (IsAdjustment)
@@ -464,7 +474,7 @@
         _bankId = v.BankAccountId?.ToString() ?? string.Empty;
         _originalId = v.ParentVoucherId?.ToString() ?? string.Empty;
         _kind = v.AdjustmentKind ?? AdjustmentKind.Discount;
-        _purchaseKind = v.PurchaseKind ?? PurchaseKind.Goods;
+        _purchaseKind = v.TradeKind ?? TradeKind.Goods;
         var accounts = _options.Accounts.ToDictionary(a => a.Id);
         var partner = _options.Partners.FirstOrDefault(p => p.Id == v.PartnerId);
         _partnerText = partner is null ? string.Empty : PartnerLabel(partner);
@@ -632,7 +642,7 @@
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
                     inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description)).ToList(),
-                    vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, IsPurchase ? _purchaseKind : null));
+                    vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;

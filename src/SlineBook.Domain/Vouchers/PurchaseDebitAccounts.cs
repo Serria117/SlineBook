@@ -15,9 +15,9 @@ public static class PurchaseDebitAccounts
     /// <summary>Services and costs: work in progress, prepaid, production and period costs, other costs. No assets.</summary>
     private static readonly string[] Services = ["154", "242", "621", "623", "627", "641", "642", "811"];
 
-    public static bool IsAllowed(string accountNumber, PurchaseKind kind, bool isFixedAsset)
+    public static bool IsAllowed(string accountNumber, TradeKind kind, bool isFixedAsset)
     {
-        var roots = kind == PurchaseKind.Services ? Services : isFixedAsset ? FixedAssets : Goods;
+        var roots = kind == TradeKind.Services ? Services : isFixedAsset ? FixedAssets : Goods;
         return roots.Any(r => accountNumber.StartsWith(r, StringComparison.Ordinal));
     }
 
@@ -25,11 +25,35 @@ public static class PurchaseDebitAccounts
     /// The kind of a voucher saved before the kind existed: services when every line is a services account,
     /// goods otherwise (owner decision 2026-12-09).
     /// </summary>
-    public static PurchaseKind Infer(IEnumerable<string> debitAccountNumbers)
+    public static TradeKind Infer(IEnumerable<string> debitAccountNumbers)
     {
         var numbers = debitAccountNumbers.ToList();
-        return numbers.Count > 0 && numbers.All(n => IsAllowed(n, PurchaseKind.Services, false))
-            ? PurchaseKind.Services
-            : PurchaseKind.Goods;
+        return numbers.Count > 0 && numbers.All(n => IsAllowed(n, TradeKind.Services, false))
+            ? TradeKind.Services
+            : TradeKind.Goods;
+    }
+}
+
+/// <summary>
+/// Credit (revenue) accounts a sales invoice line may use (owner decisions 2026-12-09): goods sell on 5111/5112,
+/// services on 5113, and 5118 (other revenue) fits both. 5114 and 5117 are left out. Matched by number prefix.
+/// </summary>
+public static class SalesCreditAccounts
+{
+    private static readonly string[] Goods = ["5111", "5112", "5118"];
+
+    private static readonly string[] Services = ["5113", "5118"];
+
+    public static bool IsAllowed(string accountNumber, TradeKind kind)
+    {
+        var roots = kind == TradeKind.Services ? Services : Goods;
+        return roots.Any(r => accountNumber.StartsWith(r, StringComparison.Ordinal));
+    }
+
+    /// <summary>The kind of an invoice saved before the kind existed: services when every line is 5113, goods otherwise.</summary>
+    public static TradeKind Infer(IEnumerable<string> creditAccountNumbers)
+    {
+        var numbers = creditAccountNumbers.ToList();
+        return numbers.Count > 0 && numbers.All(n => n.StartsWith("5113", StringComparison.Ordinal)) ? TradeKind.Services : TradeKind.Goods;
     }
 }

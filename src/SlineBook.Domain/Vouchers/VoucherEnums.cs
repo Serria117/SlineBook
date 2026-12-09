@@ -49,13 +49,13 @@ public enum VoucherType
     ProfitCarryForward = 15,
 }
 
-/// <summary>What a purchase voucher buys (owner decision 2026-12-09). Decides the debit accounts it may use.</summary>
-public enum PurchaseKind
+/// <summary>What an invoice or purchase voucher trades (owner decisions 2026-12-09): decides the accounts its lines may use.</summary>
+public enum TradeKind
 {
-    /// <summary>Mua hàng hóa (kho, nguyên vật liệu, công cụ; tài sản cố định khi tick).</summary>
+    /// <summary>Mua hoặc bán hàng hóa (mua: kho, nguyên vật liệu, công cụ; tài sản cố định khi tick).</summary>
     Goods = 1,
 
-    /// <summary>Mua dịch vụ, chi phí.</summary>
+    /// <summary>Mua dịch vụ, chi phí hoặc bán dịch vụ.</summary>
     Services = 2,
 }
 

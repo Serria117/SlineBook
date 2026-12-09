@@ -13,6 +13,8 @@ public static class InvoiceTexts
     public const string PurchaseKindLabel = "Loại chứng từ";
     public const string PurchaseKindGoods = "Mua hàng hóa";
     public const string PurchaseKindServices = "Mua dịch vụ";
+    public const string SalesKindGoods = "Bán hàng hóa";
+    public const string SalesKindServices = "Bán dịch vụ";
     public const string ReasonDiscount = "Chiết khấu thương mại";
     public const string ReasonReturn = "Hàng bán / hàng mua bị trả lại";
     public const string ReasonAllowance = "Giảm giá";

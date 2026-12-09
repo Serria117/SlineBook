@@ -19,10 +19,10 @@
             <div class="sb-subtitle">@string.Format("{0} chứng từ", SbFormat.Count(_total))</div>
         </div>
         <SbToolbar>
-            @if (Type == VoucherType.PurchaseInvoice)
+            @if (HasTradeKind)
             {
                 <SbSplitButton Text="@VoucherPageTexts.Add" Primary="true" Disabled="@(!_canCreate)" MenuTitle="@InvoiceTexts.PurchaseKindLabel"
-                               OnClick="() => OpenNewDialog(PurchaseKind.Goods)" Items="PurchaseKindMenu" OnItemSelected="OnPurchaseKindChosen" />
+                               OnClick="() => OpenNewDialog(TradeKind.Goods)" Items="PurchaseKindMenu" OnItemSelected="OnPurchaseKindChosen" />
             }
             else
             {
@@ -39,12 +39,12 @@
             <option value="@VoucherStatus.Draft">@VoucherPageTexts.Draft</option>
             <option value="@VoucherStatus.Posted">@VoucherPageTexts.Posted</option>
         </select>
-        @if (Type == VoucherType.PurchaseInvoice)
+        @if (HasTradeKind)
         {
             <select class="sb-input" aria-label="@InvoiceTexts.PurchaseKindLabel" @onchange="OnPurchaseKindAsync">
                 <option value="">@InvoiceTexts.PurchaseKindAll</option>
-                <option value="@PurchaseKind.Goods">@InvoiceTexts.PurchaseKindGoods</option>
-                <option value="@PurchaseKind.Services">@InvoiceTexts.PurchaseKindServices</option>
+                <option value="@TradeKind.Goods">@KindGoodsText</option>
+                <option value="@TradeKind.Services">@KindServicesText</option>
             </select>
         }
     </div>
@@ -72,7 +72,7 @@
                         <th style="width:200px">@VoucherPageTexts.Partner</th>
                         <th>@VoucherPageTexts.Description</th>
                         <th style="width:150px" class="num">@VoucherPageTexts.Amount</th>
-                        @if (Type == VoucherType.PurchaseInvoice)
+                        @if (HasTradeKind)
                         {
                             <th style="width:130px">@InvoiceTexts.PurchaseKindColumn</th>
                         }
@@ -88,9 +88,9 @@
                             <td>@item.PartnerName</td>
                             <td>@item.Description</td>
                             <td class="num">@SbFormat.Number(item.TotalAmount, 0)</td>
-                            @if (Type == VoucherType.PurchaseInvoice)
+                            @if (HasTradeKind)
                             {
-                                <td>@(item.PurchaseKind == PurchaseKind.Services ? InvoiceTexts.PurchaseKindServices : InvoiceTexts.PurchaseKindGoods)</td>
+                                <td>@(item.TradeKind == TradeKind.Services ? KindServicesText : KindGoodsText)</td>
                             }
                             <td><span class="sb-badge @(item.Status == VoucherStatus.Posted ? "sb-badge-success" : "sb-badge-muted")">@(item.Status == VoucherStatus.Posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span></td>
                         </tr>
@@ -104,7 +104,7 @@
 <SbDialog @bind-IsOpen="_formOpen" Title="@(_formVoucherId is null ? VoucherPageTexts.NewTitle : _formNumber)" Width="@FormWidth" Dismissible="false">
     @if (IsInvoiceType)
     {
-        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialPurchaseKind="_newKind" OnClose="CloseFormAsync" />
+        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialKind="_newKind" OnClose="CloseFormAsync" />
     }
     else if (Type is VoucherType.General or VoucherType.Offset)
     {
@@ -121,7 +121,7 @@
     private int _total;
     private string _search = string.Empty;
     private VoucherStatus? _status;
-    private PurchaseKind? _purchaseKind;
+    private TradeKind? _purchaseKind;
     private string? _error;
     private bool _loading = true, _canCreate, _formOpen;
     private int _formKey;
@@ -160,18 +160,24 @@
         }
     }
 
-    private static readonly IReadOnlyList<SbSplitItem> PurchaseKindMenu =
+    private bool HasTradeKind => Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice;
+
+    private string KindGoodsText => Type == VoucherType.SalesInvoice ? InvoiceTexts.SalesKindGoods : InvoiceTexts.PurchaseKindGoods;
+
+    private string KindServicesText => Type == VoucherType.SalesInvoice ? InvoiceTexts.SalesKindServices : InvoiceTexts.PurchaseKindServices;
+
+    private IReadOnlyList<SbSplitItem> PurchaseKindMenu =>
     [
-        new(nameof(PurchaseKind.Goods), InvoiceTexts.PurchaseKindGoods),
-        new(nameof(PurchaseKind.Services), InvoiceTexts.PurchaseKindServices),
+        new(nameof(TradeKind.Goods), KindGoodsText),
+        new(nameof(TradeKind.Services), KindServicesText),
     ];
 
-    private PurchaseKind _newKind = PurchaseKind.Goods;
+    private TradeKind _newKind = TradeKind.Goods;
 
     private void OnPurchaseKindChosen(string key) =>
-        OpenNewDialog(Enum.TryParse<PurchaseKind>(key, out var kind) ? kind : PurchaseKind.Goods);
+        OpenNewDialog(Enum.TryParse<TradeKind>(key, out var kind) ? kind : TradeKind.Goods);
 
-    private void OpenNewDialog(PurchaseKind kind = PurchaseKind.Goods)
+    private void OpenNewDialog(TradeKind kind = TradeKind.Goods)
     {
         if (_canCreate)
         {
@@ -194,7 +200,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        var result = await ListHandler.HandleAsync(new ListVouchersQuery(new VoucherListFilter([Type], _status, Search: _search, PurchaseKind: _purchaseKind), 0, 200));
+        var result = await ListHandler.HandleAsync(new ListVouchersQuery(new VoucherListFilter([Type], _status, Search: _search, TradeKind: _purchaseKind), 0, 200));
         _loading = false;
         if (result.IsFailure)
         {
@@ -221,7 +227,7 @@
 
     private Task OnPurchaseKindAsync(ChangeEventArgs e)
     {
-        _purchaseKind = Enum.TryParse<PurchaseKind>(e.Value?.ToString(), out var kind) ? kind : null;
+        _purchaseKind = Enum.TryParse<TradeKind>(e.Value?.ToString(), out var kind) ? kind : null;
         return LoadAsync();
     }
 

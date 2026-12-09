@@ -45,7 +45,7 @@ public sealed record SaveInvoiceCommand(
     decimal PaymentAmount = 0m,
     bool IsFixedAsset = false,
     uint RowVersion = 0,
-    PurchaseKind? PurchaseKind = null);
+    TradeKind? TradeKind = null);
 
 public sealed class SaveInvoiceHandler(
     IDatasetDbContextFactory dbFactory,
@@ -94,24 +94,25 @@ public sealed class SaveInvoiceHandler(
                 return accounts.Error!;
             }
 
-            var purchaseKind = command.PurchaseKind ?? PurchaseKind.Goods;
-            if (isPurchase && purchaseKind == PurchaseKind.Services && command.IsFixedAsset)
+            var purchaseKind = command.TradeKind ?? TradeKind.Goods;
+            if (isPurchase && purchaseKind == TradeKind.Services && command.IsFixedAsset)
             {
                 return new Error("invoice.services_fixed_asset", VoucherTexts.InvoiceServicesFixedAsset);
             }
 
-            if (isPurchase)
             {
                 var lineAccountIds = command.Lines.Select(l => l.AccountId).Distinct().ToList();
                 var numbers = await db.Accounts.AsNoTracking().Where(a => lineAccountIds.Contains(a.Id))
                     .ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
                 for (var i = 0; i < command.Lines.Count; i++)
                 {
-                    if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !PurchaseDebitAccounts.IsAllowed(number, purchaseKind, command.IsFixedAsset))
+                    if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !(isPurchase
+                            ? PurchaseDebitAccounts.IsAllowed(number, purchaseKind, command.IsFixedAsset)
+                            : SalesCreditAccounts.IsAllowed(number, purchaseKind)))
                     {
                         return new Error(
-                            "invoice.debit_account_not_allowed",
-                            string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceDebitAccountNotAllowed, i + 1, number, KindLabel(purchaseKind, command.IsFixedAsset)));
+                            "invoice.account_not_allowed",
+                            string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceAccountNotAllowed, i + 1, number, KindLabel(isPurchase, purchaseKind, command.IsFixedAsset)));
                     }
                 }
             }
@@ -132,7 +133,7 @@ public sealed class SaveInvoiceHandler(
                 command.PaymentMethod,
                 command.PaymentMethod == PaymentMethod.Bank ? command.BankAccountId : null,
                 command.PaymentMethod == PaymentMethod.None ? 0m : command.PaymentAmount,
-                PurchaseKind: isPurchase ? purchaseKind : null);
+                TradeKind: purchaseKind);
 
             var save = new SaveVoucherCommand(command.Id, command.Type, command.Number, header, built.Value, command.RowVersion, vatLines);
             var staged = await SaveVoucherHandler.StageAsync(db, save, session.User?.UserName, clock.Now, cancellationToken);
@@ -183,8 +184,9 @@ public sealed class SaveInvoiceHandler(
         }
     }
 
-    private static string KindLabel(PurchaseKind kind, bool isFixedAsset) =>
-        kind == PurchaseKind.Services ? " mua dịch vụ" : isFixedAsset ? " mua tài sản cố định" : " mua hàng hóa";
+    private static string KindLabel(bool isPurchase, TradeKind kind, bool isFixedAsset) => isPurchase
+        ? kind == TradeKind.Services ? "mua dịch vụ" : isFixedAsset ? "mua tài sản cố định" : "mua hàng hóa"
+        : kind == TradeKind.Services ? "bán dịch vụ" : "bán hàng hóa";
 
     /// <summary>
     /// A supplier invoice may be split over several vouchers (e.g. goods and services), so a repeated invoice is only a

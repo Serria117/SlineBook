@@ -1562,11 +1562,6 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("date")
                         .HasColumnName("posting_date");
 
-                    b.Property<string>("PurchaseKind")
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("purchase_kind");
-
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1589,6 +1584,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasPrecision(20, 2)
                         .HasColumnType("numeric(20,2)")
                         .HasColumnName("total_amount");
+
+                    b.Property<string>("TradeKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("trade_kind");
 
                     b.Property<string>("Type")
                         .IsRequired()
