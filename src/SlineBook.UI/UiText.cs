@@ -340,6 +340,8 @@ public static class UiText
     public const string ComboEmpty = "Không tìm thấy kết quả phù hợp";
     public const string ComboHintKeys = "↑↓ chọn dòng · Enter/Tab xác nhận";
     public const string ComboHintAccent = "Tìm không dấu";
+    public const string ComboCreateNew = "Thêm mới";
+    public const string QuickCreatePartnerTitle = "Thêm đối tượng";
     public const string ComboClear = "Xóa";
     public const string ComboOpen = "Mở danh sách";
     public const string ComboNonLeafBadge = "TK tổng hợp";

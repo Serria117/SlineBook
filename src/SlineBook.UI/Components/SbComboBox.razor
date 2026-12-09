@@ -84,6 +84,15 @@
                 </div>
             }
 
+            @if (CanCreateNew)
+            {
+                <div class="sb-combo-create" role="button"
+                     @onmousedown:preventDefault="true" @onclick="CreateNewAsync">
+                    <span>+ @(CreateLabel ?? UiText.ComboCreateNew)</span>
+                    <span class="sb-combo-meta">Insert</span>
+                </div>
+            }
+
             <div class="sb-combo-foot">
                 <span>@UiText.ComboHintKeys</span>
                 <span>@UiText.ComboHintAccent</span>
@@ -131,6 +140,33 @@
     [Parameter] public int MaxLength { get; set; } = 200;
 
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// When set, the popup ends with a "+ Thêm mới" row (or the Insert key). The argument is the text typed so far, or
+    /// empty. The caller opens its create dialog and, once saved, refreshes <see cref="Items"/> and sets the value.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnCreateNew { get; set; }
+
+    [Parameter] public string? CreateLabel { get; set; }
+
+    /// <summary>False hides the create row, e.g. when the user lacks the permission to create the item.</summary>
+    [Parameter] public bool AllowCreate { get; set; } = true;
+
+    private bool CanCreateNew => AllowCreate && OnCreateNew.HasDelegate;
+
+    private async Task CreateNewAsync()
+    {
+        if (Disabled || !CanCreateNew)
+        {
+            return;
+        }
+
+        var typed = _filtering ? _text.Trim() : string.Empty;
+        _filtering = false;
+        _text = ResolveDisplayText(Value);
+        await ClosePopupAsync();
+        await OnCreateNew.InvokeAsync(typed);
+    }
 
     protected override void OnParametersSet()
     {
@@ -436,9 +472,20 @@
                 {
                     await SelectAsync(_filtered[_highlightIndex], refocus: true);
                 }
+                else if (_open && _filtered.Count == 0 && CanCreateNew)
+                {
+                    await CreateNewAsync();
+                }
                 else if (!_open)
                 {
                     OpenPopup(filter: false);
+                }
+                break;
+
+            case "Insert":
+                if (_open && CanCreateNew)
+                {
+                    await CreateNewAsync();
                 }
                 break;
 

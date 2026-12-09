@@ -1,0 +1,51 @@
+@* Modal "Thêm đối tượng" opened from a partner combobox of another form. Saving returns the new partner so the
+   caller can add it to its list and select it; closing without saving changes nothing. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Partners
+@using SlineBook.Domain.Partners
+@inject IQueryHandler<GetPartnerQuery, Result<PartnerDetailDto>> GetPartner
+
+<SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@UiText.QuickCreatePartnerTitle" Width="1160px" Dismissible="false">
+    <PartnerForm Role="Role" InitialName="@InitialName" IsDialog="true" QuickCreate="true"
+                 OnSaved="OnSavedAsync" OnClose="CloseAsync" />
+</SbDialog>
+
+@code {
+    private OpeningPartnerOption? _created;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Role ticked on the new partner (supplier on a purchase, customer on a sale).</summary>
+    [Parameter] public PartnerRoleType Role { get; set; } = PartnerRoleType.Customer;
+
+    /// <summary>Text typed in the combobox, used as the partner name.</summary>
+    [Parameter] public string? InitialName { get; set; }
+
+    /// <summary>Raised after the dialog closes when a partner was saved.</summary>
+    [Parameter] public EventCallback<OpeningPartnerOption> OnCreated { get; set; }
+
+    private Task SetOpenAsync(bool open) => open ? IsOpenChanged.InvokeAsync(true) : CloseAsync();
+
+    private async Task OnSavedAsync(SavedPartner saved)
+    {
+        var detail = await GetPartner.HandleAsync(new GetPartnerQuery(saved.Id));
+        _created = detail.IsSuccess
+            ? new OpeningPartnerOption(saved.Id, saved.Code, detail.Value.Info.Name, detail.Value.Info.TaxCode)
+            : new OpeningPartnerOption(saved.Id, saved.Code, saved.Code);
+    }
+
+    private async Task CloseAsync()
+    {
+        var created = _created;
+        _created = null;
+        await IsOpenChanged.InvokeAsync(false);
+        if (created is not null)
+        {
+            await OnCreated.InvokeAsync(created);
+        }
+    }
+}

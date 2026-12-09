@@ -22,7 +22,10 @@
 
 <div class="sb-command-bar">
     <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(false)" />
-    <SbToolbarButton Text="@UiText.SaveAndNew" Tooltip="Ctrl+N" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(true)" />
+    @if (!QuickCreate)
+    {
+        <SbToolbarButton Text="@UiText.SaveAndNew" Tooltip="Ctrl+N" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(true)" />
+    }
     <SbToolbarButton Text="@UiText.Close" OnClick="CloseAsync" />
     <span class="sb-toolbar-spacer"></span>
     @if (_detail is not null)
@@ -325,6 +328,12 @@ else
 
     [Parameter] public bool IsDialog { get; set; }
 
+    /// <summary>Opened from a combobox of another form: no "save and new", and the dialog takes the shortcuts alone.</summary>
+    [Parameter] public bool QuickCreate { get; set; }
+
+    /// <summary>Name pre-filled on a new partner (the text typed in the combobox).</summary>
+    [Parameter] public string? InitialName { get; set; }
+
     [Parameter] public EventCallback OnClose { get; set; }
 
     [Parameter] public EventCallback<SavedPartner> OnSaved { get; set; }
@@ -438,7 +447,15 @@ else
     protected override async Task OnInitializedAsync()
     {
         _canSave = Authorizer.Require(PartnerId is null ? PermissionCodes.PartnerCreate : PermissionCodes.PartnerUpdate) is null;
-        Shortcuts.Pressed += OnShortcut;
+        if (QuickCreate)
+        {
+            Shortcuts.PushExclusive(OnShortcut);
+        }
+        else
+        {
+            Shortcuts.Pressed += OnShortcut;
+        }
+
         var lookups = await GetLookups.HandleAsync(new GetPartnerLookupsQuery());
         if (lookups.IsFailure)
         {
@@ -507,6 +524,11 @@ else
         _codeEdited = false;
         _kind = PartnerKind.Organization;
         _info = new InfoForm();
+        if (!string.IsNullOrWhiteSpace(InitialName))
+        {
+            _info.Name = InitialName.Trim();
+        }
+
         _roles.Clear();
         _order.Clear();
         _roles[Role] = new RoleForm();
@@ -830,10 +852,14 @@ else
     private Task OnShortcut(Shortcut shortcut) => shortcut switch
     {
         Shortcut.Save => InvokeAsync(() => SaveAsync(false)),
-        Shortcut.New => InvokeAsync(() => SaveAsync(true)),
+        Shortcut.New when !QuickCreate => InvokeAsync(() => SaveAsync(true)),
         Shortcut.Escape when IsDialog => InvokeAsync(CloseAsync),
         _ => Task.CompletedTask,
     };
 
-    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+    public void Dispose()
+    {
+        Shortcuts.Pressed -= OnShortcut;
+        Shortcuts.PopExclusive(OnShortcut);
+    }
 }

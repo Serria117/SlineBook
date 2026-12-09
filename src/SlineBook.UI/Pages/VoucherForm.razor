@@ -97,6 +97,7 @@
                             <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
                             <td>
                                 <SbComboBox Items="_partnerOptions" @bind-Value="line.PartnerText" @bind-Value:after="MarkDirty"
+                                OnCreateNew="@(n => OpenPartnerDialog(n, SlineBook.Domain.Partners.PartnerRoleType.Customer, v => line.PartnerText = v))" AllowCreate="CanCreatePartner"
                                             Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
                                             CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
                             </td>
@@ -167,6 +168,9 @@
     }
 </div>
 
+<PartnerQuickCreate IsOpen="_partnerDialogOpen" IsOpenChanged="v => _partnerDialogOpen = v"
+                    Role="_partnerDialogRole" InitialName="@_partnerDialogName" OnCreated="OnPartnerCreated" />
+
 @code {
     private OpeningOptions _options = new([], []);
     private IReadOnlyList<SbComboOption> _accountOptions = [], _partnerOptions = [];
@@ -213,6 +217,31 @@
 
     private OpeningPartnerOption? FindPartner(string text) =>
         _options.Partners.FirstOrDefault(p => PartnerLabel(p) == text || p.Code == text.Trim());
+
+    private bool _partnerDialogOpen;
+    private string? _partnerDialogName;
+    private SlineBook.Domain.Partners.PartnerRoleType _partnerDialogRole;
+    private Action<string>? _partnerDialogApply;
+    private bool? _canCreatePartner;
+
+    private bool CanCreatePartner => _canCreatePartner ??= Authorizer.Require(PermissionCodes.PartnerCreate) is null;
+
+    private void OpenPartnerDialog(string typed, SlineBook.Domain.Partners.PartnerRoleType role, Action<string> apply)
+    {
+        _partnerDialogName = typed;
+        _partnerDialogRole = role;
+        _partnerDialogApply = apply;
+        _partnerDialogOpen = true;
+    }
+
+    private void OnPartnerCreated(OpeningPartnerOption created)
+    {
+        _options = _options with { Partners = _options.Partners.Append(created).OrderBy(p => p.Code, StringComparer.Ordinal).ToList() };
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
+        _partnerDialogApply?.Invoke(PartnerLabel(created));
+        _partnerDialogApply = null;
+        MarkDirty();
+    }
 
     protected override async Task OnInitializedAsync()
     {

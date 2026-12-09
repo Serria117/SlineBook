@@ -50,11 +50,27 @@ public sealed class ShortcutService(IShellService shell, TabContext tab) : IDisp
             _ => Shortcut.Escape,
         };
 
+        if (_exclusive.Count > 0)
+        {
+            await _exclusive[^1].Invoke(shortcut);
+            return;
+        }
+
         if (Pressed is not null)
         {
             await Pressed.Invoke(shortcut);
         }
     }
+
+    private readonly List<Func<Shortcut, Task>> _exclusive = [];
+
+    /// <summary>
+    /// A dialog opened over a form takes the shortcuts alone while it is open, so Ctrl+S or Esc does not also
+    /// reach the form underneath. The newest dialog wins.
+    /// </summary>
+    public void PushExclusive(Func<Shortcut, Task> handler) => _exclusive.Add(handler);
+
+    public void PopExclusive(Func<Shortcut, Task> handler) => _exclusive.Remove(handler);
 
     public void Dispose() => _reference?.Dispose();
 }

@@ -390,6 +390,12 @@ a { color: var(--sb-accent); }
 .sb-combo-badge.tone-warning { background: var(--sb-warning-soft); color: var(--sb-warning); }
 .sb-combo-check { flex: 0 0 auto; color: var(--sb-accent); font-weight: 700; }
 .sb-combo-empty { padding: 18px 12px; text-align: center; color: var(--sb-text-muted); }
+.sb-combo-create {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-top: 1px solid var(--sb-border); cursor: pointer;
+  color: var(--sb-accent); font-weight: 600;
+}
+.sb-combo-create:hover { background: var(--sb-surface-alt); }
 .sb-combo-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 5px 10px; background: var(--sb-surface-alt); border-top: 1px solid var(--sb-border);
