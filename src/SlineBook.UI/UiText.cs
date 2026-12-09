@@ -199,6 +199,9 @@ public static class UiText
     public const string Address = "Địa chỉ (theo đăng ký thuế)";
     public const string Province = "Tỉnh/Thành phố";
     public const string Ward = "Phường/Xã";
+    public const string ProvincePlaceholder = "Tìm tỉnh/thành phố...";
+    public const string WardPlaceholder = "Tìm phường/xã...";
+    public const string CodeHeader = "Mã";
     public const string Email = "Email";
     public const string InvoiceEmail = "Email nhận hóa đơn";
     public const string Website = "Website";

@@ -98,13 +98,8 @@ else
                     <SbFormField Label="@UiText.Province" Hint="@(_lookups.Provinces.Count == 0 ? UiText.CatalogsNotLoaded : null)">
                         @if (_lookups.Provinces.Count > 0)
                         {
-                            <select @bind="_info.ProvinceCode" @bind:after="LoadWardsAsync">
-                                <option value="">@UiText.None</option>
-                                @foreach (var p in _lookups.Provinces)
-                                {
-                                    <option value="@p.Code">@p.Name</option>
-                                }
-                            </select>
+                            <SbComboBox Items="ProvinceOptions" Value="@_info.ProvinceCode" ValueChanged="OnProvinceChangedAsync"
+                                        Placeholder="@UiText.ProvincePlaceholder" CodeHeader="@UiText.CodeHeader" NameHeader="@UiText.Province" CodeWidth="60px" />
                         }
                         else
                         {
@@ -114,13 +109,8 @@ else
                     <SbFormField Label="@UiText.Ward">
                         @if (_wards.Count > 0)
                         {
-                            <select @bind="_info.WardCode">
-                                <option value="">@UiText.None</option>
-                                @foreach (var w in _wards)
-                                {
-                                    <option value="@w.Code">@w.Name</option>
-                                }
-                            </select>
+                            <SbComboBox Items="WardOptions" Value="@_info.WardCode" ValueChanged="OnWardChanged"
+                                        Placeholder="@UiText.WardPlaceholder" CodeHeader="@UiText.CodeHeader" NameHeader="@UiText.Ward" CodeWidth="80px" />
                         }
                         else
                         {
@@ -597,6 +587,46 @@ else
         _detail?.UsageCount > 0 ? string.Format(UiText.CheckCodeLocked, _detail.UsageCount)
         : PartnerId is null && !_codeEdited ? UiText.CodeAuto
         : null;
+
+    private IReadOnlyList<SbComboOption>? _provinceOptions;
+    private IReadOnlyList<SbComboOption> _wardOptions = [];
+    private List<LookupItem>? _wardOptionsFor;
+
+    private IReadOnlyList<SbComboOption> ProvinceOptions => _provinceOptions ??=
+        _lookups!.Provinces.Select(p => new SbComboOption(p.Code, p.Code, p.Name, displayText: p.Name)).ToList();
+
+    private IReadOnlyList<SbComboOption> WardOptions
+    {
+        get
+        {
+            if (!ReferenceEquals(_wardOptionsFor, _wards))
+            {
+                _wardOptionsFor = _wards;
+                _wardOptions = _wards.Select(w => new SbComboOption(w.Code, w.Code, w.Name, displayText: w.Name)).ToList();
+            }
+
+            return _wardOptions;
+        }
+    }
+
+    private async Task OnProvinceChangedAsync(string? value)
+    {
+        var code = _lookups!.Provinces.FirstOrDefault(p => string.Equals(p.Code, value?.Trim(), StringComparison.Ordinal))?.Code;
+        if (code != _info.ProvinceCode)
+        {
+            _info.ProvinceCode = code;
+            _info.WardCode = null;
+            await LoadWardsAsync();
+        }
+
+        MarkDirty();
+    }
+
+    private void OnWardChanged(string? value)
+    {
+        _info.WardCode = _wards.FirstOrDefault(w => string.Equals(w.Code, value?.Trim(), StringComparison.Ordinal))?.Code;
+        MarkDirty();
+    }
 
     private async Task LoadWardsAsync()
     {
