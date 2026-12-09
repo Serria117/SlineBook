@@ -345,6 +345,10 @@ public static class UiText
     public const string ComboHintAccent = "Tìm không dấu";
     public const string ComboCreateNew = "Thêm mới";
     public const string QuickCreatePartnerTitle = "Thêm đối tượng";
+    public const string QuickCreateItemTitle = "Thêm hàng hóa, vật tư";
+    public const string ItemCodeHeader = "Mã hàng";
+    public const string ItemNameHeader = "Tên hàng";
+    public const string ItemPlaceholder = "Tìm mã hàng...";
     public const string ComboClear = "Xóa";
     public const string ComboOpen = "Mở danh sách";
     public const string ComboNonLeafBadge = "TK tổng hợp";

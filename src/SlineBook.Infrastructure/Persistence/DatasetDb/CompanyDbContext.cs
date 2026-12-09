@@ -335,6 +335,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasKey(l => l.Id);
             b.Property(l => l.Id).ValueGeneratedNever();
             b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(10);
+            b.Property(l => l.ItemName).HasMaxLength(VoucherLine.ItemNameMaxLength);
             b.Property(l => l.Amount).HasPrecision(20, 2);
             b.Property(l => l.Description).HasMaxLength(VoucherLine.DescriptionMaxLength);
             b.HasOne<Account>().WithMany().HasForeignKey(l => l.DebitAccountId).OnDelete(DeleteBehavior.Restrict);

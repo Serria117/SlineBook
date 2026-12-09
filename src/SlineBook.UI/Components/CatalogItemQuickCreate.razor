@@ -1,0 +1,118 @@
+@* Modal "Thêm hàng hóa, vật tư" opened from the item combobox of a voucher line. Saving returns the new catalog item so
+   the caller can add it to its list and select it; closing without saving changes nothing. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@inject ICommandHandler<CreateCatalogItemCommand, Result<CatalogItemDto>> CreateHandler
+@inject ShortcutService Shortcuts
+@implements IDisposable
+
+<SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@UiText.QuickCreateItemTitle" Width="520px" Dismissible="false">
+    <ChildContent>
+        <div class="sb-form-grid">
+            <SbFormField Label="@UiText.Code" Required="true">
+                <input @bind="_code" @bind:event="oninput" maxlength="50" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Name" Required="true">
+                <input @bind="_name" @bind:event="oninput" maxlength="255" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Description">
+                <textarea @bind="_description" @bind:event="oninput" maxlength="1000"></textarea>
+            </SbFormField>
+            @if (_error is not null)
+            {
+                <div class="sb-field-error">@_error</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="CloseAsync">@UiText.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private string _code = string.Empty, _name = string.Empty, _description = string.Empty;
+    private string? _error;
+    private bool _saving, _wasOpen, _registered;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Catalog the item is added to (the "Vật tư, hàng hóa" catalog).</summary>
+    [Parameter] public string CatalogType { get; set; } = "items";
+
+    /// <summary>Text typed in the combobox, used as the name.</summary>
+    [Parameter] public string? InitialName { get; set; }
+
+    [Parameter] public EventCallback<CatalogItemDto> OnCreated { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _code = string.Empty;
+            _name = InitialName?.Trim() ?? string.Empty;
+            _description = string.Empty;
+            _error = null;
+        }
+
+        _wasOpen = IsOpen;
+        if (IsOpen && !_registered)
+        {
+            Shortcuts.PushExclusive(OnShortcut);
+            _registered = true;
+        }
+        else if (!IsOpen && _registered)
+        {
+            Shortcuts.PopExclusive(OnShortcut);
+            _registered = false;
+        }
+    }
+
+    private Task OnShortcut(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.Save => InvokeAsync(SaveAsync),
+        Shortcut.Escape => InvokeAsync(CloseAsync),
+        _ => Task.CompletedTask,
+    };
+
+    private Task SetOpenAsync(bool open) => open ? IsOpenChanged.InvokeAsync(true) : CloseAsync();
+
+    private Task CloseAsync() => IsOpenChanged.InvokeAsync(false);
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var result = await CreateHandler.HandleAsync(new CreateCatalogItemCommand(CatalogType, _code, _name, string.IsNullOrWhiteSpace(_description) ? null : _description));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            await IsOpenChanged.InvokeAsync(false);
+            await OnCreated.InvokeAsync(result.Value);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_registered)
+        {
+            Shortcuts.PopExclusive(OnShortcut);
+        }
+    }
+}

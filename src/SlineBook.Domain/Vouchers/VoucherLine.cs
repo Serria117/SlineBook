@@ -15,7 +15,8 @@ public sealed record VoucherLineInput(
     VoucherLineKind Kind = VoucherLineKind.Main,
     Guid? DebitBankAccountId = null,
     Guid? CreditBankAccountId = null,
-    int? VatLineNo = null);
+    int? VatLineNo = null,
+    string? ItemName = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -24,6 +25,7 @@ public sealed record VoucherLineInput(
 public sealed class VoucherLine : Entity
 {
     public const int DescriptionMaxLength = 500;
+    public const int ItemNameMaxLength = 255;
 
     private VoucherLine()
     {
@@ -45,6 +47,9 @@ public sealed class VoucherLine : Entity
     public Guid? PartnerId { get; private set; }
 
     public Guid? ItemId { get; private set; }
+
+    /// <summary>Name of the goods on this line: filled from the catalog item when picked, then free to edit; never written back to the catalog.</summary>
+    public string? ItemName { get; private set; }
 
     public Guid? CostItemId { get; private set; }
 
@@ -83,6 +88,12 @@ public sealed class VoucherLine : Entity
             throw new DomainException("voucher.line_kind_invalid", $"Dòng {lineNo}: loại dòng không hợp lệ.");
         }
 
+        var itemName = input.ItemName?.Trim();
+        if (itemName is { Length: > ItemNameMaxLength })
+        {
+            throw new DomainException("voucher.line_item_name_too_long", $"Dòng {lineNo}: tên hàng tối đa {ItemNameMaxLength} ký tự.");
+        }
+
         var description = input.Description?.Trim();
         if (description is { Length: > DescriptionMaxLength })
         {
@@ -99,6 +110,7 @@ public sealed class VoucherLine : Entity
             Amount = input.Amount,
             PartnerId = input.PartnerId,
             ItemId = input.ItemId,
+            ItemName = string.IsNullOrEmpty(itemName) ? null : itemName,
             CostItemId = input.CostItemId,
             DepartmentId = input.DepartmentId,
             DebitBankAccountId = input.DebitBankAccountId,
