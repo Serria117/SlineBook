@@ -254,3 +254,9 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - Một ngày khóa sổ cho mỗi dataset. Tiến ngày cần quyền `Period.Lock`; lùi hoặc bỏ khóa cần `Period.Unlock` và lý do.
 - Chặn khóa khi còn chứng từ lưu tạm đến ngày khóa hoặc sổ cái lệch Nợ/Có. Chỉ cảnh báo: thuế GTGT chưa bù trừ, TK loại 5 đến 9 còn số dư, 611, 62x, 631 còn số dư.
 - Mọi lần khóa, mở lưu vào `period_lock_change`.
+
+## ADR-052 · Bảng cân đối số phát sinh (2026-12-09, D6)
+
+- Sáu cột đầu kỳ, phát sinh, cuối kỳ (Nợ/Có) cho khoảng ngày bất kỳ. TK cha cộng từ TK con; tổng cộng chỉ cộng cấp 1.
+- Checkbox "Hiển thị số dư 2 bên" (mặc định bật): TK lưỡng tính tách dư Nợ và dư Có theo từng đối tượng; tắt thì bù trừ.
+- Bút toán số dư đầu kỳ luôn nằm ở cột đầu kỳ, cả trên sổ chi tiết tài khoản.

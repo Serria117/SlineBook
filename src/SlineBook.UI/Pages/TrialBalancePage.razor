@@ -1,0 +1,227 @@
+@* Trial balance ("bảng cân đối số phát sinh") for any date range, with drill-down, Excel and print (ADR-052). *@
+@using Microsoft.JSInterop
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Reports
+@inject IQueryHandler<GetTrialBalanceQuery, Result<TrialBalance>> GetBalance
+@inject IDatasetContext Dataset
+@inject IReportExcel Excel
+@inject IShellService Shell
+@inject IJSRuntime Js
+
+<div class="sb-page sb-page-fit">
+    <div class="sb-page-header">
+        <div>
+            <h1>@TrialBalancePageTexts.Title</h1>
+            <div class="sb-subtitle">@TrialBalancePageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" Primary="true" OnClick="LoadAsync" />
+            <SbToolbarButton Text="@ReportPageTexts.ExportExcel" Disabled="@(Visible.Count == 0)" OnClick="ExportAsync" />
+            <SbToolbarButton Text="@ReportPageTexts.Print" Disabled="@(Visible.Count == 0)" OnClick="OpenPrint" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@TrialBalancePageTexts.From">
+            <SbDateInput Value="_from" ValueChanged="OnFromChangedAsync" />
+        </SbFormField>
+        <SbFormField Label="@TrialBalancePageTexts.To">
+            <SbDateInput Value="_to" ValueChanged="OnToChangedAsync" />
+        </SbFormField>
+        <SbFormField Label="@TrialBalancePageTexts.Level">
+            <select class="sb-input" @bind="_level">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="99">@TrialBalancePageTexts.AllLevels</option>
+            </select>
+        </SbFormField>
+        <SbFormField Label=" ">
+            <label>
+                <input type="checkbox" @bind="_twoSided" @bind:after="LoadAsync" />
+                @TrialBalancePageTexts.TwoSided
+            </label>
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-field-error sb-pad">@_error</div>
+    }
+
+    @if (_data is not null)
+    {
+        @if (!_data.IsBalanced)
+        {
+            <div class="sb-field-error sb-pad">@TrialBalancePageTexts.Unbalanced</div>
+        }
+
+        @if (Visible.Count == 0)
+        {
+            <div class="sb-pad">@TrialBalancePageTexts.Empty</div>
+        }
+        else
+        {
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width:90px">@TrialBalancePageTexts.Number</th>
+                            <th rowspan="2">@TrialBalancePageTexts.Name</th>
+                            <th colspan="2">@TrialBalancePageTexts.Opening</th>
+                            <th colspan="2">@TrialBalancePageTexts.Period</th>
+                            <th colspan="2">@TrialBalancePageTexts.Closing</th>
+                        </tr>
+                        <tr>
+                            @for (var i = 0; i < 3; i++)
+                            {
+                                <th class="num" style="width:130px">@TrialBalancePageTexts.Debit</th>
+                                <th class="num" style="width:130px">@TrialBalancePageTexts.Credit</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Visible)
+                        {
+                            <tr class="@(r.Level == 1 ? "sb-strong" : null)">
+                                <td>
+                                    @if (r.HasChildren)
+                                    {
+                                        @r.Number
+                                    }
+                                    else
+                                    {
+                                        <a href="#" @onclick="() => OpenLedger(r)" @onclick:preventDefault>@r.Number</a>
+                                    }
+                                </td>
+                                <td>@r.Name</td>
+                                @foreach (var value in Values(r))
+                                {
+                                    <td class="num">@Amount(value)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="2">@TrialBalancePageTexts.Total</td>
+                            @foreach (var value in Values(_data.Total))
+                            {
+                                <td class="num">@SbFormat.Number(value, 0)</td>
+                            }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_printOpen" Title="@TrialBalancePageTexts.Title" Width="1100px">
+    <ChildContent>
+        <iframe @ref="_frame" srcdoc="@_document" style="width: 100%; height: 65vh; border: 1px solid var(--sb-border); background: #fff;"></iframe>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="() => _printOpen = false">@ReportPageTexts.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" @onclick="PrintAsync">@ReportPageTexts.Print</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private TrialBalance? _data;
+    private DateOnly? _from = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly? _to = DateOnly.FromDateTime(DateTime.Today);
+    private int _level = 99;
+    private bool _twoSided = true;
+    private bool _printOpen;
+    private string? _document;
+    private string? _error;
+    private ElementReference _frame;
+
+    private IReadOnlyList<TrialBalanceRow> Visible => _data?.Rows.Where(r => r.Level <= _level).ToList() ?? [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static decimal[] Values(TrialBalanceRow r) =>
+        [r.OpeningDebit, r.OpeningCredit, r.PeriodDebit, r.PeriodCredit, r.ClosingDebit, r.ClosingCredit];
+
+    private static string? Amount(decimal value) => value == 0m ? null : SbFormat.Number(value, 0);
+
+    private async Task OnFromChangedAsync(DateOnly? date)
+    {
+        _from = date;
+        await LoadAsync();
+    }
+
+    private async Task OnToChangedAsync(DateOnly? date)
+    {
+        _to = date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _data = null;
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await GetBalance.HandleAsync(new GetTrialBalanceQuery(from, to, _twoSided));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _data = result.Value;
+    }
+
+    private void OpenLedger(TrialBalanceRow row) =>
+        Shell.OpenTab(new TabRequest(
+            $"ledger:{row.Number}:{_from:yyyyMMdd}:{_to:yyyyMMdd}",
+            $"{LedgerPageTexts.Title} {row.Number}",
+            typeof(AccountLedgerPage),
+            new Dictionary<string, object?>
+            {
+                [nameof(AccountLedgerPage.AccountNumber)] = row.Number,
+                [nameof(AccountLedgerPage.From)] = _from,
+                [nameof(AccountLedgerPage.To)] = _to,
+            }));
+
+    private async Task ExportAsync()
+    {
+        if (_data is null || _from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var report = new ReportSheet(
+            "CDPS",
+            TrialBalancePageTexts.Title,
+            $"{Dataset.Session?.CompanyName} · {SbFormat.Date(from)} - {SbFormat.Date(to)}",
+            [
+                TrialBalancePageTexts.Number, TrialBalancePageTexts.Name,
+                "Đầu kỳ Nợ", "Đầu kỳ Có", "Phát sinh Nợ", "Phát sinh Có", "Cuối kỳ Nợ", "Cuối kỳ Có",
+            ],
+            Visible.Select(r => new object?[] { r.Number, r.Name }.Concat(Values(r).Cast<object?>()).ToArray()).ToList(),
+            [new object?[] { null, TrialBalancePageTexts.Total }.Concat(Values(_data.Total).Cast<object?>()).ToArray()]);
+        await Shell.SaveFileAsync($"can_doi_phat_sinh_{from:yyyyMMdd}_{to:yyyyMMdd}.xlsx", Excel.Write(report));
+    }
+
+    private void OpenPrint()
+    {
+        if (_data is null || _from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        _document = TrialBalanceDocument.Build(Dataset.Session?.CompanyName ?? string.Empty, Dataset.Session?.TaxCode, from, to, Visible, _data.Total);
+        _printOpen = true;
+    }
+
+    private async Task PrintAsync() => await Js.InvokeVoidAsync("sbPrintFrame", _frame);
+}

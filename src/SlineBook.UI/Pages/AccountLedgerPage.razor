@@ -100,6 +100,13 @@
     private DateOnly? _from = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private DateOnly? _to = DateOnly.FromDateTime(DateTime.Today);
 
+    /// <summary>Set when opened from the trial balance.</summary>
+    [Parameter] public string? AccountNumber { get; set; }
+
+    [Parameter] public DateOnly? From { get; set; }
+
+    [Parameter] public DateOnly? To { get; set; }
+
     private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
 
     private static string PartnerLabel(OpeningPartnerOption p) => $"{p.Code} – {p.Name}";
@@ -116,13 +123,22 @@
         _options = options.Value;
         _accountOptions = SbComboOptions.FromAccounts(_options);
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
+
+        _from = From ?? _from;
+        _to = To ?? _to;
+        if (AccountNumber is not null)
+        {
+            _accountText = AccountNumber;
+            await LoadAsync();
+        }
     }
 
     private async Task LoadAsync()
     {
         _error = null;
         _ledger = null;
-        var account = _options.Accounts.FirstOrDefault(a => AccountLabel(a) == _accountText || a.Number == _accountText.Trim());
+        var account = _options.Accounts.FirstOrDefault(a => AccountLabel(a) == _accountText || a.Number == _accountText.Trim())
+            ?? _options.AllAccounts?.FirstOrDefault(a => a.Number == AccountNumber && a.Number == _accountText.Trim());
         if (account is null || _from is null || _to is null)
         {
             return;

@@ -77,9 +77,9 @@ public sealed class GetAccountLedgerHandler(IDatasetDbContextFactory dbFactory, 
         }
 
         var all = await entries.OrderBy(e => e.PostingDate).ThenBy(e => e.Seq).ToListAsync(cancellationToken);
-        var before = all.Where(e => e.PostingDate < query.From).ToList();
+        var before = all.Where(e => e.IsOpening || e.PostingDate < query.From).ToList();
         var opening = before.Where(e => e.Side == LedgerSide.Debit).Sum(e => e.Amount) - before.Where(e => e.Side == LedgerSide.Credit).Sum(e => e.Amount);
-        var period = all.Where(e => e.PostingDate >= query.From).ToList();
+        var period = all.Where(e => !e.IsOpening && e.PostingDate >= query.From).ToList();
 
         var voucherIds = period.Select(e => e.VoucherId).Distinct().ToList();
         var vouchers = await db.Vouchers.AsNoTracking().Where(v => voucherIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, cancellationToken);

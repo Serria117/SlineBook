@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<CarryForwardProfitCommand, Result<SavedVoucher>>, CarryForwardProfitHandler>();
         services.AddTransient<IQueryHandler<GetPeriodLockQuery, Result<PeriodLockDto>>, GetPeriodLockHandler>();
         services.AddTransient<ICommandHandler<SetPeriodLockCommand, Result>, SetPeriodLockHandler>();
+        services.AddTransient<IQueryHandler<GetTrialBalanceQuery, Result<TrialBalance>>, GetTrialBalanceHandler>();
         services.AddTransient<ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>>, SaveAdjustmentHandler>();
         services.AddTransient<ICommandHandler<ApplyPaymentDiscountCommand, Result<SavedVoucher>>, ApplyPaymentDiscountHandler>();
         services.AddTransient<ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>, SaveInvoiceHandler>();

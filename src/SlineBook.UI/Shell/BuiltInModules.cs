@@ -319,6 +319,12 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuReports,
         };
+        yield return new ModuleDefinition("trial-balance", TrialBalancePageTexts.Title, "rep", UiText.GroupReportsSystem, typeof(TrialBalancePage), Permissions.VoucherView,
+            ["cân đối", "số phát sinh", "cđps"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuReports,
+        };
         yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
         {
             Order = order++,
