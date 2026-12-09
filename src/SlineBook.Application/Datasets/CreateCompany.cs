@@ -49,6 +49,6 @@ public sealed class CreateCompanyHandler(IMasterDbContextFactory dbFactory, ICur
         var company = new Company(command.Name, taxCode, command.Address);
         db.Companies.Add(company);
         await db.SaveChangesAsync(cancellationToken);
-        return Result.Success(new CompanyOption(company.Id, company.Name, company.TaxCode));
+        return Result.Success(new CompanyOption(company.Id, company.Name, company.TaxCode, company.Address, 0));
     }
 }

@@ -8,6 +8,7 @@ public static class VoucherTexts
     public const string InvoicePartnerRequired = "Hóa đơn phải chọn đối tượng (nhà cung cấp hoặc khách hàng).";
     public const string InvoiceTypeInvalid = "Chỉ lập hóa đơn mua hoặc hóa đơn bán.";
     public const string InvoiceNoLines = "Hóa đơn chưa có dòng hàng hóa, dịch vụ.";
+    public const string InvoiceDebitAccountNotAllowed = "Dòng {0}: tài khoản {1} không dùng được cho hóa đơn mua hàng{2}.";
     public const string InvoiceLineInvalid = "Dòng {0}: chưa chọn tài khoản hoặc số tiền không hợp lệ.";
     public const string VatDirectionMismatch = "Dòng thuế {0}: loại thuế không khớp loại hóa đơn.";
     public const string VatGoodsMismatch = "Tổng tiền hàng của các dòng thuế ({0:N0}) phải bằng tổng tiền hàng của hóa đơn ({1:N0}).";

@@ -4,6 +4,7 @@ using SlineBook.Application.Common;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Domain.Master;
+using SlineBook.Domain.Policies;
 
 namespace SlineBook.Application.Datasets;
 
@@ -15,7 +16,9 @@ public sealed record DatasetSummary(
     DateOnly AccountingStartDate,
     int FiscalYearStartMonth,
     DatasetStatus Status,
-    DateTimeOffset LastChangedAt);
+    DateTimeOffset LastChangedAt,
+    BusinessSector Sectors = BusinessSector.Trade,
+    VatMethod VatMethod = VatMethod.Deduction);
 
 public sealed record CompanyDatasets(Guid CompanyId, string CompanyName, string? TaxCode, IReadOnlyList<DatasetSummary> Datasets);
 
@@ -68,14 +71,21 @@ public sealed class ListDatasetsHandler(IMasterDbContextFactory dbFactory, ICurr
                     r.Dataset.AccountingStartDate,
                     r.Dataset.FiscalYearStartMonth,
                     r.Dataset.Status,
-                    r.Dataset.UpdatedAt ?? r.Dataset.CreatedAt)).ToList()))
+                    r.Dataset.UpdatedAt ?? r.Dataset.CreatedAt,
+                    r.Dataset.Sectors,
+                    r.Dataset.VatMethod)).ToList()))
             .ToList();
 
         return Result.Success(result);
     }
 }
 
-public sealed record CompanyOption(Guid Id, string Name, string? TaxCode);
+public sealed record CompanyOption(
+    Guid Id,
+    string Name,
+    string? TaxCode,
+    string? Address = null,
+    int DatasetCount = 0);
 
 public sealed record ListCompaniesQuery;
 
@@ -106,7 +116,17 @@ public sealed class ListCompaniesHandler(IMasterDbContextFactory dbFactory, ICur
 
         IReadOnlyList<CompanyOption> companies = await companiesQuery
             .OrderBy(c => c.Name)
-            .Select(c => new CompanyOption(c.Id, c.Name, c.TaxCode))
+            .Select(c => new CompanyOption(
+                c.Id,
+                c.Name,
+                c.TaxCode,
+                c.Address,
+                user.IsSystemAdmin
+                    ? db.Datasets.Count(d => d.CompanyId == c.Id && d.Status != DatasetStatus.Archived)
+                    : db.Datasets.Count(d =>
+                        d.CompanyId == c.Id
+                        && d.Status != DatasetStatus.Archived
+                        && db.UserDatasetRoles.Any(r => r.UserId == user.Id && r.DatasetId == d.Id))))
             .ToListAsync(cancellationToken);
         return Result.Success(companies);
     }

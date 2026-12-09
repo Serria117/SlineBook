@@ -125,7 +125,7 @@
                     {
                         <tr>
                             <td>
-                                <SbComboBox Items="_accountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
+                                <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
                                             Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
                                             CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                             </td>
@@ -281,6 +281,24 @@
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
 
+    private IReadOnlyList<SbComboOption>? _purchaseGoodsOptions, _purchaseFixedAssetOptions;
+
+    /// <summary>Purchase invoice lines offer only the debit accounts that fit buying (owner decision 2026-12-09).</summary>
+    private IReadOnlyList<SbComboOption> LineAccountOptions
+    {
+        get
+        {
+            if (!IsPurchase || IsAdjustment)
+            {
+                return _accountOptions;
+            }
+
+            return _isFixedAsset
+                ? _purchaseFixedAssetOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, true))
+                : _purchaseGoodsOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, false));
+        }
+    }
+
     private bool IsAdjustment => Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment;
 
     private string AccountHeader => (IsPurchase, IsAdjustment) switch
@@ -350,6 +368,7 @@
 
         _options = options.Value;
         _accountOptions = SbComboOptions.FromAccounts(_options);
+        _purchaseGoodsOptions = _purchaseFixedAssetOptions = null;
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _banks = banks.Value;
         if (IsAdjustment)

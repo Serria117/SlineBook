@@ -93,6 +93,22 @@ public sealed class SaveInvoiceHandler(
                 return accounts.Error!;
             }
 
+            if (isPurchase)
+            {
+                var lineAccountIds = command.Lines.Select(l => l.AccountId).Distinct().ToList();
+                var numbers = await db.Accounts.AsNoTracking().Where(a => lineAccountIds.Contains(a.Id))
+                    .ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
+                for (var i = 0; i < command.Lines.Count; i++)
+                {
+                    if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !PurchaseDebitAccounts.IsAllowed(number, command.IsFixedAsset))
+                    {
+                        return new Error(
+                            "invoice.debit_account_not_allowed",
+                            string.Format(CultureInfo.GetCultureInfo("vi-VN"), VoucherTexts.InvoiceDebitAccountNotAllowed, i + 1, number, command.IsFixedAsset ? " mua tài sản cố định" : string.Empty));
+                    }
+                }
+            }
+
             var vatLines = await PrepareVatLinesAsync(db, command, cancellationToken);
             var built = InvoiceLines.Build(command, vatLines, accounts.Value);
             if (built.IsFailure)
