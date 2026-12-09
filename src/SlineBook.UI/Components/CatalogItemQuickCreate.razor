@@ -7,7 +7,7 @@
 @inject ShortcutService Shortcuts
 @implements IDisposable
 
-<SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@UiText.QuickCreateItemTitle" Width="520px" Dismissible="false">
+<SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@Title" Width="520px" Dismissible="false">
     <ChildContent>
         <div class="sb-form-grid">
             <SbFormField Label="@UiText.Code" Required="true">
@@ -42,6 +42,8 @@
 
     /// <summary>Catalog the item is added to (the "Vật tư, hàng hóa" catalog).</summary>
     [Parameter] public string CatalogType { get; set; } = "items";
+
+    [Parameter] public string Title { get; set; } = UiText.QuickCreateItemTitle;
 
     /// <summary>Text typed in the combobox, used as the name.</summary>
     [Parameter] public string? InitialName { get; set; }

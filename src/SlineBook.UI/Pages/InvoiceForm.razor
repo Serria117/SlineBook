@@ -10,6 +10,7 @@
 @using SlineBook.Application.Partners
 @using SlineBook.Application.Security
 @using SlineBook.Application.Vouchers
+@using SlineBook.Domain.Catalogs
 @using SlineBook.Domain.Vouchers
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
 @inject IQueryHandler<GetVoucherQuery, Result<VoucherDto>> GetVoucher
@@ -25,7 +26,7 @@
 @inject ICommandHandler<DeleteVoucherCommand, Result> DeleteHandler
 @inject Authorizer Authorizer
 @inject IShellService Shell
-@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListItems
+@inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
 @inject ToastService Toasts
 @inject ShortcutService Shortcuts
 @inject TabContext Tab
@@ -146,7 +147,10 @@
                         @if (HasTradeKind)
                         {
                             <th style="width:150px">@UiText.ItemCodeHeader</th>
-                            <th style="width:240px">@UiText.ItemNameHeader</th>
+                            <th style="width:220px">@UiText.ItemNameHeader</th>
+                            <th style="width:80px">@ItemPageTexts.Unit</th>
+                            <th style="width:110px" class="num">@ItemPageTexts.Quantity</th>
+                            <th style="width:140px" class="num">@ItemPageTexts.UnitPrice</th>
                         }
                         <th style="width:320px">@AccountHeader</th>
                         <th>@VoucherPageTexts.Description</th>
@@ -167,6 +171,9 @@
                                                 OnCreateNew="@(n => OpenItemDialog(n, line))" AllowCreate="CanCreateItem" />
                                 </td>
                                 <td><input class="sb-input" @bind="line.ItemName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="255" disabled="@(!CanEdit)" /></td>
+                                <td><input class="sb-input" @bind="line.UnitName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="50" disabled="@(!CanEdit)" /></td>
+                                <td class="num"><SbNumberInput Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                <td class="num"><SbNumberInput Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
                             }
                             <td>
                                 <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
@@ -181,7 +188,7 @@
                 </tbody>
                 <tfoot>
                     <tr class="sb-strong">
-                        <td colspan="@(HasTradeKind ? 4 : 2)">@InvoiceTexts.GoodsTotal</td>
+                        <td colspan="@(HasTradeKind ? 7 : 2)">@InvoiceTexts.GoodsTotal</td>
                         <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
                         <td></td>
                     </tr>
@@ -190,6 +197,10 @@
         </div>
         <div class="sb-actions sb-pad">
             <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="AddLine">@VoucherPageTexts.AddLine</button>
+            @if (HasTradeKind)
+            {
+                <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="BuildVatRowsFromItems">@ItemPageTexts.BuildVatRows</button>
+            }
         </div>
 
         <VatLinesEditor Rows="_vatRows" Direction="@(IsPurchase ? VatDirection.Input : VatDirection.Output)"
@@ -287,8 +298,8 @@
     <div class="sb-dialog-actions">@actions</div>
 </div>
 
-<CatalogItemQuickCreate IsOpen="_itemDialogOpen" IsOpenChanged="v => _itemDialogOpen = v"
-                        InitialName="@_itemDialogName" OnCreated="OnItemCreated" />
+<ItemDialog IsOpen="_itemDialogOpen" IsOpenChanged="v => _itemDialogOpen = v"
+            InitialName="@_itemDialogName" Kinds="ItemKinds" OnSaved="OnItemCreated" />
 
 <PartnerQuickCreate IsOpen="_partnerDialogOpen" IsOpenChanged="v => _partnerDialogOpen = v"
                     Role="_partnerDialogRole" InitialName="@_partnerDialogName" OnCreated="OnPartnerCreated" />
@@ -340,6 +351,12 @@
         public string Description { get; set; } = string.Empty;
 
         public decimal? Amount { get; set; }
+
+        public decimal? Quantity { get; set; }
+
+        public decimal? UnitPrice { get; set; }
+
+        public string UnitName { get; set; } = string.Empty;
     }
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
@@ -394,8 +411,7 @@
         }
     }
 
-    private IReadOnlyList<SbComboOption> _itemOptions = [];
-    private Dictionary<Guid, CatalogItemDto> _itemsById = [];
+    private Dictionary<Guid, ItemDto> _itemsById = [];
     private bool _itemDialogOpen;
     private string? _itemDialogName;
     private LineRow? _itemDialogLine;
@@ -403,18 +419,45 @@
 
     private bool CanCreateItem => _canCreateItem ??= Authorizer.Require(PermissionCodes.CatalogManage) is null;
 
-    private void RebuildItemOptions() =>
-        _itemOptions = _itemsById.Values.Where(i => i.IsActive).OrderBy(i => i.Code, StringComparer.OrdinalIgnoreCase)
+    /// <summary>Kinds of item that fit the voucher: goods purchase and sales differ, services vouchers use services.</summary>
+    private IReadOnlyList<ItemKind> ItemKinds => Item.KindsFor(IsPurchase, _purchaseKind);
+
+    private IReadOnlyList<SbComboOption> _itemOptionsCache = [];
+    private IReadOnlyList<ItemKind>? _itemOptionsKinds;
+
+    private IReadOnlyList<SbComboOption> _itemOptions
+    {
+        get
+        {
+            var kinds = ItemKinds;
+            if (_itemOptionsKinds is null || !_itemOptionsKinds.SequenceEqual(kinds))
+            {
+                RebuildItemOptions();
+            }
+
+            return _itemOptionsCache;
+        }
+    }
+
+    private void RebuildItemOptions()
+    {
+        var kinds = ItemKinds;
+        _itemOptionsKinds = kinds;
+        _itemOptionsCache = _itemsById.Values.Where(i => i.IsActive && kinds.Contains(i.Kind)).OrderBy(i => i.Code, StringComparer.OrdinalIgnoreCase)
             .Select(i => new SbComboOption(i.Code, i.Code, i.Name, displayText: i.Code)).ToList();
+    }
 
     private async Task LoadItemsAsync()
     {
-        var items = await ListItems.HandleAsync(new ListCatalogItemsQuery("items", null, true));
+        var items = await ListItems.HandleAsync(new ListItemsQuery(null, true));
         _itemsById = items.IsSuccess ? items.Value.ToDictionary(i => i.Id) : [];
-        RebuildItemOptions();
+        _itemOptionsKinds = null;
     }
 
-    /// <summary>Picking an item sets the line's item and fills the name; clearing it drops the item but keeps the typed name.</summary>
+    /// <summary>
+    /// Picking an item sets the line's item and fills the name and unit; the unit price and the account are filled only
+    /// when they are empty. Clearing the item keeps what was typed on the line.
+    /// </summary>
     private void OnItemChanged(LineRow line, string? code)
     {
         var item = _itemsById.Values.FirstOrDefault(i => i.IsActive && string.Equals(i.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -428,6 +471,78 @@
             line.ItemId = item.Id;
             line.ItemText = item.Code;
             line.ItemName = item.Name;
+            line.UnitName = item.UnitName ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(line.AccountText) && DefaultAccountOf(item) is { } account)
+            {
+                line.AccountText = AccountLabel(account);
+            }
+        }
+
+        MarkDirty();
+    }
+
+    /// <summary>The item's default account for this voucher, only when it is among the accounts the line may use.</summary>
+    private OpeningAccountOption? DefaultAccountOf(ItemDto item)
+    {
+        var id = IsPurchase ? item.PurchaseAccountId : item.SalesAccountId;
+        if (id is not { } accountId || _options.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account)
+        {
+            return null;
+        }
+
+        return LineAccountOptions.Any(o => o.Value == AccountLabel(account) || o.Code == account.Number) ? account : null;
+    }
+
+    private void OnQuantityChanged(LineRow line, decimal? quantity)
+    {
+        line.Quantity = quantity;
+        RecalculateAmount(line);
+        MarkDirty();
+    }
+
+    private void OnUnitPriceChanged(LineRow line, decimal? price)
+    {
+        line.UnitPrice = price;
+        RecalculateAmount(line);
+        MarkDirty();
+    }
+
+    /// <summary>Amount = quantity × unit price (rounded to VND) whenever both are present; the amount can still be typed over.</summary>
+    private static void RecalculateAmount(LineRow line)
+    {
+        if (line.Quantity is { } quantity && line.UnitPrice is { } price)
+        {
+            line.Amount = Math.Round(quantity * price, 0, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    /// <summary>Adds one VAT row per default VAT rate of the picked items, with the goods amount of the lines using that rate.</summary>
+    private void BuildVatRowsFromItems()
+    {
+        var groups = _lines
+            .Where(l => l.ItemId is not null && (l.Amount ?? 0m) > 0m && _itemsById.TryGetValue(l.ItemId.Value, out var item) && item.DefaultVatRate is not null)
+            .GroupBy(l => _itemsById[l.ItemId!.Value].DefaultVatRate!.Value)
+            .OrderBy(g => g.Key);
+        var added = 0;
+        foreach (var group in groups)
+        {
+            var row = new VatLineRow
+            {
+                Direction = IsPurchase ? VatDirection.Input : VatDirection.Output,
+                InvoiceDate = _invoiceDate,
+                FilingPeriodStart = _filingStart,
+                GoodsAmount = group.Sum(l => l.Amount ?? 0m),
+                VatRatePercent = group.Key,
+            };
+            row.Recalculate();
+            _vatRows.Add(row);
+            added++;
+        }
+
+        if (added == 0)
+        {
+            Toasts.Show(ItemPageTexts.NoVatRates, ToastKind.Warning);
+            return;
         }
 
         MarkDirty();
@@ -440,10 +555,10 @@
         _itemDialogOpen = true;
     }
 
-    private void OnItemCreated(CatalogItemDto created)
+    private void OnItemCreated(ItemDto created)
     {
         _itemsById[created.Id] = created;
-        RebuildItemOptions();
+        _itemOptionsKinds = null;
         if (_itemDialogLine is { } line)
         {
             OnItemChanged(line, created.Code);
@@ -599,6 +714,9 @@
                 ItemId = l.ItemId,
                 ItemText = l.ItemId is { } itemId && _itemsById.TryGetValue(itemId, out var catalogItem) ? catalogItem.Code : string.Empty,
                 ItemName = l.ItemName ?? string.Empty,
+                Quantity = l.Quantity,
+                UnitPrice = l.UnitPrice,
+                UnitName = l.UnitName ?? string.Empty,
                 Description = l.Description ?? string.Empty,
                 Amount = l.Amount,
             });
@@ -692,7 +810,7 @@
             return false;
         }
 
-        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName)>();
+        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName)>();
         var no = 0;
         foreach (var line in _lines)
         {
@@ -716,7 +834,9 @@
             }
 
             inputs.Add((account?.Id, line.Amount!.Value, string.IsNullOrWhiteSpace(line.Description) ? null : line.Description.Trim(),
-                HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null));
+                HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null,
+                HasTradeKind ? line.Quantity : null, HasTradeKind ? line.UnitPrice : null,
+                HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null));
         }
 
         if (inputs.Count == 0)
@@ -755,7 +875,7 @@
                     inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description)).ToList(), vatLines, _isFixedAsset, _rowVersion))
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
-                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName)).ToList(),
+                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName)).ToList(),
                     vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
             if (result.IsFailure)
             {

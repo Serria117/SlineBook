@@ -1,0 +1,300 @@
+@* Modal "Hàng hóa, vật tư, dịch vụ": add or edit one item of the goods catalog. Used by the catalog page and, as a quick create,
+   by the item combobox of voucher lines. Saving returns the saved item; closing without saving changes nothing. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.Opening
+@using SlineBook.Domain.Catalogs
+@using SlineBook.Domain.Vouchers
+@inject ICommandHandler<SaveItemCommand, Result<ItemDto>> SaveHandler
+@inject IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>> SuggestHandler
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListUnits
+@inject ShortcutService Shortcuts
+@implements IDisposable
+
+<SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@Title" Width="620px" Dismissible="false">
+    <ChildContent>
+        <div class="sb-form-grid">
+            <SbFormField Label="@UiText.Code" Required="@(!ReadOnly)">
+                <input @bind="_code" @bind:event="oninput" maxlength="50" readonly="@ReadOnly" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Name" Required="@(!ReadOnly)">
+                <input @bind="_name" @bind:event="oninput" maxlength="255" readonly="@ReadOnly" />
+            </SbFormField>
+            <SbFormField Label="@ItemPageTexts.Kind" Required="@(!ReadOnly)">
+                <select value="@_kind" disabled="@ReadOnly" @onchange="OnKindChangedAsync">
+                    @foreach (var kind in AvailableKinds)
+                    {
+                        <option value="@kind" selected="@(kind == _kind)">@ItemPageTexts.KindName(kind)</option>
+                    }
+                </select>
+            </SbFormField>
+            <SbFormField Label="@ItemPageTexts.Unit">
+                <SbComboBox Items="_unitOptions" @bind-Value="_unitValue" Disabled="@ReadOnly" Placeholder="@ItemPageTexts.UnitPlaceholder"
+                            CodeHeader="@UiText.Code" NameHeader="@UiText.Name" CodeWidth="90px"
+                            OnCreateNew="OpenUnitDialog" AllowCreate="@(!ReadOnly)" />
+            </SbFormField>
+            <SbFormField Label="@ItemPageTexts.PurchaseAccount">
+                <SbComboBox Items="_purchaseOptions" @bind-Value="_purchaseText" Disabled="@ReadOnly" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+            </SbFormField>
+            <SbFormField Label="@ItemPageTexts.SalesAccount">
+                <SbComboBox Items="_salesOptions" @bind-Value="_salesText" Disabled="@ReadOnly" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+            </SbFormField>
+            <SbFormField Label="@ItemPageTexts.DefaultVatRate">
+                <SbNumberInput Value="_vatRate" ValueChanged="v => _vatRate = v" Disabled="@ReadOnly" />
+            </SbFormField>
+            <SbFormField Label="@UiText.Note">
+                <textarea @bind="_note" @bind:event="oninput" maxlength="1000" readonly="@ReadOnly"></textarea>
+            </SbFormField>
+            @if (!ReadOnly && Item is not null)
+            {
+                <label class="sb-check" style="margin-left:0">
+                    <input type="checkbox" @bind="_isActive" />
+                    @UiText.InUseStatus
+                </label>
+            }
+            @if (_error is not null)
+            {
+                <div class="sb-field-error">@_error</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (ReadOnly)
+        {
+            <button type="button" class="sb-btn sb-btn-primary" @onclick="CloseAsync">@UiText.Close</button>
+        }
+        else
+        {
+            <button type="button" class="sb-btn" @onclick="CloseAsync">@UiText.Cancel</button>
+            <button type="button" class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+        }
+    </Footer>
+</SbDialog>
+
+<CatalogItemQuickCreate IsOpen="_unitDialogOpen" IsOpenChanged="v => _unitDialogOpen = v" CatalogType="units"
+                        Title="@ItemPageTexts.QuickCreateUnit" InitialName="@_unitDialogName" OnCreated="OnUnitCreated" />
+
+@code {
+    private static readonly ItemKind[] AllKinds = [ItemKind.Goods, ItemKind.Material, ItemKind.Tool, ItemKind.FinishedProduct, ItemKind.Service];
+
+    private OpeningOptions _options = new([], []);
+    private IReadOnlyList<SbComboOption> _unitOptions = [], _purchaseOptions = [], _salesOptions = [];
+    private List<CatalogItemDto> _units = [];
+    private string _code = string.Empty, _name = string.Empty, _note = string.Empty;
+    private string _unitValue = string.Empty, _purchaseText = string.Empty, _salesText = string.Empty;
+    private string? _error, _unitDialogName;
+    private ItemKind _kind = ItemKind.Goods;
+    private decimal? _vatRate;
+    private bool _isActive = true, _saving, _wasOpen, _registered, _unitDialogOpen;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Item being edited; null adds a new one.</summary>
+    [Parameter] public ItemDto? Item { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>Text typed in the combobox, used as the name of a new item.</summary>
+    [Parameter] public string? InitialName { get; set; }
+
+    /// <summary>Kinds the user may choose (a voucher line offers only the kinds that fit the voucher); null means all.</summary>
+    [Parameter] public IReadOnlyList<ItemKind>? Kinds { get; set; }
+
+    [Parameter] public EventCallback<ItemDto> OnSaved { get; set; }
+
+    private IEnumerable<ItemKind> AvailableKinds => Kinds is { Count: > 0 } k && Item is null ? k : AllKinds;
+
+    private string Title => ReadOnly ? ItemPageTexts.ViewTitle : Item is null ? ItemPageTexts.NewTitle : ItemPageTexts.EditTitle;
+
+    private static TradeKind TradeKindOf(ItemKind kind) => kind == ItemKind.Service ? TradeKind.Services : TradeKind.Goods;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            await InitAsync();
+        }
+        else if (!IsOpen)
+        {
+            _wasOpen = false;
+        }
+
+        if (IsOpen && !_registered)
+        {
+            Shortcuts.PushExclusive(OnShortcut);
+            _registered = true;
+        }
+        else if (!IsOpen && _registered)
+        {
+            Shortcuts.PopExclusive(OnShortcut);
+            _registered = false;
+        }
+    }
+
+    private async Task InitAsync()
+    {
+        _error = null;
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        if (options.IsSuccess)
+        {
+            _options = options.Value;
+        }
+
+        var units = await ListUnits.HandleAsync(new ListCatalogItemsQuery("units", null, false));
+        _units = units.IsSuccess ? units.Value.ToList() : [];
+        RebuildUnitOptions();
+        if (Item is { } item)
+        {
+            _code = item.Code;
+            _name = item.Name;
+            _kind = item.Kind;
+            _unitValue = item.UnitId?.ToString() ?? string.Empty;
+            _vatRate = item.DefaultVatRate;
+            _note = item.Note ?? string.Empty;
+            _isActive = item.IsActive;
+            RebuildAccountOptions();
+            _purchaseText = LabelOf(item.PurchaseAccountId);
+            _salesText = LabelOf(item.SalesAccountId);
+        }
+        else
+        {
+            _code = string.Empty;
+            _name = InitialName?.Trim() ?? string.Empty;
+            _kind = AvailableKinds.First();
+            _unitValue = string.Empty;
+            _vatRate = null;
+            _note = string.Empty;
+            _isActive = true;
+            RebuildAccountOptions();
+            await SuggestAccountsAsync();
+        }
+    }
+
+    private void RebuildUnitOptions() =>
+        _unitOptions = _units.Select(u => new SbComboOption(u.Id.ToString(), u.Code, u.Name, displayText: u.Name)).ToList();
+
+    private void RebuildAccountOptions()
+    {
+        var trade = TradeKindOf(_kind);
+        var postable = _options.Accounts.Select(a => a.Id).ToHashSet();
+        _purchaseOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && PurchaseDebitAccounts.IsAllowed(a.Number, trade, false));
+        _salesOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && SalesCreditAccounts.IsAllowed(a.Number, trade));
+    }
+
+    private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
+
+    private string LabelOf(Guid? accountId) =>
+        accountId is { } id && _options.Accounts.FirstOrDefault(a => a.Id == id) is { } a ? AccountLabel(a) : string.Empty;
+
+    private OpeningAccountOption? FindAccount(string text) =>
+        string.IsNullOrWhiteSpace(text) ? null : _options.Accounts.FirstOrDefault(a => AccountLabel(a) == text || a.Number == text.Trim());
+
+    private async Task SuggestAccountsAsync()
+    {
+        _purchaseText = _salesText = string.Empty;
+        var suggestion = await SuggestHandler.HandleAsync(new SuggestItemAccountsQuery(_kind));
+        if (suggestion.IsSuccess)
+        {
+            _purchaseText = LabelOf(suggestion.Value.PurchaseAccountId);
+            _salesText = LabelOf(suggestion.Value.SalesAccountId);
+        }
+    }
+
+    private async Task OnKindChangedAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<ItemKind>(e.Value?.ToString(), out var kind) || kind == _kind)
+        {
+            return;
+        }
+
+        var wasService = _kind == ItemKind.Service;
+        _kind = kind;
+        RebuildAccountOptions();
+        if (Item is null)
+        {
+            await SuggestAccountsAsync();
+        }
+        else if (wasService != (kind == ItemKind.Service))
+        {
+            // Services and goods use different account lists: accounts picked for the old kind no longer fit.
+            _purchaseText = _salesText = string.Empty;
+        }
+    }
+
+    private void OpenUnitDialog(string typed)
+    {
+        _unitDialogName = typed;
+        _unitDialogOpen = true;
+    }
+
+    private void OnUnitCreated(CatalogItemDto created)
+    {
+        _units.Add(created);
+        RebuildUnitOptions();
+        _unitValue = created.Id.ToString();
+        StateHasChanged();
+    }
+
+    private Task OnShortcut(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.Save when !ReadOnly => InvokeAsync(SaveAsync),
+        Shortcut.Escape => InvokeAsync(CloseAsync),
+        _ => Task.CompletedTask,
+    };
+
+    private Task SetOpenAsync(bool open) => open ? IsOpenChanged.InvokeAsync(true) : CloseAsync();
+
+    private Task CloseAsync() => IsOpenChanged.InvokeAsync(false);
+
+    private async Task SaveAsync()
+    {
+        if (_saving || ReadOnly)
+        {
+            return;
+        }
+
+        var purchase = FindAccount(_purchaseText);
+        var sales = FindAccount(_salesText);
+        if (!string.IsNullOrWhiteSpace(_purchaseText) && purchase is null || !string.IsNullOrWhiteSpace(_salesText) && sales is null)
+        {
+            _error = ItemPageTexts.PickValidAccount;
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            Guid? unitId = Guid.TryParse(_unitValue, out var parsed) ? parsed : null;
+            var result = await SaveHandler.HandleAsync(new SaveItemCommand(
+                Item?.Id, _code, _name, _kind, unitId, purchase?.Id, sales?.Id, _vatRate,
+                string.IsNullOrWhiteSpace(_note) ? null : _note.Trim(), _isActive, Item?.RowVersion ?? 0));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            await IsOpenChanged.InvokeAsync(false);
+            await OnSaved.InvokeAsync(result.Value);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_registered)
+        {
+            Shortcuts.PopExclusive(OnShortcut);
+        }
+    }
+}

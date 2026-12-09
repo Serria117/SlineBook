@@ -341,7 +341,15 @@ public static class BuiltInModules
 
         // Generic catalogs opened from Danh mục hub or Ctrl+K.
         var inventorySectors = BusinessSector.Trade | BusinessSector.Manufacturing | BusinessSector.Construction;
-        yield return GenericCatalog("catalog-items", "items", UiText.CatalogItems, "box", ["vật tư", "hàng hóa", "dịch vụ", "danh mục"], inventorySectors);
+        yield return new ModuleDefinition("catalog-items", UiText.CatalogItems, "box", UiText.GroupCatalogs, typeof(ItemCatalogPage), Permissions.CatalogView,
+            ["vật tư", "hàng hóa", "dịch vụ", "thành phẩm", "công cụ", "danh mục"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            ShowInSidebar = false,
+            ShowInMenu = false,
+            Sectors = inventorySectors,
+        };
         yield return GenericCatalog("catalog-warehouses", "warehouses", UiText.CatalogWarehouses, "box", ["kho", "152", "156", "danh mục"], inventorySectors);
         yield return GenericCatalog("catalog-item-groups", "item-groups", UiText.CatalogItemGroups, "folder", ["nhóm vật tư", "nhóm hàng hóa", "danh mục"], inventorySectors);
         yield return GenericCatalog("catalog-units", "units", UiText.CatalogUnits, "list", ["đơn vị tính", "đvt", "danh mục"], inventorySectors);
