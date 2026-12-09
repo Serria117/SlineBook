@@ -4,6 +4,8 @@
 @using SlineBook.Application.Reports
 @using SlineBook.Domain.Vouchers
 @inject IQueryHandler<GetVatListingQuery, Result<VatListing>> GetListing
+@inject IReportExcel Excel
+@inject IShellService Shell
 
 <div class="sb-page">
     <div class="sb-page-header">
@@ -13,6 +15,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+            <SbToolbarButton Text="@ReportPageTexts.ExportExcel" Disabled="@(_data is not { Rows.Count: > 0 })" OnClick="ExportAsync" />
         </SbToolbar>
     </div>
 
@@ -94,6 +97,42 @@
 </div>
 
 @code {
+    private async Task ExportAsync()
+    {
+        if (_data is not { } data || _from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var input = Direction == VatDirection.Input;
+        var title = input ? ReportPageTexts.PurchaseListing : ReportPageTexts.SalesListing;
+
+        // Every row carries the same cells; the "deductible" column exists on the purchase side only.
+        object?[] Row(params object?[] cells) => input ? cells : cells[..8];
+
+        var rows = data.Rows
+            .Select(r => Row($"{r.InvoiceSeries} {r.InvoiceNo}".Trim(), r.InvoiceDate, r.VoucherNumber, r.PartnerName, r.PartnerTaxCode,
+                r.GoodsAmount, $"{SbFormat.Number(r.VatRatePercent, 2)}%", r.VatAmount, r.IsDeductible ? ReportPageTexts.Yes : ReportPageTexts.No))
+            .ToList();
+        var totals = data.ByRate
+            .Select(t => Row($"{ReportPageTexts.Total} {SbFormat.Number(t.VatRatePercent, 2)}%", null, null, null, null, t.GoodsAmount, null, t.VatAmount, null))
+            .ToList();
+        totals.Add(Row(ReportPageTexts.Total, null, null, null, null, data.TotalGoods, null, data.TotalVat, null));
+        if (input)
+        {
+            totals.Add(Row(ReportPageTexts.DeductibleTotal, null, null, null, null, null, null, data.DeductibleVat, null));
+        }
+
+        string[] headers =
+        [
+            ReportPageTexts.Invoice, ReportPageTexts.InvoiceDate, ReportPageTexts.Voucher, ReportPageTexts.Partner, ReportPageTexts.TaxCode,
+            ReportPageTexts.Goods, ReportPageTexts.Rate, ReportPageTexts.Vat, ReportPageTexts.DeductibleColumn,
+        ];
+        var report = new ReportSheet(input ? "Mua vao" : "Ban ra", title, $"{ReportPageTexts.From} {SbFormat.Date(from)} – {SbFormat.Date(to)}",
+            input ? headers : headers[..8], rows, totals);
+        await Shell.SaveFileAsync($"{(input ? "bang_ke_mua_vao" : "bang_ke_ban_ra")}_{from:yyyyMMdd}_{to:yyyyMMdd}.xlsx", Excel.Write(report));
+    }
+
     private VatListing? _data;
     private string? _error;
     private DateOnly? _from = new DateOnly(DateTime.Today.Year, 1, 1);

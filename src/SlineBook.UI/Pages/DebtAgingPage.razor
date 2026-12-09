@@ -3,6 +3,8 @@
 @using SlineBook.Application.Common
 @using SlineBook.Application.Reports
 @inject IQueryHandler<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>> GetAging
+@inject IReportExcel Excel
+@inject IShellService Shell
 
 <div class="sb-page">
     <div class="sb-page-header">
@@ -12,6 +14,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+            <SbToolbarButton Text="@ReportPageTexts.ExportExcel" Disabled="@(_rows.Count == 0)" OnClick="ExportAsync" />
         </SbToolbar>
     </div>
 
@@ -84,6 +87,32 @@
 </div>
 
 @code {
+    private async Task ExportAsync()
+    {
+        if (_rows.Count == 0 || _asOf is not { } asOf)
+        {
+            return;
+        }
+
+        var receivable = _side == DebtSide.Receivable;
+        var rows = _rows
+            .Select(r => new object?[] { $"{r.PartnerCode} – {r.PartnerName}", r.UpTo30, r.From31To60, r.From61To90, r.Over90, r.Overdue, r.Unapplied, r.Balance })
+            .ToList();
+        object?[] total =
+        [
+            ReportPageTexts.Total, _rows.Sum(r => r.UpTo30), _rows.Sum(r => r.From31To60), _rows.Sum(r => r.From61To90), _rows.Sum(r => r.Over90),
+            _rows.Sum(r => r.Overdue), _rows.Sum(r => r.Unapplied), _rows.Sum(r => r.Balance),
+        ];
+        var report = new ReportSheet("Tuoi no", $"{ReportPageTexts.Aging} – {(receivable ? ReportPageTexts.Receivable : ReportPageTexts.Payable)}",
+            $"{ReportPageTexts.AsOf} {SbFormat.Date(asOf)}",
+            [
+                ReportPageTexts.Partner, ReportPageTexts.UpTo30, ReportPageTexts.From31, ReportPageTexts.From61, ReportPageTexts.Over90,
+                ReportPageTexts.Overdue, ReportPageTexts.Unapplied, ReportPageTexts.Balance,
+            ],
+            rows, [total]);
+        await Shell.SaveFileAsync($"tuoi_no_{(receivable ? "phai_thu" : "phai_tra")}_{asOf:yyyyMMdd}.xlsx", Excel.Write(report));
+    }
+
     private IReadOnlyList<DebtAgingRow> _rows = [];
     private string? _error;
     private DebtSide _side = DebtSide.Receivable;

@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IDatasetDbContextFactory>(sp => sp.GetRequiredService<CompanyDbContextFactory>());
         services.AddSingleton<Application.Partners.IPartnerExcel, Excel.PartnerExcel>();
         services.AddSingleton<Application.Opening.IOpeningExcel, Excel.OpeningExcel>();
+        services.AddSingleton<Application.Reports.IReportExcel, Excel.ReportExcel>();
         services.AddSingleton<Application.Partners.ITaxCodeLookupService, TaxLookup.CassoTaxCodeLookupService>();
         services.AddSingleton<Catalogs.MasterCatalogImporter>();
 

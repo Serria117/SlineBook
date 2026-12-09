@@ -3,6 +3,8 @@
 @using SlineBook.Application.Common
 @using SlineBook.Application.Reports
 @inject IQueryHandler<GetDebtSummaryQuery, Result<IReadOnlyList<DebtSummaryRow>>> GetSummary
+@inject IReportExcel Excel
+@inject IShellService Shell
 
 <div class="sb-page">
     <div class="sb-page-header">
@@ -11,6 +13,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+            <SbToolbarButton Text="@ReportPageTexts.ExportExcel" Disabled="@(_rows.Count == 0)" OnClick="ExportAsync" />
         </SbToolbar>
     </div>
 
@@ -77,6 +80,28 @@
 </div>
 
 @code {
+    private async Task ExportAsync()
+    {
+        if (_rows.Count == 0 || _from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var receivable = _side == DebtSide.Receivable;
+        var rows = _rows
+            .Select(r => new object?[] { $"{r.PartnerCode} – {r.PartnerName}", r.Opening, r.Increase, r.Decrease, r.Closing })
+            .ToList();
+        object?[] total =
+        [
+            ReportPageTexts.Total, _rows.Sum(r => r.Opening), _rows.Sum(r => r.Increase), _rows.Sum(r => r.Decrease), _rows.Sum(r => r.Closing),
+        ];
+        var report = new ReportSheet("Doi chieu", $"{ReportPageTexts.Summary} – {(receivable ? ReportPageTexts.Receivable : ReportPageTexts.Payable)}",
+            $"{ReportPageTexts.From} {SbFormat.Date(from)} – {SbFormat.Date(to)}",
+            [ReportPageTexts.Partner, ReportPageTexts.Opening, ReportPageTexts.Increase, ReportPageTexts.Decrease, ReportPageTexts.Closing],
+            rows, [total]);
+        await Shell.SaveFileAsync($"doi_chieu_cong_no_{(receivable ? "phai_thu" : "phai_tra")}_{from:yyyyMMdd}_{to:yyyyMMdd}.xlsx", Excel.Write(report));
+    }
+
     private IReadOnlyList<DebtSummaryRow> _rows = [];
     private string? _error;
     private DebtSide _side = DebtSide.Receivable;

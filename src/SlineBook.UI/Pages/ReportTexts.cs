@@ -10,6 +10,10 @@ public static class ReportPageTexts
     public const string From = "Từ ngày";
     public const string To = "Đến ngày";
     public const string AsOf = "Tính đến ngày";
+    public const string ExportExcel = "Xuất Excel";
+    public const string DeductibleColumn = "Được khấu trừ";
+    public const string Yes = "Có";
+    public const string No = "Không";
     public const string ListingHint = "Lọc theo kỳ kê khai (ngày đầu tháng hoặc đầu quý) của dòng thuế, chỉ chứng từ đã ghi sổ. Giảm trừ ghi số âm.";
     public const string AgingHint = "Tuổi nợ tính từ ngày hóa đơn. Quá hạn tính theo số ngày được nợ của đối tượng.";
     public const string Empty = "Không có dữ liệu.";
