@@ -493,6 +493,20 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                             NextNumber = 1L,
                             Padding = 5,
                             Prefix = "GB"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.ProfitClosing",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "KQ"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.ProfitCarryForward",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "CL"
                         });
                 });
 

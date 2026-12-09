@@ -240,3 +240,11 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 ## ADR-049 · Xuất Excel và biên bản đối chiếu công nợ (2026-12-09, bước 8.6)
 - Bảng kê, tuổi nợ, đối chiếu công nợ xuất Excel đúng các cột trên màn hình (ClosedXML).
 - Biên bản đối chiếu công nợ dùng mẫu do SlineBook tự thiết kế, chủ dự án đã duyệt; không phải mẫu theo quy định. Liệt kê từng chứng từ trong kỳ; người đại diện và chức vụ để trống để ghi tay. Thay cho ghi chú "chưa có mẫu biên bản" ở ADR-048.
+
+## ADR-050 · Kết chuyển lãi lỗ (2026-12-09, D1–D4)
+
+- Một chứng từ `ProfitClosing` mỗi lần, ghi ngày cuối kỳ: 521 → 511 (TT200, TT99), rồi doanh thu, thu nhập và chi phí → 911, rồi 911 → 4212. TT99 làm như TT200.
+- Kết chuyển theo số dư từng TK chi tiết tính đến ngày cuối kỳ. Khoản giảm trừ trừ lần lượt vào các TK 511 có doanh thu theo thứ tự số hiệu.
+- Không tự kết chuyển 621, 622, 623, 627, 611 và không tự tính thuế TNDN.
+- Đã kết chuyển ngày bằng hoặc sau thì không kết chuyển lại; hủy từ chứng từ mới nhất.
+- Đầu năm tài chính có nút riêng chuyển 4212 → 4211 (chứng từ `ProfitCarryForward`).

@@ -22,6 +22,8 @@ public static class VoucherTypeInfo
         VoucherType.VatClosing => "KC",
         VoucherType.PurchaseAdjustment => "GM",
         VoucherType.SalesAdjustment => "GB",
+        VoucherType.ProfitClosing => "KQ",
+        VoucherType.ProfitCarryForward => "CL",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 

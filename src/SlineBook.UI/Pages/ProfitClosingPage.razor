@@ -1,0 +1,219 @@
+@* Period-end profit and loss closing: previews the entries, books them, and carries 4212 to 4211 (ADR-050). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Closing
+@using SlineBook.Application.Common
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Security
+@using SlineBook.Application.Vouchers
+@using SlineBook.Domain.Datasets
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetProfitClosingQuery, Result<ProfitClosingDto>> GetClosing
+@inject ICommandHandler<CloseProfitCommand, Result<SavedVoucher>> CloseProfit
+@inject ICommandHandler<CarryForwardProfitCommand, Result<SavedVoucher>> CarryForward
+@inject ICommandHandler<UnpostVoucherCommand, Result> UnpostHandler
+@inject ICommandHandler<DeleteVoucherCommand, Result> DeleteHandler
+@inject IDatasetContext Dataset
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@ProfitClosingPageTexts.Title</h1>
+            <div class="sb-subtitle">@ProfitClosingPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@ProfitClosingPageTexts.Close" Primary="true" Disabled="@(!_canClose || _busy || _data is null || _data.Lines.Count == 0)" OnClick="CloseAsync" />
+            <SbToolbarButton Text="@ProfitClosingPageTexts.CarryForward" Disabled="@(!_canClose || _busy)" OnClick="CarryAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@ProfitClosingPageTexts.From">
+            <SbDateInput Value="_from" ValueChanged="OnFromChangedAsync" />
+        </SbFormField>
+        <SbFormField Label="@ProfitClosingPageTexts.To">
+            <SbDateInput Value="_to" ValueChanged="OnToChangedAsync" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+
+    @if (_data is not null)
+    {
+        @if (_data.Lines.Count == 0)
+        {
+            <div class="sb-pad">@ProfitClosingPageTexts.Nothing</div>
+        }
+        else
+        {
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr><th>@ProfitClosingPageTexts.Debit</th><th>@ProfitClosingPageTexts.Credit</th><th class="num">@ProfitClosingPageTexts.Amount</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in _data.Lines)
+                        {
+                            <tr><td>@line.DebitAccount</td><td>@line.CreditAccount</td><td class="num">@SbFormat.Number(line.Amount, 0)</td></tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="2">@(_data.Profit >= 0m ? ProfitClosingPageTexts.Profit : ProfitClosingPageTexts.Loss)</td>
+                            <td class="num">@SbFormat.Number(Math.Abs(_data.Profit), 0)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+
+        @if (_data.Vouchers.Count > 0)
+        {
+            <div class="sb-section-header sb-mt">@ProfitClosingPageTexts.History</div>
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <tbody>
+                        @foreach (var v in _data.Vouchers)
+                        {
+                            <tr>
+                                <td class="sb-strong">@v.Number</td>
+                                <td>@VoucherPageTexts.TypeName(v.Type)</td>
+                                <td>@SbFormat.Date(v.PostingDate)</td>
+                                <td class="num">@SbFormat.Number(v.Amount, 0)</td>
+                                <td>@(v.Status == VoucherStatus.Posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</td>
+                                @* Only the newest voucher of each kind can be removed: later ones depend on earlier ones. *@
+                                <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canUndo || _busy || !IsNewest(v))" @onclick="() => UndoAsync(v)">@ProfitClosingPageTexts.UnpostDelete</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private ProfitClosingDto? _data;
+    private DateOnly? _from = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly? _to = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(1).AddDays(-1);
+    private string? _error;
+    private bool _busy, _canClose, _canUndo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canClose = Authorizer.Require(PermissionCodes.VoucherCreate) is null && Authorizer.Require(PermissionCodes.VoucherPost) is null;
+        _canUndo = Authorizer.Require(PermissionCodes.VoucherUnpost) is null && Authorizer.Require(PermissionCodes.VoucherDelete) is null;
+        await LoadAsync();
+    }
+
+    private bool IsNewest(ClosingVoucherDto voucher) => _data!.Vouchers.First(v => v.Type == voucher.Type).Id == voucher.Id;
+
+    private async Task OnFromChangedAsync(DateOnly? date)
+    {
+        _from = date;
+        await LoadAsync();
+    }
+
+    private async Task OnToChangedAsync(DateOnly? date)
+    {
+        _to = date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _data = null;
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await GetClosing.HandleAsync(new GetProfitClosingQuery(from, to));
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _data = result.Value;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        await PostAsync(string.Format(ProfitClosingPageTexts.Confirm, SbFormat.Date(to)), () => CloseProfit.HandleAsync(new CloseProfitCommand(from, to)));
+    }
+
+    private async Task CarryAsync()
+    {
+        // The fiscal year that contains the end date of the chosen period.
+        var start = FiscalYear.Containing(_to ?? DateOnly.FromDateTime(DateTime.Today), Dataset.Session?.FiscalYearStartMonth ?? 1).Start;
+        await PostAsync(string.Format(ProfitClosingPageTexts.ConfirmCarry, SbFormat.Date(start)), () => CarryForward.HandleAsync(new CarryForwardProfitCommand(start)));
+    }
+
+    private async Task PostAsync(string question, Func<Task<Result<SavedVoucher>>> post)
+    {
+        if (_busy || !await Shell.ConfirmAsync(question))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await post();
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            Toasts.Show(string.Format(ProfitClosingPageTexts.Done, result.Value.Number), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UndoAsync(ClosingVoucherDto voucher)
+    {
+        if (_busy || !await Shell.ConfirmAsync(string.Format(ProfitClosingPageTexts.ConfirmUndo, voucher.Number)))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = voucher.Status == VoucherStatus.Posted ? await UnpostHandler.HandleAsync(new UnpostVoucherCommand(voucher.Id)) : Result.Success();
+            if (result.IsSuccess)
+            {
+                result = await DeleteHandler.HandleAsync(new DeleteVoucherCommand(voucher.Id));
+            }
+
+            await LoadAsync();
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

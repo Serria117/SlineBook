@@ -41,6 +41,12 @@ public enum VoucherType
 
     /// <summary>Chiết khấu thương mại, giảm giá, hàng bán bị trả lại (giảm một hóa đơn bán).</summary>
     SalesAdjustment = 13,
+
+    /// <summary>Kết chuyển lãi lỗ cuối kỳ qua 911 về 4212.</summary>
+    ProfitClosing = 14,
+
+    /// <summary>Đầu năm tài chính: chuyển lợi nhuận 4212 sang 4211.</summary>
+    ProfitCarryForward = 15,
 }
 
 /// <summary>Why an adjustment reduces its original invoice. Decides the revenue-deduction account of a sale.</summary>

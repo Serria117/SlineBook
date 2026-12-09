@@ -3,6 +3,7 @@ using SlineBook.Application.Abstractions;
 using SlineBook.Application.Accounts;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Banking;
+using SlineBook.Application.Closing;
 using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
@@ -80,6 +81,9 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<GetDebtStatementQuery, Result<DebtStatement>>, GetDebtStatementHandler>();
         services.AddTransient<IQueryHandler<GetVatClosingQuery, Result<VatClosingDto>>, GetVatClosingHandler>();
         services.AddTransient<ICommandHandler<CloseVatCommand, Result<SavedVoucher>>, CloseVatHandler>();
+        services.AddTransient<IQueryHandler<GetProfitClosingQuery, Result<ProfitClosingDto>>, GetProfitClosingHandler>();
+        services.AddTransient<ICommandHandler<CloseProfitCommand, Result<SavedVoucher>>, CloseProfitHandler>();
+        services.AddTransient<ICommandHandler<CarryForwardProfitCommand, Result<SavedVoucher>>, CarryForwardProfitHandler>();
         services.AddTransient<ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>>, SaveAdjustmentHandler>();
         services.AddTransient<ICommandHandler<ApplyPaymentDiscountCommand, Result<SavedVoucher>>, ApplyPaymentDiscountHandler>();
         services.AddTransient<ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>, SaveInvoiceHandler>();
