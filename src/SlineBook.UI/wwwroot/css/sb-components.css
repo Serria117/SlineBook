@@ -433,3 +433,9 @@ a { color: var(--sb-accent); }
 }
 .sb-dialog-actions .sb-toolbar { justify-content: flex-end; }
 .sb-command-bar.sb-dialog-actions { padding: 10px 20px; border-bottom: 0; }
+
+/* Row actions of the voucher list: post (green) and unpost (amber) are told apart by colour. */
+.sb-btn.sb-btn-post { border-color: var(--sb-success); color: var(--sb-success); }
+.sb-btn.sb-btn-post:hover:not(:disabled) { background: #E6F4EC; }
+.sb-btn.sb-btn-unpost { border-color: var(--sb-warning); color: var(--sb-warning); }
+.sb-btn.sb-btn-unpost:hover:not(:disabled) { background: var(--sb-warning-soft); }
