@@ -46,6 +46,12 @@ public static class SalesCreditAccounts
 
     public static bool IsAllowed(string accountNumber, TradeKind kind)
     {
+        // TT99 has a single revenue account 511 without sub-accounts: it serves both kinds.
+        if (accountNumber == "511")
+        {
+            return true;
+        }
+
         var roots = kind == TradeKind.Services ? Services : Goods;
         return roots.Any(r => accountNumber.StartsWith(r, StringComparison.Ordinal));
     }

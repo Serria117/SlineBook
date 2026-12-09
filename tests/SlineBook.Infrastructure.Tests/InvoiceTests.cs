@@ -92,7 +92,7 @@ public sealed class InvoiceTests
         new(id, VoucherType.PurchaseInvoice, null, Day, Day, Day, ctx.Supplier, "Mua dịch vụ",
             [new InvoiceLineInput(ctx.Expense, 1_000_000m, "Dịch vụ A"), new InvoiceLineInput(ctx.Expense, 500_000m, "Dịch vụ B")],
             [Vat(VatDirection.Input, 1_500_000m, 10m)],
-            method, null, paid, RowVersion: rowVersion);
+            method, null, paid, RowVersion: rowVersion, TradeKind: TradeKind.Services);
 
     [Fact]
     public async Task A_purchase_invoice_posts_expense_and_input_vat_against_the_supplier_account()
