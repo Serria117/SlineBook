@@ -19,7 +19,15 @@
             <div class="sb-subtitle">@string.Format("{0} chứng từ", SbFormat.Count(_total))</div>
         </div>
         <SbToolbar>
-            <SbToolbarButton Text="@VoucherPageTexts.Add" Primary="true" Disabled="@(!_canCreate)" OnClick="() => Open(null)" />
+            @if (Type == VoucherType.PurchaseInvoice)
+            {
+                <SbSplitButton Text="@VoucherPageTexts.Add" Primary="true" Disabled="@(!_canCreate)" MenuTitle="@InvoiceTexts.PurchaseKindLabel"
+                               OnClick="() => OpenNewDialog(PurchaseKind.Goods)" Items="PurchaseKindMenu" OnItemSelected="OnPurchaseKindChosen" />
+            }
+            else
+            {
+                <SbToolbarButton Text="@VoucherPageTexts.Add" Primary="true" Disabled="@(!_canCreate)" OnClick="() => Open(null)" />
+            }
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
         </SbToolbar>
     </div>
@@ -96,7 +104,7 @@
 <SbDialog @bind-IsOpen="_formOpen" Title="@(_formVoucherId is null ? VoucherPageTexts.NewTitle : _formNumber)" Width="@FormWidth" Dismissible="false">
     @if (IsInvoiceType)
     {
-        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" OnClose="CloseFormAsync" />
+        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialPurchaseKind="_newKind" OnClose="CloseFormAsync" />
     }
     else if (Type is VoucherType.General or VoucherType.Offset)
     {
@@ -152,10 +160,22 @@
         }
     }
 
-    private void OpenNewDialog()
+    private static readonly IReadOnlyList<SbSplitItem> PurchaseKindMenu =
+    [
+        new(nameof(PurchaseKind.Goods), InvoiceTexts.PurchaseKindGoods),
+        new(nameof(PurchaseKind.Services), InvoiceTexts.PurchaseKindServices),
+    ];
+
+    private PurchaseKind _newKind = PurchaseKind.Goods;
+
+    private void OnPurchaseKindChosen(string key) =>
+        OpenNewDialog(Enum.TryParse<PurchaseKind>(key, out var kind) ? kind : PurchaseKind.Goods);
+
+    private void OpenNewDialog(PurchaseKind kind = PurchaseKind.Goods)
     {
         if (_canCreate)
         {
+            _newKind = kind;
             _formVoucherId = null;
             _formNumber = null;
             _formKey++;

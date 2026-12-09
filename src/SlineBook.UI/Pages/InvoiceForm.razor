@@ -56,6 +56,23 @@
     }
     else
     {
+        @if (IsPurchase && !IsAdjustment)
+        {
+            <div class="sb-kind-switch" role="radiogroup" aria-label="@InvoiceTexts.PurchaseKindLabel">
+                <span class="sb-muted">@InvoiceTexts.PurchaseKindLabel</span>
+                <label class="sb-radio">
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == PurchaseKind.Goods)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(PurchaseKind.Goods)" />
+                    @InvoiceTexts.PurchaseKindGoods
+                </label>
+                <label class="sb-radio">
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == PurchaseKind.Services)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(PurchaseKind.Services)" />
+                    @InvoiceTexts.PurchaseKindServices
+                </label>
+            </div>
+        }
+
         <div class="sb-form-grid sb-form-grid-2">
             <SbFormField Label="@VoucherPageTexts.Number">
                 <input @bind="_number" @bind:event="oninput" @bind:after="MarkDirty" maxlength="30" disabled="@(!CanEdit)" placeholder="@VoucherPageTexts.AutoNumber" />
@@ -101,17 +118,6 @@
                 <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
             </SbFormField>
         </div>
-        @if (IsPurchase && !IsAdjustment)
-        {
-            <div class="sb-pad sb-kind-switch" role="radiogroup" aria-label="@InvoiceTexts.PurchaseKindLabel">
-                <span class="sb-muted">@InvoiceTexts.PurchaseKindLabel</span>
-                <button type="button" role="radio" aria-checked="@(_purchaseKind == PurchaseKind.Goods)" disabled="@(!CanEdit)"
-                        class="sb-btn @(_purchaseKind == PurchaseKind.Goods ? "sb-btn-primary" : null)" @onclick="() => SetPurchaseKind(PurchaseKind.Goods)">@InvoiceTexts.PurchaseKindGoods</button>
-                <button type="button" role="radio" aria-checked="@(_purchaseKind == PurchaseKind.Services)" disabled="@(!CanEdit)"
-                        class="sb-btn @(_purchaseKind == PurchaseKind.Services ? "sb-btn-primary" : null)" @onclick="() => SetPurchaseKind(PurchaseKind.Services)">@InvoiceTexts.PurchaseKindServices</button>
-            </div>
-        }
-
         @if (IsPurchase && (IsAdjustment || _purchaseKind == PurchaseKind.Goods))
         {
             <label class="sb-checkbox sb-pad">
@@ -279,6 +285,9 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>Kind preselected on a new purchase voucher (chosen on the list's split button).</summary>
+    [Parameter] public PurchaseKind? InitialPurchaseKind { get; set; }
+
     [Parameter, EditorRequired] public VoucherType Type { get; set; }
 
     private sealed class LineRow
@@ -385,6 +394,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _purchaseKind = InitialPurchaseKind ?? PurchaseKind.Goods;
         _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
         _canUpdate = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
         _canPost = Authorizer.Require(PermissionCodes.VoucherPost) is null;

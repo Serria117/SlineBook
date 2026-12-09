@@ -40,3 +40,6 @@ public static class GridSort
         return descending ? source.OrderByDescending(column.Value) : source.OrderBy(column.Value);
     }
 }
+
+/// <summary>One entry of the menu of <see cref="SbSplitButton"/>.</summary>
+public sealed record SbSplitItem(string Key, string Text);
