@@ -422,3 +422,13 @@ a { color: var(--sb-accent); }
 .sb-vat-lines th:nth-child(3) { min-width: 146px; }
 .sb-vat-lines .sb-date-input, .sb-vat-lines td input.sb-input { min-width: 0; }
 .sb-vat-lines td:nth-last-child(2) { min-width: 146px; }
+
+/* Action buttons of a form shown in a modal: a footer pinned to the bottom of the dialog, not scrolled with the content. */
+.sb-dialog-body:has(.sb-dialog-actions) { padding-bottom: 0; }
+.sb-dialog-actions {
+  position: sticky; bottom: 0; z-index: 6; margin: 16px -20px 0; padding: 12px 20px;
+  display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  background: var(--sb-surface); border-top: 1px solid var(--sb-border);
+}
+.sb-dialog-actions .sb-toolbar { justify-content: flex-end; }
+.sb-command-bar.sb-dialog-actions { padding: 10px 20px; border-bottom: 0; }

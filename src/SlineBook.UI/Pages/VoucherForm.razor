@@ -22,6 +22,21 @@
 @inject TabContext Tab
 @implements IDisposable
 
+@{
+    RenderFragment actions = @<text>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
+            <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
+            <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
+            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
+            @if (IsDialog)
+            {
+                <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
+            }
+        </SbToolbar>
+    </text>;
+}
+
 <div class="sb-page">
     <div class="sb-page-header">
         <div>
@@ -34,16 +49,10 @@
                 }
             </div>
         </div>
-        <SbToolbar>
-            <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
-            <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
-            <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
-            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
-            @if (IsDialog)
-            {
-                <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
-            }
-        </SbToolbar>
+        @if (!IsDialog)
+        {
+            @actions
+        }
     </div>
 
     @if (_loadError is not null)
@@ -165,6 +174,11 @@
                 }
             </ul>
         }
+    }
+
+    @if (IsDialog)
+    {
+        <div class="sb-dialog-actions">@actions</div>
     }
 </div>
 

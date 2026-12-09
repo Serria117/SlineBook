@@ -20,7 +20,9 @@
 @inject PartnerEvents Events
 @implements IDisposable
 
-<div class="sb-command-bar">
+@{
+    RenderFragment commandBar = @<text>
+<div class="@(IsDialog ? "sb-command-bar sb-dialog-actions" : "sb-command-bar")">
     <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(_saving || !_canSave)" OnClick="() => SaveAsync(false)" />
     @if (!QuickCreate)
     {
@@ -39,6 +41,13 @@
         </span>
     }
 </div>
+    </text>;
+}
+
+@if (!IsDialog)
+{
+    @commandBar
+}
 
 @if (_loadError is not null)
 {
@@ -282,6 +291,12 @@ else
         </aside>
     </div>
 
+}
+
+
+@if (IsDialog)
+{
+    @commandBar
 }
 
 @code {
