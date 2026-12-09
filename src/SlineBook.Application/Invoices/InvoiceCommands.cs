@@ -23,7 +23,10 @@ public sealed record InvoiceLineInput(
     Guid? CostItemId = null,
     Guid? DepartmentId = null,
     Guid? ItemId = null,
-    string? ItemName = null);
+    string? ItemName = null,
+    decimal? Quantity = null,
+    decimal? UnitPrice = null,
+    string? UnitName = null);
 
 /// <summary>
 /// Saves a draft purchase or sales invoice (not through stock; ADR-037). Everything goes through the debt account
@@ -334,8 +337,8 @@ internal static class InvoiceLines
         foreach (var l in command.Lines)
         {
             lines.Add(isPurchase
-                ? new VoucherLineInput(l.AccountId, debt, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName)
-                : new VoucherLineInput(debt, l.AccountId, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName));
+                ? new VoucherLineInput(l.AccountId, debt, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName)
+                : new VoucherLineInput(debt, l.AccountId, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName));
         }
 
         var inputRole = command.IsFixedAsset ? PostingRole.VatInputFixedAsset : PostingRole.VatInputGoods;

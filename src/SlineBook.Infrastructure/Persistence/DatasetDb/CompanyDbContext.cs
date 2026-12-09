@@ -44,6 +44,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
 
+    public DbSet<Item> Items => Set<Item>();
+
     public DbSet<Voucher> Vouchers => Set<Voucher>();
 
     public DbSet<VoucherLine> VoucherLines => Set<VoucherLine>();
@@ -261,6 +263,23 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasIndex(x => new { x.CatalogType, x.IsActive });
         });
 
+        modelBuilder.Entity<Item>(b =>
+        {
+            b.ToTable("item");
+            b.ConfigureAuditable();
+            b.Property(x => x.Code).HasMaxLength(Item.CodeMaxLength).IsRequired();
+            b.Property(x => x.CodeNormalized).HasMaxLength(Item.CodeMaxLength).IsRequired();
+            b.HasIndex(x => x.CodeNormalized).IsUnique();
+            b.Property(x => x.Name).HasMaxLength(Item.NameMaxLength).IsRequired();
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.DefaultVatRate).HasPrecision(5, 2);
+            b.Property(x => x.Note).HasMaxLength(Item.NoteMaxLength);
+            b.Property(x => x.SearchText).HasMaxLength(Item.SearchTextMaxLength).IsRequired();
+            b.HasIndex(x => new { x.Kind, x.IsActive });
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.PurchaseAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.SalesAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<BankAccount>(b =>
         {
             b.ToTable("bank_account");
@@ -336,6 +355,9 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(l => l.Id).ValueGeneratedNever();
             b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(10);
             b.Property(l => l.ItemName).HasMaxLength(VoucherLine.ItemNameMaxLength);
+            b.Property(l => l.Quantity).HasPrecision(20, 4);
+            b.Property(l => l.UnitPrice).HasPrecision(20, 4);
+            b.Property(l => l.UnitName).HasMaxLength(VoucherLine.UnitNameMaxLength);
             b.Property(l => l.Amount).HasPrecision(20, 2);
             b.Property(l => l.Description).HasMaxLength(VoucherLine.DescriptionMaxLength);
             b.HasOne<Account>().WithMany().HasForeignKey(l => l.DebitAccountId).OnDelete(DeleteBehavior.Restrict);

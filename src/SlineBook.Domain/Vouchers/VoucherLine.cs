@@ -16,7 +16,10 @@ public sealed record VoucherLineInput(
     Guid? DebitBankAccountId = null,
     Guid? CreditBankAccountId = null,
     int? VatLineNo = null,
-    string? ItemName = null);
+    string? ItemName = null,
+    decimal? Quantity = null,
+    decimal? UnitPrice = null,
+    string? UnitName = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -26,6 +29,7 @@ public sealed class VoucherLine : Entity
 {
     public const int DescriptionMaxLength = 500;
     public const int ItemNameMaxLength = 255;
+    public const int UnitNameMaxLength = 50;
 
     private VoucherLine()
     {
@@ -50,6 +54,13 @@ public sealed class VoucherLine : Entity
 
     /// <summary>Name of the goods on this line: filled from the catalog item when picked, then free to edit; never written back to the catalog.</summary>
     public string? ItemName { get; private set; }
+
+    public decimal? Quantity { get; private set; }
+
+    /// <summary>Price per unit as entered on this line; not written back to the item.</summary>
+    public decimal? UnitPrice { get; private set; }
+
+    public string? UnitName { get; private set; }
 
     public Guid? CostItemId { get; private set; }
 
@@ -94,6 +105,17 @@ public sealed class VoucherLine : Entity
             throw new DomainException("voucher.line_item_name_too_long", $"Dòng {lineNo}: tên hàng tối đa {ItemNameMaxLength} ký tự.");
         }
 
+        if (input.Quantity is < 0m || input.UnitPrice is < 0m)
+        {
+            throw new DomainException("voucher.line_quantity_invalid", $"Dòng {lineNo}: số lượng và đơn giá không được âm.");
+        }
+
+        var unitName = input.UnitName?.Trim();
+        if (unitName is { Length: > UnitNameMaxLength })
+        {
+            throw new DomainException("voucher.line_unit_too_long", $"Dòng {lineNo}: đơn vị tính tối đa {UnitNameMaxLength} ký tự.");
+        }
+
         var description = input.Description?.Trim();
         if (description is { Length: > DescriptionMaxLength })
         {
@@ -111,6 +133,9 @@ public sealed class VoucherLine : Entity
             PartnerId = input.PartnerId,
             ItemId = input.ItemId,
             ItemName = string.IsNullOrEmpty(itemName) ? null : itemName,
+            Quantity = input.Quantity,
+            UnitPrice = input.UnitPrice,
+            UnitName = string.IsNullOrEmpty(unitName) ? null : unitName,
             CostItemId = input.CostItemId,
             DepartmentId = input.DepartmentId,
             DebitBankAccountId = input.DebitBankAccountId,

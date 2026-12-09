@@ -285,6 +285,111 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("catalog_item", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Catalogs.Item", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CodeNormalized")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code_normalized");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal?>("DefaultVatRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("default_vat_rate");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("PurchaseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_account_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("SalesAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_account_id");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("search_text");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item");
+
+                    b.HasIndex("CodeNormalized")
+                        .IsUnique()
+                        .HasDatabaseName("ix_item_code_normalized");
+
+                    b.HasIndex("PurchaseAccountId")
+                        .HasDatabaseName("ix_item_purchase_account_id");
+
+                    b.HasIndex("SalesAccountId")
+                        .HasDatabaseName("ix_item_sales_account_id");
+
+                    b.HasIndex("Kind", "IsActive")
+                        .HasDatabaseName("ix_item_kind_is_active");
+
+                    b.ToTable("item", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Datasets.PeriodLock", b =>
                 {
                     b.Property<int>("Id")
@@ -1741,6 +1846,21 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("partner_id");
 
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("unit_name");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("unit_price");
+
                     b.Property<Guid?>("VatLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("vat_line_id");
@@ -1799,6 +1919,21 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bank_account_account_gl_account_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Catalogs.Item", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_item_account_purchase_account_id");
+
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SalesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_item_account_sales_account_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Partners.PartnerBankAccount", b =>

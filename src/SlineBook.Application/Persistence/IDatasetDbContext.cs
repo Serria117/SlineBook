@@ -39,6 +39,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<CatalogItem> CatalogItems { get; }
 
+    DbSet<Item> Items { get; }
+
     DbSet<Voucher> Vouchers { get; }
 
     DbSet<VoucherLine> VoucherLines { get; }
