@@ -170,6 +170,13 @@ public partial class ShellWindow : Window
     private async void SwitchDataset()
     {
         var current = _shell.Session;
+        var hasUnsaved = _shell.Tabs.Tabs.Any(t => t.IsDirty);
+        var message = hasUnsaved ? UiText.ConfirmSwitchDatasetUnsaved : UiText.ConfirmSwitchDataset;
+        if (!await _shell.ConfirmAsync(message, UiText.SwitchDataset.TrimEnd('…')))
+        {
+            return;
+        }
+
         if (!await _shell.CloseAllTabsAsync(includePinned: true))
         {
             return;
