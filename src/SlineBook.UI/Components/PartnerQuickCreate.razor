@@ -5,6 +5,7 @@
 @using SlineBook.Application.Opening
 @using SlineBook.Application.Partners
 @using SlineBook.Domain.Partners
+@using SlineBook.UI.Pages
 @inject IQueryHandler<GetPartnerQuery, Result<PartnerDetailDto>> GetPartner
 
 <SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@UiText.QuickCreatePartnerTitle" Width="1160px" Dismissible="false">
