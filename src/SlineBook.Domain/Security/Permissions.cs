@@ -35,6 +35,7 @@ public static class Permissions
 
     public const string DatasetCreate = "Dataset.Create";
     public const string DatasetUpgrade = "Dataset.Upgrade";
+    public const string PeriodLock = "Period.Lock";
     public const string PeriodUnlock = "Period.Unlock";
     public const string UserManage = "User.Manage";
 
@@ -46,6 +47,6 @@ public static class Permissions
         CatalogView, CatalogManage,
         VoucherView, VoucherCreate, VoucherUpdate, VoucherPost, VoucherUnpost, VoucherDelete,
         SettlementManage, OpeningManage, BankAccountView, BankAccountManage,
-        DatasetCreate, DatasetUpgrade, PeriodUnlock, UserManage,
+        DatasetCreate, DatasetUpgrade, PeriodLock, PeriodUnlock, UserManage,
     ];
 }

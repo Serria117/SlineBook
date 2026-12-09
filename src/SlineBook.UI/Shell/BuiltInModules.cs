@@ -35,6 +35,7 @@ public static class BuiltInModules
         ["general-vouchers"] = "general-ledger",
         ["vat-closing"] = "general-ledger",
         ["profit-closing"] = "general-ledger",
+        ["period-lock"] = "general-ledger",
         ["purchase-invoices"] = "purchase",
         ["sales-invoices"] = "sales",
         ["purchase-adjustments"] = "purchase",
@@ -301,6 +302,12 @@ public static class BuiltInModules
         };
         yield return new ModuleDefinition("profit-closing", ProfitClosingPageTexts.Title, "sum", UiText.GroupBusiness, typeof(ProfitClosingPage), Permissions.VoucherView,
             ["kết chuyển", "lãi lỗ", "911", "4212", "4211"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("period-lock", PeriodLockPageTexts.Title, "sum", UiText.GroupBusiness, typeof(PeriodLockPage), Permissions.VoucherView,
+            ["khóa sổ", "mở khóa", "ngày khóa sổ"])
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,

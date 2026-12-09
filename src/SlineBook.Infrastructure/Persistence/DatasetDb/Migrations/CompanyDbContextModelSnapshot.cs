@@ -319,6 +319,40 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Datasets.PeriodLockChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_date");
+
+                    b.Property<DateOnly?>("OldDate")
+                        .HasColumnType("date")
+                        .HasColumnName("old_date");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_period_lock_change");
+
+                    b.ToTable("period_lock_change", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Master.SchemaInfo", b =>
                 {
                     b.Property<long>("Id")

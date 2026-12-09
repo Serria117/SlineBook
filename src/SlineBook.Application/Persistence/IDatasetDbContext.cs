@@ -25,6 +25,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<PeriodLock> PeriodLock { get; }
 
+    DbSet<PeriodLockChange> PeriodLockChanges { get; }
+
     DbSet<Partner> Partners { get; }
 
     DbSet<PartnerRole> PartnerRoles { get; }

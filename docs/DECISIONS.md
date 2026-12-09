@@ -248,3 +248,9 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - Không tự kết chuyển 621, 622, 623, 627, 611 và không tự tính thuế TNDN.
 - Đã kết chuyển ngày bằng hoặc sau thì không kết chuyển lại; hủy từ chứng từ mới nhất.
 - Đầu năm tài chính có nút riêng chuyển 4212 → 4211 (chứng từ `ProfitCarryForward`).
+
+## ADR-051 · Khóa sổ (2026-12-09, D5)
+
+- Một ngày khóa sổ cho mỗi dataset. Tiến ngày cần quyền `Period.Lock`; lùi hoặc bỏ khóa cần `Period.Unlock` và lý do.
+- Chặn khóa khi còn chứng từ lưu tạm đến ngày khóa hoặc sổ cái lệch Nợ/Có. Chỉ cảnh báo: thuế GTGT chưa bù trừ, TK loại 5 đến 9 còn số dư, 611, 62x, 631 còn số dư.
+- Mọi lần khóa, mở lưu vào `period_lock_change`.

@@ -22,6 +22,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<PeriodLock> PeriodLock => Set<PeriodLock>();
 
+    public DbSet<PeriodLockChange> PeriodLockChanges => Set<PeriodLockChange>();
+
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<BusinessProfile> BusinessProfile => Set<BusinessProfile>();
@@ -73,6 +75,15 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.Id).ValueGeneratedNever();
             b.Property(x => x.UpdatedBy).HasMaxLength(100);
             b.HasData(new PeriodLock { Id = Domain.Datasets.PeriodLock.SingletonId });
+        });
+
+        modelBuilder.Entity<PeriodLockChange>(b =>
+        {
+            b.ToTable("period_lock_change");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Reason).HasMaxLength(Domain.Datasets.PeriodLockChange.ReasonMaxLength);
+            b.Property(x => x.ChangedBy).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Account>(b =>

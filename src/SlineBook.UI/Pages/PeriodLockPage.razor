@@ -1,0 +1,178 @@
+@* Sets and moves back the lock date, with the checks before locking and the history (ADR-051). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Closing
+@using SlineBook.Application.Common
+@using SlineBook.Application.Security
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetPeriodLockQuery, Result<PeriodLockDto>> GetLock
+@inject ICommandHandler<SetPeriodLockCommand, Result> SetLock
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@PeriodLockPageTexts.Title</h1>
+            <div class="sb-subtitle">@PeriodLockPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@(IsUnlock ? PeriodLockPageTexts.Unlock : PeriodLockPageTexts.Lock)" Primary="true" Disabled="@(!CanApply)" OnClick="ApplyAsync" />
+            <SbToolbarButton Text="@PeriodLockPageTexts.UnlockAll" Disabled="@(!_canUnlock || _busy || _data?.LockDate is null)" OnClick="UnlockAllAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-pad sb-strong">
+        @PeriodLockPageTexts.Current: @(_data?.LockDate is { } locked ? SbFormat.Date(locked) : PeriodLockPageTexts.NotLocked)
+    </div>
+
+    <div class="sb-form-grid sb-form-grid-2">
+        <SbFormField Label="@PeriodLockPageTexts.NewDate">
+            <SbDateInput Value="_date" ValueChanged="OnDateChangedAsync" />
+        </SbFormField>
+        <SbFormField Label="@PeriodLockPageTexts.Reason">
+            <input class="sb-input" maxlength="500" @bind="_reason" />
+        </SbFormField>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+
+    @if (_data is not null)
+    {
+        @if (!IsUnlock && _date is not null)
+        {
+            @if (_data.Issues.Count == 0)
+            {
+                <div class="sb-pad">@PeriodLockPageTexts.AllClear</div>
+            }
+            else
+            {
+                <div class="sb-table-wrap">
+                    <table class="sb-table">
+                        <tbody>
+                            @foreach (var issue in _data.Issues)
+                            {
+                                <tr>
+                                    <td style="width:120px" class="sb-strong">@(issue.Blocking ? PeriodLockPageTexts.Blocking : PeriodLockPageTexts.Warning)</td>
+                                    <td>@issue.Message</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+
+        @if (_data.History.Count > 0)
+        {
+            <div class="sb-section-header sb-mt">@PeriodLockPageTexts.History</div>
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th>@PeriodLockPageTexts.ChangedAt</th>
+                            <th>@PeriodLockPageTexts.ChangedBy</th>
+                            <th>@PeriodLockPageTexts.From</th>
+                            <th>@PeriodLockPageTexts.To</th>
+                            <th>@PeriodLockPageTexts.Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in _data.History)
+                        {
+                            <tr>
+                                <td>@c.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@c.ChangedBy</td>
+                                <td>@(c.OldDate is { } old ? SbFormat.Date(old) : "—")</td>
+                                <td>@(c.NewDate is { } next ? SbFormat.Date(next) : "—")</td>
+                                <td>@c.Reason</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private PeriodLockDto? _data;
+    private DateOnly? _date = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1);
+    private string? _reason;
+    private string? _error;
+    private bool _busy, _canLock, _canUnlock;
+
+    private bool IsUnlock => _data?.LockDate is { } locked && _date is { } date && date < locked;
+
+    private bool CanApply => !_busy && _data is not null && _date is not null && _date != _data.LockDate
+        && (IsUnlock ? _canUnlock : _canLock && !_data.Issues.Any(i => i.Blocking));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canLock = Authorizer.Require(PermissionCodes.PeriodLock) is null;
+        _canUnlock = Authorizer.Require(PermissionCodes.PeriodUnlock) is null;
+        await LoadAsync();
+    }
+
+    private async Task OnDateChangedAsync(DateOnly? date)
+    {
+        _date = date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        var result = await GetLock.HandleAsync(new GetPeriodLockQuery(_date));
+        if (result.IsFailure)
+        {
+            _data = null;
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _data = result.Value;
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (_date is { } date)
+        {
+            var question = IsUnlock ? PeriodLockPageTexts.ConfirmUnlock : PeriodLockPageTexts.ConfirmLock;
+            await SaveAsync(date, string.Format(question, SbFormat.Date(date)));
+        }
+    }
+
+    private Task UnlockAllAsync() => SaveAsync(null, PeriodLockPageTexts.ConfirmUnlockAll);
+
+    private async Task SaveAsync(DateOnly? date, string question)
+    {
+        if (_busy || !await Shell.ConfirmAsync(question))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await SetLock.HandleAsync(new SetPeriodLockCommand(date, _reason));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            _reason = null;
+            Toasts.Show(PeriodLockPageTexts.Done, ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
