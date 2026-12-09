@@ -11,6 +11,7 @@ public static class UiText
     public const string Change = "Đổi";
     public const string UserName = "Tên đăng nhập";
     public const string Password = "Mật khẩu";
+    public const string RememberLogin = "Lưu thông tin đăng nhập";
     public const string Login = "Đăng nhập";
     public const string SignOut = "Đăng xuất";
     public const string Hello = "Xin chào,";
@@ -148,4 +149,52 @@ public static class UiText
     public const string TaxLookupApplied = "Đã lấy thông tin doanh nghiệp từ MST.";
     public const string TaxLookupInactiveWarning = "Đã lấy thông tin. Lưu ý trạng thái MST: {0}";
     public const string ConfirmOverwriteFromTaxCode = "Đã có tên hoặc địa chỉ doanh nghiệp. Bạn có muốn ghi đè bằng dữ liệu tra cứu từ MST không?";
+
+    // Login & workspace selector redesign
+    public const string AppTagline = "Phần mềm kế toán cho doanh nghiệp Việt Nam";
+    public const string LoginSubtitle = "Đăng nhập để truy cập và làm việc với dữ liệu kế toán.";
+    public const string FeatureMultiCompany = "Quản lý nhiều doanh nghiệp & bộ dữ liệu độc lập";
+    public const string FeatureRegimes = "Hỗ trợ đầy đủ chế độ kế toán TT133, TT200, TT99";
+    public const string FeatureSecurity = "Kết nối PostgreSQL an toàn, bảo mật cục bộ";
+    public const string ChangeServer = "Đổi máy chủ";
+    public const string SigningIn = "Đang đăng nhập…";
+    public const string OpeningDataset = "Đang mở dữ liệu…";
+    public const string ShowPassword = "Hiện mật khẩu";
+    public const string HidePassword = "Ẩn mật khẩu";
+
+    public const string WorkspaceTitle = "Chọn dữ liệu làm việc";
+    public const string SearchCompanyPlaceholder = "Tìm tên doanh nghiệp, MST…";
+    public const string SearchDatasetPlaceholder = "Tìm tên dữ liệu, CSDL…";
+    public const string FilterAll = "Tất cả";
+    public const string NoTaxCode = "Chưa có MST";
+    public const string DatasetCountFormat = "{0} dữ liệu";
+    public const string NoCompanyMatch = "Không tìm thấy doanh nghiệp phù hợp.";
+    public const string NoDatasetMatch = "Không tìm thấy dữ liệu phù hợp với bộ lọc.";
+    public const string SelectCompanyPrompt = "Chọn một doanh nghiệp ở danh sách bên trái để xem dữ liệu.";
+    public const string Refresh = "Làm mới";
+    public const string CurrentSelectionPrefix = "Đang chọn:";
+    public const string NoDatasetSelected = "Chọn một bộ dữ liệu để bắt đầu làm việc.";
+    public const string StartDateLabel = "Bắt đầu:";
+    public const string UpdatedAtLabel = "Cập nhật:";
+    public const string VatMethodLabel = "GTGT:";
+    public const string VatDeduction = "Khấu trừ";
+    public const string VatDirect = "Trực tiếp";
+    public const string StatusProvisioning = "Đang khởi tạo";
+    public const string RestoreWindow = "Khôi phục kích thước";
+    public const string ClearSearch = "Xóa tìm kiếm";
+
+    // Create dataset dialog redesign
+    public const string CreateDatasetSubtitle = "Khởi tạo cơ sở dữ liệu kế toán mới cho đơn vị";
+    public const string SectionGeneral = "Thông tin chung";
+    public const string SectionBusiness = "Thiết lập nghiệp vụ";
+    public const string SectionCosting = "Giá thành sản xuất / xây lắp";
+    public const string DecimalQuantity = "Số lượng";
+    public const string DecimalUnitPrice = "Đơn giá";
+    public const string DecimalForeignAmount = "Nguyên tệ";
+    public const string DecimalsTitle = "Số chữ số thập phân";
+    public const string AliasShortLabel = "Tên dữ liệu";
+    public const string AliasHint = "Không sửa được sau khi tạo. Tên CSDL do hệ thống tự đặt theo MST.";
+
+    // Create company dialog redesign
+    public const string CreateCompanySubtitle = "Khai báo pháp nhân mới để quản lý dữ liệu kế toán";
 }

@@ -11,22 +11,74 @@ using SlineBook.Application.Datasets;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Desktop.Services;
+using SlineBook.Domain.Common;
+using SlineBook.Domain.Master;
+using SlineBook.Domain.Policies;
 
 namespace SlineBook.Desktop.ViewModels;
 
-/// <summary>A dataset of the selected company, as listed on the login screen.</summary>
-public sealed record DatasetItem(Guid Id, string Alias, string RegimeCode, string DatabaseName, string StartDate)
+/// <summary>A company ("đơn vị làm việc") displayed in the left workspace pane.</summary>
+public sealed record CompanyItem(
+    Guid Id,
+    string Name,
+    string? TaxCode,
+    string? Address,
+    int DatasetCount)
+{
+    public string Initials { get; } = ComputeInitials(Name);
+
+    public string TaxCodeDisplay => string.IsNullOrWhiteSpace(TaxCode) ? UiText.NoTaxCode : $"MST: {TaxCode}";
+
+    public string DatasetCountDisplay => string.Format(CultureInfo.CurrentCulture, UiText.DatasetCountFormat, DatasetCount);
+
+    public bool HasAddress => !string.IsNullOrWhiteSpace(Address);
+
+    public string SearchIndex { get; } = SearchText.Normalize($"{Name} {TaxCode} {Address}");
+
+    private static string ComputeInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "DN";
+        }
+
+        if (parts.Length == 1)
+        {
+            return parts[0].Length >= 2
+                ? parts[0][..2].ToUpperInvariant()
+                : parts[0].ToUpperInvariant();
+        }
+
+        return string.Concat(char.ToUpperInvariant(parts[0][0]), char.ToUpperInvariant(parts[^1][0]));
+    }
+}
+
+/// <summary>A dataset of the selected company, as listed in the right workspace pane.</summary>
+public sealed record DatasetItem(
+    Guid Id,
+    string Alias,
+    string RegimeCode,
+    string DatabaseName,
+    string StartDate,
+    string SectorsDisplay,
+    string VatMethodDisplay,
+    string LastChangedDate,
+    bool IsProvisioning)
 {
     public string Detail => $"Bắt đầu {StartDate} · {DatabaseName}";
+
+    public string SearchIndex { get; } = SearchText.Normalize($"{Alias} {DatabaseName} {RegimeCode} {SectorsDisplay}");
 }
 
 /// <summary>
-/// Compact login screen (redesign 2026-12-05): sign in with user name and password → choose the company
-/// ("đơn vị làm việc") → choose one of its datasets → open. Buttons add a company or a dataset (a dataset always
-/// belongs to an existing company). The PostgreSQL connection is configured in a separate dialog.
+/// Resizable 2-stage login and company/dataset workspace selector:
+/// Stage 1: sign in with user name and password (with PostgreSQL connection card).
+/// Stage 2: searchable master-detail selector for companies ("đơn vị làm việc") and their datasets.
 /// </summary>
 public sealed partial class LoginViewModel(
     IConnectionProfileStore profiles,
+    ILoginCredentialStore loginCredentials,
     IConnectionTester tester,
     IServerConnection serverConnection,
     IMasterDatabaseManager master,
@@ -40,12 +92,17 @@ public sealed partial class LoginViewModel(
     IDialogService dialogs,
     ILogger<LoginViewModel> logger) : ObservableObject
 {
+    private readonly List<CompanyItem> _allCompanies = [];
+    private readonly List<DatasetItem> _allDatasets = [];
     private ConnectionProfile? _profile;
     private string _dbPassword = string.Empty;
     private Guid? _preferredDatasetId;
 
     [ObservableProperty]
     private string _connectionSummary = UiText.NoConnection;
+
+    [ObservableProperty]
+    private bool _hasConnection;
 
     [ObservableProperty]
     private string _userName = string.Empty;
@@ -57,24 +114,50 @@ public sealed partial class LoginViewModel(
     private bool _messageIsError;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(OpenCommand), nameof(AddCompanyCommand), nameof(AddDatasetCommand))]
+    private bool _isPasswordVisible;
+
+    [ObservableProperty]
+    private bool _rememberLogin;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(OpenCommand), nameof(AddCompanyCommand), nameof(AddDatasetCommand), nameof(RefreshCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSignedOut), nameof(Greeting))]
+    [NotifyPropertyChangedFor(nameof(IsSignedOut), nameof(Greeting), nameof(UserInitials))]
     [NotifyCanExecuteChangedFor(nameof(AddCompanyCommand), nameof(AddDatasetCommand))]
     private SignedInUser? _user;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectionSummary), nameof(HasSelectedCompany))]
     [NotifyCanExecuteChangedFor(nameof(AddDatasetCommand))]
-    private CompanyOption? _selectedCompany;
+    private CompanyItem? _selectedCompany;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectionSummary))]
     [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     private DatasetItem? _selectedDataset;
 
     [ObservableProperty]
+    private string _companySearchText = string.Empty;
+
+    [ObservableProperty]
+    private string _datasetSearchText = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedRegimeFilter = string.Empty;
+
+    [ObservableProperty]
     private string? _datasetHint;
+
+    [ObservableProperty]
+    private string? _companyEmptyMessage;
+
+    [ObservableProperty]
+    private int _totalCompanyCount;
+
+    [ObservableProperty]
+    private int _totalDatasetCount;
 
     public string Password { get; set; } = string.Empty;
 
@@ -84,9 +167,43 @@ public sealed partial class LoginViewModel(
 
     public bool IsAdmin => User?.IsSystemAdmin == true;
 
+    public bool HasSelectedCompany => SelectedCompany is not null;
+
+    public bool HasCompanies => Companies.Count > 0;
+
+    public bool HasDatasets => Datasets.Count > 0;
+
+    public bool HasCompanySearch => !string.IsNullOrWhiteSpace(CompanySearchText);
+
+    public bool HasDatasetSearch => !string.IsNullOrWhiteSpace(DatasetSearchText);
+
+    public bool CanQuickAddCompany => IsAdmin && _allCompanies.Count == 0;
+
+    public bool CanQuickAddDataset => IsAdmin && SelectedCompany is not null && _allDatasets.Count == 0;
+
     public string Greeting => User is null ? string.Empty : $"{UiText.Hello} {User.DisplayName}";
 
-    public ObservableCollection<CompanyOption> Companies { get; } = [];
+    public string UserInitials
+    {
+        get
+        {
+            if (User is null || string.IsNullOrWhiteSpace(User.DisplayName))
+            {
+                return "?";
+            }
+
+            var parts = User.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length == 1
+                ? parts[0][..1].ToUpperInvariant()
+                : string.Concat(char.ToUpperInvariant(parts[0][0]), char.ToUpperInvariant(parts[^1][0]));
+        }
+    }
+
+    public string SelectionSummary => SelectedCompany is not null && SelectedDataset is not null
+        ? $"{UiText.CurrentSelectionPrefix} {SelectedCompany.Name} › {SelectedDataset.Alias} ({SelectedDataset.RegimeCode})"
+        : UiText.NoDatasetSelected;
+
+    public ObservableCollection<CompanyItem> Companies { get; } = [];
 
     public ObservableCollection<DatasetItem> Datasets { get; } = [];
 
@@ -101,13 +218,39 @@ public sealed partial class LoginViewModel(
 
     public event EventHandler<DatasetSession>? DatasetOpened;
 
+    public event EventHandler? SignedIn;
+
+    public event EventHandler? SignedOut;
+
+    public event EventHandler<string>? PasswordLoaded;
+
     partial void OnUserChanged(SignedInUser? value)
     {
         OnPropertyChanged(nameof(IsSignedIn));
         OnPropertyChanged(nameof(IsAdmin));
+        OnPropertyChanged(nameof(CanQuickAddCompany));
+        OnPropertyChanged(nameof(CanQuickAddDataset));
     }
 
-    partial void OnSelectedCompanyChanged(CompanyOption? value) => _ = LoadDatasetsAsync();
+    partial void OnSelectedCompanyChanged(CompanyItem? value)
+    {
+        OnPropertyChanged(nameof(CanQuickAddDataset));
+        _ = LoadDatasetsAsync();
+    }
+
+    partial void OnCompanySearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasCompanySearch));
+        ApplyCompanyFilter();
+    }
+
+    partial void OnDatasetSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasDatasetSearch));
+        ApplyDatasetFilter();
+    }
+
+    partial void OnSelectedRegimeFilterChanged(string value) => ApplyDatasetFilter();
 
     public async Task LoadAsync()
     {
@@ -120,6 +263,14 @@ public sealed partial class LoginViewModel(
         }
 
         UpdateConnectionSummary();
+
+        if (await loginCredentials.LoadAsync() is { } credentials)
+        {
+            UserName = credentials.UserName;
+            Password = credentials.Password;
+            RememberLogin = true;
+            PasswordLoaded?.Invoke(this, credentials.Password);
+        }
     }
 
     /// <summary>
@@ -138,16 +289,31 @@ public sealed partial class LoginViewModel(
         await LoadCompaniesAsync(companyId);
     }
 
-    private void UpdateConnectionSummary() =>
+    private void UpdateConnectionSummary()
+    {
+        HasConnection = _profile is not null;
         ConnectionSummary = _profile is null
             ? UiText.NoConnection
             : $"{_profile.Host}:{_profile.Port.ToString(CultureInfo.InvariantCulture)} · {_profile.Username}";
+    }
 
     private void ShowMessage(string? text, bool isError = true)
     {
         Message = text;
         MessageIsError = isError;
     }
+
+    [RelayCommand]
+    private void TogglePasswordVisibility() => IsPasswordVisible = !IsPasswordVisible;
+
+    [RelayCommand]
+    private void ClearCompanySearch() => CompanySearchText = string.Empty;
+
+    [RelayCommand]
+    private void ClearDatasetSearch() => DatasetSearchText = string.Empty;
+
+    [RelayCommand]
+    private void SetRegimeFilter(string? regime) => SelectedRegimeFilter = regime ?? string.Empty;
 
     [RelayCommand]
     private void ChangeConnection()
@@ -194,6 +360,7 @@ public sealed partial class LoginViewModel(
                 return;
             }
 
+            ShowMessage(UiText.SigningIn, isError: false);
             var result = await login.HandleAsync(new LoginCommand(UserName, Password));
             if (result.IsFailure)
             {
@@ -201,8 +368,18 @@ public sealed partial class LoginViewModel(
                 return;
             }
 
+            if (RememberLogin)
+            {
+                await loginCredentials.SaveAsync(UserName, Password);
+            }
+            else
+            {
+                await loginCredentials.ClearAsync();
+            }
+
             ShowMessage(null);
             User = result.Value;
+            SignedIn?.Invoke(this, EventArgs.Empty);
             await LoadCompaniesAsync(selectId: null);
         }
         catch (Exception ex)
@@ -245,40 +422,116 @@ public sealed partial class LoginViewModel(
     {
         session.SignOut();
         User = null;
+        _allCompanies.Clear();
+        _allDatasets.Clear();
         Companies.Clear();
         Datasets.Clear();
+        TotalCompanyCount = 0;
+        TotalDatasetCount = 0;
         SelectedCompany = null;
+        SelectedDataset = null;
+        CompanySearchText = string.Empty;
+        DatasetSearchText = string.Empty;
+        SelectedRegimeFilter = string.Empty;
+        DatasetHint = null;
+        CompanyEmptyMessage = null;
+        IsPasswordVisible = false;
         Password = string.Empty;
+        ShowMessage(null);
+        OnPropertyChanged(nameof(HasCompanies));
+        OnPropertyChanged(nameof(HasDatasets));
+        SignedOut?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task RefreshAsync()
+    {
+        var companyId = SelectedCompany?.Id;
+        _preferredDatasetId = SelectedDataset?.Id;
+        ShowMessage(null);
+        await LoadCompaniesAsync(companyId);
     }
 
     private async Task LoadCompaniesAsync(Guid? selectId)
     {
         var result = await listCompanies.HandleAsync(new ListCompaniesQuery());
+        _allCompanies.Clear();
         Companies.Clear();
         if (result.IsFailure)
         {
             ShowMessage(result.Error!.Message);
+            TotalCompanyCount = 0;
+            OnPropertyChanged(nameof(HasCompanies));
+            OnPropertyChanged(nameof(CanQuickAddCompany));
             return;
         }
 
         foreach (var company in result.Value)
         {
+            _allCompanies.Add(new CompanyItem(
+                company.Id,
+                company.Name,
+                company.TaxCode,
+                company.Address,
+                company.DatasetCount));
+        }
+
+        TotalCompanyCount = _allCompanies.Count;
+        OnPropertyChanged(nameof(CanQuickAddCompany));
+        ApplyCompanyFilter(selectId);
+    }
+
+    private void ApplyCompanyFilter(Guid? preferredSelectId = null)
+    {
+        var keepId = preferredSelectId ?? SelectedCompany?.Id;
+        var terms = SearchText.Terms(CompanySearchText);
+
+        var filtered = terms.Length == 0
+            ? _allCompanies
+            : _allCompanies.Where(c => terms.All(t => c.SearchIndex.Contains(t, StringComparison.Ordinal))).ToList();
+
+        Companies.Clear();
+        foreach (var company in filtered)
+        {
             Companies.Add(company);
         }
 
-        SelectedCompany = Companies.FirstOrDefault(c => c.Id == selectId) ?? (Companies.Count > 0 ? Companies[0] : null);
-        if (Companies.Count == 0)
+        OnPropertyChanged(nameof(HasCompanies));
+        CompanyEmptyMessage = _allCompanies.Count == 0
+            ? (IsAdmin ? UiText.NoCompanyAdmin : UiText.NoCompanyUser)
+            : (Companies.Count == 0 ? UiText.NoCompanyMatch : null);
+
+        SelectedCompany = Companies.FirstOrDefault(c => c.Id == keepId)
+            ?? (Companies.Count > 0 ? Companies[0] : null);
+
+        if (SelectedCompany is null)
         {
-            DatasetHint = IsAdmin ? UiText.NoCompanyAdmin : UiText.NoCompanyUser;
+            _allDatasets.Clear();
+            Datasets.Clear();
+            TotalDatasetCount = 0;
+            SelectedDataset = null;
+            OnPropertyChanged(nameof(HasDatasets));
+            OnPropertyChanged(nameof(CanQuickAddDataset));
+            DatasetHint = _allCompanies.Count == 0
+                ? (IsAdmin ? UiText.NoCompanyAdmin : UiText.NoCompanyUser)
+                : UiText.SelectCompanyPrompt;
         }
     }
 
     private async Task LoadDatasetsAsync(Guid? selectId = null)
     {
+        _allDatasets.Clear();
         Datasets.Clear();
         SelectedDataset = null;
+        TotalDatasetCount = 0;
+        OnPropertyChanged(nameof(HasDatasets));
+        OnPropertyChanged(nameof(CanQuickAddDataset));
+
         if (SelectedCompany is null || User is null)
         {
+            DatasetHint = _allCompanies.Count == 0
+                ? (IsAdmin ? UiText.NoCompanyAdmin : UiText.NoCompanyUser)
+                : UiText.SelectCompanyPrompt;
             return;
         }
 
@@ -293,12 +546,73 @@ public sealed partial class LoginViewModel(
 
         foreach (var d in result.Value.SelectMany(c => c.Datasets))
         {
-            Datasets.Add(new DatasetItem(d.Id, d.Alias, d.RegimeCode, d.DatabaseName,
-                d.AccountingStartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)));
+            _allDatasets.Add(new DatasetItem(
+                d.Id,
+                d.Alias,
+                d.RegimeCode,
+                d.DatabaseName,
+                d.AccountingStartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                FormatSectors(d.Sectors),
+                d.VatMethod == VatMethod.DirectOnRevenue ? UiText.VatDirect : UiText.VatDeduction,
+                d.LastChangedAt.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                d.Status == DatasetStatus.Provisioning));
         }
 
-        SelectedDataset = Datasets.FirstOrDefault(d => d.Id == selectId) ?? (Datasets.Count > 0 ? Datasets[0] : null);
-        DatasetHint = Datasets.Count == 0 ? (IsAdmin ? UiText.NoDatasetAdmin : UiText.NoDatasetUser) : null;
+        TotalDatasetCount = _allDatasets.Count;
+        OnPropertyChanged(nameof(CanQuickAddDataset));
+        ApplyDatasetFilter(selectId);
+    }
+
+    private void ApplyDatasetFilter(Guid? preferredSelectId = null)
+    {
+        var keepId = preferredSelectId ?? SelectedDataset?.Id;
+        var terms = SearchText.Terms(DatasetSearchText);
+        var regime = SelectedRegimeFilter;
+
+        var filtered = _allDatasets.Where(d =>
+            (string.IsNullOrEmpty(regime) || string.Equals(d.RegimeCode, regime, StringComparison.OrdinalIgnoreCase))
+            && (terms.Length == 0 || terms.All(t => d.SearchIndex.Contains(t, StringComparison.Ordinal))))
+            .ToList();
+
+        Datasets.Clear();
+        foreach (var dataset in filtered)
+        {
+            Datasets.Add(dataset);
+        }
+
+        OnPropertyChanged(nameof(HasDatasets));
+        DatasetHint = _allDatasets.Count == 0
+            ? (IsAdmin ? UiText.NoDatasetAdmin : UiText.NoDatasetUser)
+            : (Datasets.Count == 0 ? UiText.NoDatasetMatch : null);
+
+        SelectedDataset = Datasets.FirstOrDefault(d => d.Id == keepId)
+            ?? (Datasets.Count > 0 ? Datasets[0] : null);
+    }
+
+    private static string FormatSectors(BusinessSector sectors)
+    {
+        var names = new List<string>(4);
+        if (sectors.HasFlag(BusinessSector.Trade))
+        {
+            names.Add(UiText.SectorTrade);
+        }
+
+        if (sectors.HasFlag(BusinessSector.Service))
+        {
+            names.Add(UiText.SectorService);
+        }
+
+        if (sectors.HasFlag(BusinessSector.Manufacturing))
+        {
+            names.Add(UiText.SectorManufacturing);
+        }
+
+        if (sectors.HasFlag(BusinessSector.Construction))
+        {
+            names.Add(UiText.SectorConstruction);
+        }
+
+        return names.Count == 0 ? UiText.SectorTrade : string.Join(", ", names);
     }
 
     private bool CanAddCompany() => !IsBusy && IsAdmin;
@@ -308,6 +622,7 @@ public sealed partial class LoginViewModel(
     {
         if (RequestAddCompany?.Invoke() is { } created)
         {
+            CompanySearchText = string.Empty;
             await LoadCompaniesAsync(created.Id);
         }
     }
@@ -319,12 +634,10 @@ public sealed partial class LoginViewModel(
     {
         if (RequestAddDataset?.Invoke(SelectedCompany?.Id) is { } created)
         {
-            if (created.CompanyId != SelectedCompany?.Id)
-            {
-                await LoadCompaniesAsync(created.CompanyId);
-            }
-
-            await LoadDatasetsAsync(created.DatasetId);
+            DatasetSearchText = string.Empty;
+            SelectedRegimeFilter = string.Empty;
+            _preferredDatasetId = created.DatasetId;
+            await LoadCompaniesAsync(created.CompanyId);
         }
     }
 
@@ -335,6 +648,7 @@ public sealed partial class LoginViewModel(
     {
         var item = SelectedDataset!;
         IsBusy = true;
+        ShowMessage(UiText.OpeningDataset, isError: false);
         try
         {
             var info = await checkUpgrade.HandleAsync(new CheckDatasetUpgradeQuery(item.Id));
@@ -360,6 +674,7 @@ public sealed partial class LoginViewModel(
                 var question = string.Format(CultureInfo.CurrentCulture, UiText.DatasetUpgrade, item.Alias, string.Join(", ", parts));
                 if (!dialogs.Confirm(question, UiText.MasterUpgradeTitle))
                 {
+                    ShowMessage(null);
                     return;
                 }
 
@@ -378,6 +693,7 @@ public sealed partial class LoginViewModel(
                 return;
             }
 
+            ShowMessage(null);
             DatasetOpened?.Invoke(this, opened.Value);
         }
         catch (Exception ex)
