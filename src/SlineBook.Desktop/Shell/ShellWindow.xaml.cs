@@ -205,6 +205,13 @@ public partial class ShellWindow : Window
             return;
         }
 
+        var hasUnsaved = _shell.Tabs.Tabs.Any(t => t.IsDirty);
+        var message = string.Format(hasUnsaved ? UiText.ConfirmChangeFiscalYearUnsaved : UiText.ConfirmChangeFiscalYear, year);
+        if (!await _shell.ConfirmAsync(message, UiText.ChangeFiscalYear.TrimEnd('…')))
+        {
+            return;
+        }
+
         var opened = await _openDataset.HandleAsync(new OpenDatasetQuery(session.DatasetId, year));
         if (opened.IsFailure)
         {

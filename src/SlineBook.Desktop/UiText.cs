@@ -86,7 +86,9 @@ public static class UiText
     public const string SwitchDataset = "Đổi dữ liệu làm việc…";
     public const string ConfirmSwitchDataset = "Đổi dữ liệu làm việc? Các tab đang mở sẽ được đóng và bạn quay lại màn hình chọn đơn vị.";
     public const string ConfirmSwitchDatasetUnsaved = "Đổi dữ liệu làm việc? Các tab đang mở sẽ được đóng và bạn quay lại màn hình chọn đơn vị." + "\n\n" + "Một số tab còn thay đổi chưa lưu, những thay đổi này sẽ bị mất nếu bạn tiếp tục.";
-    public const string ChangeFiscalYear = "Đổi năm tài chính…";
+    public const string ConfirmChangeFiscalYear = "Đổi sang năm tài chính {0}? Các tab đang mở sẽ được đóng.";
+    public const string ConfirmChangeFiscalYearUnsaved = "Đổi sang năm tài chính {0}? Các tab đang mở sẽ được đóng." + "\n\n" + "Một số tab còn thay đổi chưa lưu, những thay đổi này sẽ bị mất nếu bạn tiếp tục.";
+    public const string ChangeFiscalYear ="Đổi năm tài chính…";
     public const string CloseAllTabs = "Đóng tất cả tab";
     public const string Exit = "Thoát";
     public const string About = "Giới thiệu SlineBook";
