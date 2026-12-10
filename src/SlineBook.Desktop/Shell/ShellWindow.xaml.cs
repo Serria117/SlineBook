@@ -46,7 +46,8 @@ public partial class ShellWindow : Window
             _toastTimer.Stop();
             Toast.IsOpen = false;
         };
-        StateChanged += (_, _) => RootBorder.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+        UpdateMaximizedMargin();
+        StateChanged += (_, _) => UpdateMaximizedMargin();
         Closing += OnClosing;
         Closed += (_, _) =>
         {
@@ -56,6 +57,9 @@ public partial class ShellWindow : Window
             _shell.DatasetRefreshHandler = null;
         };
     }
+
+    private void UpdateMaximizedMargin() =>
+        RootBorder.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
 
     /// <summary>Shows the shell for an opened dataset and opens the dashboard tab.</summary>
     public void Open(DatasetSession session)

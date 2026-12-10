@@ -60,19 +60,31 @@
     </text>;
 }
 
-<div class="sb-page">
-    <div class="sb-page-header">
-        <div>
+<div class="sb-page sb-invoice-page">
+    <div class="sb-invoice-header">
+        <div class="sb-invoice-title-row">
             <h1>@VoucherPageTexts.TypeName(Type) @_number</h1>
-            <div class="sb-subtitle">
-                <span class="sb-badge @(_posted ? "sb-badge-success" : "sb-badge-muted")">@(_posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span>
-                @if (_posted)
-                {
-                    <span class="sb-muted"> · @VoucherPageTexts.Locked</span>
-                }
-            </div>
+            <span class="sb-badge @(_posted ? "sb-badge-success" : "sb-badge-muted")">@(_posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span>
+            @if (_posted)
+            {
+                <span class="sb-muted">· @VoucherPageTexts.Locked</span>
+            }
         </div>
-
+        @if (HasTradeKind)
+        {
+            <div class="sb-kind-pills" role="radiogroup" aria-label="@InvoiceTexts.PurchaseKindLabel">
+                <label class="sb-kind-pill @(_purchaseKind == TradeKind.Goods ? "active" : null) @(!CanEdit ? "is-disabled" : null)">
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Goods)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(TradeKind.Goods)" />
+                    @(IsPurchase ? InvoiceTexts.PurchaseKindGoods : InvoiceTexts.SalesKindGoods)
+                </label>
+                <label class="sb-kind-pill @(_purchaseKind == TradeKind.Services ? "active" : null) @(!CanEdit ? "is-disabled" : null)">
+                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Services)" disabled="@(!CanEdit)"
+                           @onchange="() => SetPurchaseKind(TradeKind.Services)" />
+                    @(IsPurchase ? InvoiceTexts.PurchaseKindServices : InvoiceTexts.SalesKindServices)
+                </label>
+            </div>
+        }
     </div>
 
     @if (_loadError is not null)
@@ -81,179 +93,216 @@
     }
     else
     {
-        @if (HasTradeKind)
-        {
-            <div class="sb-kind-switch" role="radiogroup" aria-label="@InvoiceTexts.PurchaseKindLabel">
-                <span class="sb-muted">@InvoiceTexts.PurchaseKindLabel</span>
-                <label class="sb-radio">
-                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Goods)" disabled="@(!CanEdit)"
-                           @onchange="() => SetPurchaseKind(TradeKind.Goods)" />
-                    @(IsPurchase ? InvoiceTexts.PurchaseKindGoods : InvoiceTexts.SalesKindGoods)
-                </label>
-                <label class="sb-radio">
-                    <input type="radio" name="purchase-kind" checked="@(_purchaseKind == TradeKind.Services)" disabled="@(!CanEdit)"
-                           @onchange="() => SetPurchaseKind(TradeKind.Services)" />
-                    @(IsPurchase ? InvoiceTexts.PurchaseKindServices : InvoiceTexts.SalesKindServices)
-                </label>
-            </div>
-        }
-
-        <div class="sb-form-grid sb-form-grid-2">
-            <SbFormField Label="@VoucherPageTexts.Number">
-                <input @bind="_number" @bind:event="oninput" @bind:after="MarkDirty" maxlength="30" disabled="@(!CanEdit)" placeholder="@VoucherPageTexts.AutoNumber" />
-            </SbFormField>
-            @if (IsAdjustment)
-            {
-                <SbFormField Label="@InvoiceTexts.OriginalInvoice" Required="true">
-                    <select @bind="_originalId" @bind:after="MarkDirty" disabled="@(!CanEdit)">
-                        <option value="">—</option>
-                        @foreach (var o in _originals)
-                        {
-                            <option value="@o.Id">@o.Number · @SbFormat.Date(o.PostingDate) · @o.PartnerName · @SbFormat.Number(o.TotalAmount, 0)</option>
-                        }
-                    </select>
-                </SbFormField>
-                <SbFormField Label="@InvoiceTexts.Reason" Required="true">
-                    <select @bind="_kind" @bind:after="MarkDirty" disabled="@(!CanEdit)">
-                        <option value="@AdjustmentKind.Discount">@InvoiceTexts.ReasonDiscount</option>
-                        <option value="@AdjustmentKind.Return">@InvoiceTexts.ReasonReturn</option>
-                        <option value="@AdjustmentKind.Allowance">@InvoiceTexts.ReasonAllowance</option>
-                    </select>
-                </SbFormField>
-            }
-            else
-            {
-                <SbFormField Label="@(IsPurchase ? InvoiceTexts.Supplier : InvoiceTexts.Customer)" Required="true">
-                    <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="MarkDirty"
-                                OnCreateNew="@(n => OpenPartnerDialog(n, (IsPurchase ? SlineBook.Domain.Partners.PartnerRoleType.Supplier : SlineBook.Domain.Partners.PartnerRoleType.Customer), v => _partnerText = v))" AllowCreate="CanCreatePartner"
-                                Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
-                                CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
-                </SbFormField>
-            }
-            <SbFormField Label="@VoucherPageTexts.VoucherDate" Required="true">
-                <SbDateInput Value="_voucherDate" ValueChanged="d => { _voucherDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
-            </SbFormField>
-            <SbFormField Label="@VoucherPageTexts.PostingDate" Required="true">
-                <SbDateInput Value="_postingDate" ValueChanged="OnPostingDateChangedAsync" Disabled="@(!CanEdit)" />
-            </SbFormField>
-            <SbFormField Label="@InvoiceTexts.InvoiceDate">
-                <SbDateInput Value="_invoiceDate" ValueChanged="d => { _invoiceDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
-            </SbFormField>
-            <SbFormField Label="@VoucherPageTexts.Description">
-                <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
-            </SbFormField>
-        </div>
-        @if (IsPurchase && (IsAdjustment || _purchaseKind == TradeKind.Goods))
-        {
-            <label class="sb-checkbox sb-pad">
-                <input type="checkbox" checked="@_isFixedAsset" disabled="@(!CanEdit)" @onchange="e => { _isFixedAsset = (bool)e.Value!; MarkDirty(); }" />
-                @InvoiceTexts.FixedAsset
-            </label>
-        }
-
-        @if (UsesStock)
-        {
-            <div class="sb-actions sb-pad">
-                <label class="sb-checkbox">
-                    <input type="checkbox" checked="@_noStock" disabled="@(!CanEdit)" @onchange="e => { _noStock = (bool)e.Value!; MarkDirty(); }" />
-                    @StockPageTexts.NoStock
-                </label>
-                @if (!_noStock)
+        <div class="sb-invoice-card">
+            <div class="sb-form-grid-12">
+                @if (IsAdjustment)
                 {
-                    <label>@StockPageTexts.Warehouse</label>
-                    <select class="sb-input" disabled="@(!CanEdit)" value="@_warehouseId" @onchange="e => { _warehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
-                        <option value="">@StockPageTexts.ChooseWarehouse</option>
-                        @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == _warehouseId))
-                        {
-                            <option value="@w.Id" selected="@(w.Id.ToString() == _warehouseId)">@w.Name</option>
-                        }
-                    </select>
-                    @if (_warehouses.Count == 0)
-                    {
-                        <span class="sb-muted">@StockPageTexts.NoWarehouseHint</span>
-                    }
+                    <div class="sb-col-5">
+                        <SbFormField Label="@InvoiceTexts.OriginalInvoice" Required="true">
+                            <select @bind="_originalId" @bind:after="MarkDirty" disabled="@(!CanEdit)">
+                                <option value="">—</option>
+                                @foreach (var o in _originals)
+                                {
+                                    <option value="@o.Id">@o.Number · @SbFormat.Date(o.PostingDate) · @o.PartnerName · @SbFormat.Number(o.TotalAmount, 0)</option>
+                                }
+                            </select>
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-3">
+                        <SbFormField Label="@InvoiceTexts.Reason" Required="true">
+                            <select @bind="_kind" @bind:after="MarkDirty" disabled="@(!CanEdit)">
+                                <option value="@AdjustmentKind.Discount">@InvoiceTexts.ReasonDiscount</option>
+                                <option value="@AdjustmentKind.Return">@InvoiceTexts.ReasonReturn</option>
+                                <option value="@AdjustmentKind.Allowance">@InvoiceTexts.ReasonAllowance</option>
+                            </select>
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.Number">
+                            <input @bind="_number" @bind:event="oninput" @bind:after="MarkDirty" maxlength="30" disabled="@(!CanEdit)" placeholder="@VoucherPageTexts.AutoNumber" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.VoucherDate" Required="true">
+                            <SbDateInput Value="_voucherDate" ValueChanged="d => { _voucherDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.PostingDate" Required="true">
+                            <SbDateInput Value="_postingDate" ValueChanged="OnPostingDateChangedAsync" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@InvoiceTexts.InvoiceDate">
+                            <SbDateInput Value="_invoiceDate" ValueChanged="d => { _invoiceDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-8">
+                        <SbFormField Label="@VoucherPageTexts.Description">
+                            <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                }
+                else
+                {
+                    <div class="sb-col-4">
+                        <SbFormField Label="@(IsPurchase ? InvoiceTexts.Supplier : InvoiceTexts.Customer)" Required="true">
+                            <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="MarkDirty"
+                                        OnCreateNew="@(n => OpenPartnerDialog(n, (IsPurchase ? SlineBook.Domain.Partners.PartnerRoleType.Supplier : SlineBook.Domain.Partners.PartnerRoleType.Customer), v => _partnerText = v))" AllowCreate="CanCreatePartner"
+                                        Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
+                                        CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.Number">
+                            <input @bind="_number" @bind:event="oninput" @bind:after="MarkDirty" maxlength="30" disabled="@(!CanEdit)" placeholder="@VoucherPageTexts.AutoNumber" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.VoucherDate" Required="true">
+                            <SbDateInput Value="_voucherDate" ValueChanged="d => { _voucherDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@VoucherPageTexts.PostingDate" Required="true">
+                            <SbDateInput Value="_postingDate" ValueChanged="OnPostingDateChangedAsync" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-2">
+                        <SbFormField Label="@InvoiceTexts.InvoiceDate">
+                            <SbDateInput Value="_invoiceDate" ValueChanged="d => { _invoiceDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-12">
+                        <SbFormField Label="@VoucherPageTexts.Description">
+                            <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
                 }
             </div>
-        }
 
-        <div class="sb-section-header sb-mt">@(IsPurchase ? InvoiceTexts.PurchaseLines : InvoiceTexts.SalesLines)</div>
-        <div class="sb-table-wrap">
-            <table class="sb-table">
-                <thead>
-                    <tr>
-                        @if (HasTradeKind)
+            @if ((IsPurchase && (IsAdjustment || _purchaseKind == TradeKind.Goods)) || UsesStock)
+            {
+                <div class="sb-invoice-options">
+                    <div class="sb-invoice-checks">
+                        @if (IsPurchase && (IsAdjustment || _purchaseKind == TradeKind.Goods))
                         {
-                            <th style="width:150px">@UiText.ItemCodeHeader</th>
-                            <th style="width:220px">@UiText.ItemNameHeader</th>
-                            <th style="width:80px">@ItemPageTexts.Unit</th>
-                            <th style="width:110px" class="num">@ItemPageTexts.Quantity</th>
-                            <th style="width:140px" class="num">@ItemPageTexts.UnitPrice</th>
+                            <label class="sb-checkbox">
+                                <input type="checkbox" checked="@_isFixedAsset" disabled="@(!CanEdit)" @onchange="e => { _isFixedAsset = (bool)e.Value!; MarkDirty(); }" />
+                                @InvoiceTexts.FixedAsset
+                            </label>
                         }
-                        @if (ThroughStock)
+                        @if (UsesStock)
                         {
-                            <th style="width:150px">@StockPageTexts.Warehouse</th>
+                            <label class="sb-checkbox">
+                                <input type="checkbox" checked="@_noStock" disabled="@(!CanEdit)" @onchange="e => { _noStock = (bool)e.Value!; MarkDirty(); }" />
+                                @StockPageTexts.NoStock
+                            </label>
                         }
-                        <th style="width:320px">@AccountHeader</th>
-                        <th>@VoucherPageTexts.Description</th>
-                        <th style="width:170px" class="num">@VoucherPageTexts.Amount</th>
-                        <th style="width:70px"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var line in _lines)
+                    </div>
+                    @if (UsesStock && !_noStock)
                     {
+                        <div class="sb-warehouse-pick">
+                            <label>@StockPageTexts.Warehouse</label>
+                            <select class="sb-input" disabled="@(!CanEdit)" value="@_warehouseId" @onchange="e => { _warehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
+                                <option value="">@StockPageTexts.ChooseWarehouse</option>
+                                @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == _warehouseId))
+                                {
+                                    <option value="@w.Id" selected="@(w.Id.ToString() == _warehouseId)">@w.Name</option>
+                                }
+                            </select>
+                            @if (_warehouses.Count == 0)
+                            {
+                                <span class="sb-muted">@StockPageTexts.NoWarehouseHint</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="sb-invoice-card">
+            <div class="sb-section-bar">
+                <div class="sb-section-title">@(IsPurchase ? InvoiceTexts.PurchaseLines : InvoiceTexts.SalesLines)</div>
+                <div class="sb-section-actions">
+                    <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="AddLine">@VoucherPageTexts.AddLine</button>
+                    @if (HasTradeKind)
+                    {
+                        <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="BuildVatRowsFromItems">@ItemPageTexts.BuildVatRows</button>
+                    }
+                </div>
+            </div>
+            <div class="sb-table-wrap">
+                <table class="sb-table sb-line-table">
+                    <thead>
                         <tr>
                             @if (HasTradeKind)
                             {
-                                <td>
-                                    <SbComboBox Items="_itemOptions" Value="@line.ItemText" ValueChanged="v => OnItemChanged(line, v)"
-                                                Disabled="@(!CanEdit)" Placeholder="@UiText.ItemPlaceholder"
-                                                CodeHeader="@UiText.ItemCodeHeader" NameHeader="@UiText.ItemNameHeader" CodeWidth="110px"
-                                                OnCreateNew="@(n => OpenItemDialog(n, line))" AllowCreate="CanCreateItem" />
-                                </td>
-                                <td><input class="sb-input" @bind="line.ItemName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="255" disabled="@(!CanEdit)" /></td>
-                                <td><input class="sb-input" @bind="line.UnitName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="50" disabled="@(!CanEdit)" /></td>
-                                <td class="num"><SbNumberInput Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
-                                <td class="num"><SbNumberInput Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                <th style="width:135px">@UiText.ItemCodeHeader</th>
+                                <th style="width:190px">@UiText.ItemNameHeader</th>
+                                <th style="width:72px">@ItemPageTexts.Unit</th>
+                                <th style="width:96px" class="num">@ItemPageTexts.Quantity</th>
+                                <th style="width:120px" class="num">@ItemPageTexts.UnitPrice</th>
                             }
                             @if (ThroughStock)
                             {
-                                <td>
-                                    <select class="sb-input" disabled="@(!CanEdit)" value="@line.WarehouseId" @onchange="e => { line.WarehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
-                                        <option value="">@StockPageTexts.SameWarehouse</option>
-                                        @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == line.WarehouseId))
-                                        {
-                                            <option value="@w.Id" selected="@(w.Id.ToString() == line.WarehouseId)">@w.Name</option>
-                                        }
-                                    </select>
-                                </td>
+                                <th style="width:135px">@StockPageTexts.Warehouse</th>
                             }
-                            <td>
-                                <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
-                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
-                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
-                            </td>
-                            <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
-                            <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
-                            <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
+                            <th style="width:190px">@AccountHeader</th>
+                            <th style="min-width:150px">@VoucherPageTexts.Description</th>
+                            <th style="width:135px" class="num">@VoucherPageTexts.Amount</th>
+                            <th style="width:62px"></th>
                         </tr>
-                    }
-                </tbody>
-                <tfoot>
-                    <tr class="sb-strong">
-                        <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0))">@InvoiceTexts.GoodsTotal</td>
-                        <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-        <div class="sb-actions sb-pad">
-            <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="AddLine">@VoucherPageTexts.AddLine</button>
-            @if (HasTradeKind)
-            {
-                <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="BuildVatRowsFromItems">@ItemPageTexts.BuildVatRows</button>
-            }
+                    </thead>
+                    <tbody>
+                        @foreach (var line in _lines)
+                        {
+                            <tr>
+                                @if (HasTradeKind)
+                                {
+                                    <td>
+                                        <SbComboBox Items="_itemOptions" Value="@line.ItemText" ValueChanged="v => OnItemChanged(line, v)"
+                                                    Disabled="@(!CanEdit)" Placeholder="@UiText.ItemPlaceholder"
+                                                    CodeHeader="@UiText.ItemCodeHeader" NameHeader="@UiText.ItemNameHeader" CodeWidth="110px"
+                                                    OnCreateNew="@(n => OpenItemDialog(n, line))" AllowCreate="CanCreateItem" />
+                                    </td>
+                                    <td><input class="sb-input" @bind="line.ItemName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="255" disabled="@(!CanEdit)" /></td>
+                                    <td><input class="sb-input" @bind="line.UnitName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="50" disabled="@(!CanEdit)" /></td>
+                                    <td class="num"><SbNumberInput Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                    <td class="num"><SbNumberInput Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                }
+                                @if (ThroughStock)
+                                {
+                                    <td>
+                                        <select class="sb-input" disabled="@(!CanEdit)" value="@line.WarehouseId" @onchange="e => { line.WarehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
+                                            <option value="">@StockPageTexts.SameWarehouse</option>
+                                            @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == line.WarehouseId))
+                                            {
+                                                <option value="@w.Id" selected="@(w.Id.ToString() == line.WarehouseId)">@w.Name</option>
+                                            }
+                                        </select>
+                                    </td>
+                                }
+                                <td>
+                                    <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
+                                                Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                                CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                                </td>
+                                <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
+                                <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
+                                <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0))">@InvoiceTexts.GoodsTotal</td>
+                            <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
 
         <VatLinesEditor Rows="_vatRows" Direction="@(IsPurchase ? VatDirection.Input : VatDirection.Output)"
@@ -263,42 +312,83 @@
 
         @if (!IsAdjustment)
         {
-        <div class="sb-section-header sb-mt">@InvoiceTexts.Payment</div>
-        <div class="sb-form-grid sb-form-grid-2">
-            <SbFormField Label="@InvoiceTexts.PaymentMethod">
-                <select value="@_method" @onchange="OnMethodChanged" disabled="@(!CanEdit)">
-                    <option value="@PaymentMethod.None">@InvoiceTexts.PaymentNone</option>
-                    <option value="@PaymentMethod.Cash">@InvoiceTexts.PaymentCash</option>
-                    <option value="@PaymentMethod.Bank">@InvoiceTexts.PaymentBank</option>
-                </select>
-            </SbFormField>
-            @if (_method == PaymentMethod.Bank)
-            {
-                <SbFormField Label="@InvoiceTexts.BankAccount" Required="true">
-                    <select @bind="_bankId" @bind:after="MarkDirty" disabled="@(!CanEdit)">
-                        <option value="">—</option>
-                        @foreach (var b in _banks)
+            <div class="sb-invoice-bottom">
+                <div class="sb-invoice-card">
+                    <div class="sb-section-bar">
+                        <div class="sb-section-title">@InvoiceTexts.Payment</div>
+                    </div>
+                    <div class="sb-form-grid sb-form-grid-2">
+                        <SbFormField Label="@InvoiceTexts.PaymentMethod">
+                            <select value="@_method" @onchange="OnMethodChanged" disabled="@(!CanEdit)">
+                                <option value="@PaymentMethod.None">@InvoiceTexts.PaymentNone</option>
+                                <option value="@PaymentMethod.Cash">@InvoiceTexts.PaymentCash</option>
+                                <option value="@PaymentMethod.Bank">@InvoiceTexts.PaymentBank</option>
+                            </select>
+                        </SbFormField>
+                        @if (_method == PaymentMethod.Bank)
                         {
-                            <option value="@b.Id">@b.Code · @(b.BankCode ?? b.BankName) · @b.AccountNumber (@b.GlAccountNumber)</option>
+                            <SbFormField Label="@InvoiceTexts.BankAccount" Required="true">
+                                <select @bind="_bankId" @bind:after="MarkDirty" disabled="@(!CanEdit)">
+                                    <option value="">—</option>
+                                    @foreach (var b in _banks)
+                                    {
+                                        <option value="@b.Id">@b.Code · @(b.BankCode ?? b.BankName) · @b.AccountNumber (@b.GlAccountNumber)</option>
+                                    }
+                                </select>
+                            </SbFormField>
                         }
-                    </select>
-                </SbFormField>
-            }
-            @if (_method != PaymentMethod.None)
-            {
-                <SbFormField Label="@InvoiceTexts.PaymentAmount" Hint="@InvoiceTexts.PaymentHint">
-                    <SbNumberInput Value="_paymentAmount" ValueChanged="v => { _paymentAmount = v; MarkDirty(); }" Disabled="@(!CanEdit)" />
-                </SbFormField>
-            }
-        </div>
+                        @if (_method != PaymentMethod.None)
+                        {
+                            <div class="@(_method == PaymentMethod.Bank ? "sb-span-2" : null)">
+                                <SbFormField Label="@InvoiceTexts.PaymentAmount" Hint="@InvoiceTexts.PaymentHint">
+                                    <SbNumberInput Value="_paymentAmount" ValueChanged="v => { _paymentAmount = v; MarkDirty(); }" Disabled="@(!CanEdit)" />
+                                </SbFormField>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="sb-summary-box">
+                    <div class="sb-summary-head">@InvoiceTexts.SummaryTitle</div>
+                    <div class="sb-summary-row">
+                        <span>@InvoiceTexts.GoodsTotal</span>
+                        <strong>@SbFormat.Number(GoodsTotal, 0)</strong>
+                    </div>
+                    <div class="sb-summary-row">
+                        <span>@InvoiceTexts.VatTotal</span>
+                        <strong>@SbFormat.Number(VatTotal, 0)</strong>
+                    </div>
+                    <div class="sb-summary-row is-total">
+                        <span>@InvoiceTexts.GrandTotal</span>
+                        <strong>@SbFormat.Number(GoodsTotal + VatTotal, 0)</strong>
+                    </div>
+                    @if (_method != PaymentMethod.None)
+                    {
+                        <div class="sb-summary-row">
+                            <span>@InvoiceTexts.Remaining</span>
+                            <strong>@SbFormat.Number(GoodsTotal + VatTotal - (_paymentAmount ?? 0m), 0)</strong>
+                        </div>
+                    }
+                </div>
+            </div>
         }
-        <div class="sb-muted sb-pad">
-            @InvoiceTexts.VatTotal: <b>@SbFormat.Number(VatTotal, 0)</b> · @InvoiceTexts.GrandTotal: <b>@SbFormat.Number(GoodsTotal + VatTotal, 0)</b>
-            @if (_method != PaymentMethod.None)
-            {
-                <text> · @InvoiceTexts.Remaining: <b>@SbFormat.Number(GoodsTotal + VatTotal - (_paymentAmount ?? 0m), 0)</b></text>
-            }
-        </div>
+        else
+        {
+            <div class="sb-summary-box sb-summary-box-single">
+                <div class="sb-summary-head">@InvoiceTexts.SummaryTitle</div>
+                <div class="sb-summary-row">
+                    <span>@InvoiceTexts.GoodsTotal</span>
+                    <strong>@SbFormat.Number(GoodsTotal, 0)</strong>
+                </div>
+                <div class="sb-summary-row">
+                    <span>@InvoiceTexts.VatTotal</span>
+                    <strong>@SbFormat.Number(VatTotal, 0)</strong>
+                </div>
+                <div class="sb-summary-row is-total">
+                    <span>@InvoiceTexts.GrandTotal</span>
+                    <strong>@SbFormat.Number(GoodsTotal + VatTotal, 0)</strong>
+                </div>
+            </div>
+        }
 
         @if (_formError is not null)
         {

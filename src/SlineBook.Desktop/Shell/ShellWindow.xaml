@@ -4,7 +4,7 @@
         xmlns:d="clr-namespace:SlineBook.Desktop"
         xmlns:s="clr-namespace:SlineBook.Desktop.Shell"
         Title="{x:Static d:UiText.AppName}" Width="1360" Height="820" MinWidth="980" MinHeight="600"
-        WindowStartupLocation="CenterScreen" Style="{StaticResource SbWindow}">
+        WindowStartupLocation="CenterScreen" WindowState="Maximized" Style="{StaticResource SbWindow}">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
                   UseAeroCaptionButtons="False" />

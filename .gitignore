@@ -498,3 +498,6 @@ login.json
 # Embedded regime packages (not NuGet packages)
 !src/SlineBook.Regimes/Packages/
 !src/SlineBook.Regimes/Packages/*.json
+
+# Reference copies of accounting circulars (kept locally, not committed)
+docs/accounting-regulations/

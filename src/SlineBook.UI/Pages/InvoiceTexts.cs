@@ -38,6 +38,7 @@ public static class InvoiceTexts
     public const string VatTotal = "Tiền thuế";
     public const string GrandTotal = "Tổng thanh toán";
     public const string Remaining = "Còn nợ";
+    public const string SummaryTitle = "Tổng hợp thanh toán";
     public const string PickPartner = "Chọn nhà cung cấp hoặc khách hàng trong danh sách.";
     public const string NeedDates = "Nhập ngày chứng từ và ngày hạch toán.";
     public const string NeedLine = "Nhập ít nhất một dòng hàng hóa, dịch vụ.";

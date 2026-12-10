@@ -12,7 +12,7 @@ namespace SlineBook.Desktop.ViewModels;
 
 /// <summary>
 /// "Thêm dữ liệu": always for an existing company. Any regime may be combined with any start date (decision 2026-12-05).
-/// Step 1: company, alias, regime, dates. Step 2: "Thiết lập nghiệp vụ" (sectors, inventory, VAT… — decisions Q1–Q5).
+/// Unified single-view dialog: general info + "Thiết lập nghiệp vụ" (sectors, inventory, VAT… — decisions Q1–Q5).
 /// </summary>
 public sealed partial class CreateDatasetViewModel(
     IQueryHandler<ListCompaniesQuery, Result<IReadOnlyList<CompanyOption>>> listCompanies,
@@ -28,10 +28,6 @@ public sealed partial class CreateDatasetViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SuggestedAccountsAvailable), nameof(InventorySystems))]
     private RegimeDescriptor? _selectedRegime;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStep1), nameof(IsStep2))]
-    private int _step = 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CostingVisible))]
@@ -95,6 +91,7 @@ public sealed partial class CreateDatasetViewModel(
     private bool _includeSuggestedAccounts;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
     private string? _error;
 
     [ObservableProperty]
@@ -109,9 +106,7 @@ public sealed partial class CreateDatasetViewModel(
 
     public IReadOnlyList<int> DecimalChoices { get; } = Enumerable.Range(0, 7).ToList();
 
-    public bool IsStep1 => Step == 1;
-
-    public bool IsStep2 => Step == 2;
+    public bool HasError => !string.IsNullOrWhiteSpace(Error);
 
     /// <summary>TT99: periodic inventory is not offered (611/631 abolished; confirmed by the owner, ADR-023).</summary>
     public IReadOnlyList<PolicyOption<InventorySystem>> InventorySystems =>
@@ -148,32 +143,6 @@ public sealed partial class CreateDatasetViewModel(
         }
     }
 
-    [RelayCommand]
-    private void Next()
-    {
-        Error = null;
-        if (SelectedCompany is null)
-        {
-            Error = AppMessages.CompanyRequired;
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(Alias))
-        {
-            Error = AppMessages.AliasRequired;
-            return;
-        }
-
-        Step = 2;
-    }
-
-    [RelayCommand]
-    private void Back()
-    {
-        Error = null;
-        Step = 1;
-    }
-
     /// <summary>Only TT99 has "(Doanh nghiệp tự chi tiết)" suggested detail accounts (decision D10).</summary>
     public bool SuggestedAccountsAvailable => SelectedRegime?.Code == "TT99";
 
@@ -205,6 +174,12 @@ public sealed partial class CreateDatasetViewModel(
         if (SelectedCompany is null)
         {
             Error = AppMessages.CompanyRequired;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Alias))
+        {
+            Error = AppMessages.AliasRequired;
             return;
         }
 

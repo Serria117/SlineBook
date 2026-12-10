@@ -30,10 +30,20 @@ public sealed partial class CreateCompanyViewModel(
     private bool _isLookingUp;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLookupNotice))]
     private string? _lookupNotice;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
     private string? _error;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    private bool _isBusy;
+
+    public bool HasLookupNotice => !string.IsNullOrWhiteSpace(LookupNotice);
+
+    public bool HasError => !string.IsNullOrWhiteSpace(Error);
 
     public bool CanLookup => !IsLookingUp && !string.IsNullOrWhiteSpace(TaxCode);
 
@@ -92,20 +102,31 @@ public sealed partial class CreateCompanyViewModel(
         }
     }
 
-    [RelayCommand]
+    private bool CanCreate() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
     {
-        var result = await createCompany.HandleAsync(new CreateCompanyCommand(
-            Name,
-            string.IsNullOrWhiteSpace(TaxCode) ? null : TaxCode.Trim(),
-            string.IsNullOrWhiteSpace(Address) ? null : Address.Trim()));
-        if (result.IsFailure)
+        Error = null;
+        IsBusy = true;
+        try
         {
-            Error = result.Error!.Message;
-            return;
-        }
+            var result = await createCompany.HandleAsync(new CreateCompanyCommand(
+                Name,
+                string.IsNullOrWhiteSpace(TaxCode) ? null : TaxCode.Trim(),
+                string.IsNullOrWhiteSpace(Address) ? null : Address.Trim()));
+            if (result.IsFailure)
+            {
+                Error = result.Error!.Message;
+                return;
+            }
 
-        Created = result.Value;
-        Completed?.Invoke(this, EventArgs.Empty);
+            Created = result.Value;
+            Completed?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 }

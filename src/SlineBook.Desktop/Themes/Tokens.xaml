@@ -38,6 +38,13 @@
   <SolidColorBrush x:Key="SbNavGroup" Color="#6B7684" />
   <SolidColorBrush x:Key="SbOnline" Color="#3CC47C" />
   <SolidColorBrush x:Key="SbOnlineText" Color="#A9D8BF" />
+  <SolidColorBrush x:Key="SbDangerSoft" Color="#FEF3F2" />
+  <SolidColorBrush x:Key="SbDangerBorder" Color="#FECDCA" />
+  <SolidColorBrush x:Key="SbSurfaceHover" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="SbSelectedCardBg" Color="#F4F8FE" />
+  <SolidColorBrush x:Key="SbBrandPanelEnd" Color="#1D375E" />
+  <SolidColorBrush x:Key="SbBrandPanelCard" Color="#1E3454" />
+  <SolidColorBrush x:Key="SbBrandPanelBorder" Color="#2B466E" />
 
   <!-- Regime badges -->
   <SolidColorBrush x:Key="SbBadgeTT99Bg" Color="#F0EAFB" />

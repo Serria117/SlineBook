@@ -1,72 +1,76 @@
 @using SlineBook.Domain.Vouchers
 @* Grid of the VAT lines of an invoice: several rates per invoice, tax amount computed or typed by hand. *@
-<div class="sb-section-header sb-mt">@(Direction == VatDirection.Input ? VatLineTexts.SupplierInvoices : VatLineTexts.Title)</div>
-<div class="sb-table-wrap">
-    <table class="sb-table sb-vat-lines">
-        <thead>
-            <tr>
-                <th>@VatLineTexts.InvoiceSeries</th>
-                <th>@VatLineTexts.InvoiceNo</th>
-                <th>@VatLineTexts.InvoiceDate</th>
-                <th>@VatLineTexts.TaxCode</th>
-                <th class="num">@VatLineTexts.GoodsAmount</th>
-                <th class="num">@VatLineTexts.Rate</th>
-                <th class="num">@VatLineTexts.VatAmount</th>
-                <th title="@VatLineTexts.ManualTooltip">@VatLineTexts.Manual</th>
-                @if (Rows.Any(r => r.Direction == VatDirection.Input))
-                {
-                    <th>@VatLineTexts.Deductible</th>
-                }
-                <th>@VatLineTexts.FilingPeriod</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @if (Rows.Count == 0)
-            {
-                <tr><td colspan="11" class="sb-muted">@VatLineTexts.Empty</td></tr>
-            }
-            @foreach (var row in Rows)
-            {
+<div class="sb-invoice-card">
+    <div class="sb-section-bar">
+        <div class="sb-section-title">@(Direction == VatDirection.Input ? VatLineTexts.SupplierInvoices : VatLineTexts.Title)</div>
+        <div class="sb-section-actions">
+            <button type="button" class="sb-btn" disabled="@Disabled" @onclick="Add">@VatLineTexts.AddLine</button>
+        </div>
+    </div>
+    <div class="sb-table-wrap">
+        <table class="sb-table sb-line-table sb-vat-lines">
+            <thead>
                 <tr>
-                    <td><input class="sb-input" @bind="row.InvoiceSeries" @bind:event="oninput" @bind:after="Changed" maxlength="20" disabled="@Disabled" /></td>
-                    <td><input class="sb-input" @bind="row.InvoiceNo" @bind:event="oninput" @bind:after="Changed" maxlength="30" disabled="@Disabled" /></td>
-                    <td><SbDateInput Value="row.InvoiceDate" ValueChanged="d => { row.InvoiceDate = d; Changed(); }" Disabled="Disabled" /></td>
-                    <td><input class="sb-input" @bind="row.PartnerTaxCode" @bind:event="oninput" @bind:after="Changed" maxlength="20" disabled="@Disabled" /></td>
-                    <td class="num"><SbNumberInput Value="row.GoodsAmount" ValueChanged="v => { row.GoodsAmount = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
-                    <td class="num"><SbNumberInput Value="row.VatRatePercent" Decimals="2" ValueChanged="v => { row.VatRatePercent = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
-                    <td class="num"><SbNumberInput Value="row.VatAmount" ValueChanged="v => { row.VatAmount = v; Changed(); }" Disabled="@(Disabled || !row.IsVatAmountManual)" /></td>
-                    <td><input type="checkbox" checked="@row.IsVatAmountManual" disabled="@Disabled" @onchange="e => ToggleManual(row, (bool)e.Value!)" /></td>
+                    <th>@VatLineTexts.InvoiceSeries</th>
+                    <th>@VatLineTexts.InvoiceNo</th>
+                    <th>@VatLineTexts.InvoiceDate</th>
+                    <th>@VatLineTexts.TaxCode</th>
+                    <th class="num">@VatLineTexts.GoodsAmount</th>
+                    <th class="num">@VatLineTexts.Rate</th>
+                    <th class="num">@VatLineTexts.VatAmount</th>
+                    <th class="sb-cell-center" title="@VatLineTexts.ManualTooltip">@VatLineTexts.Manual</th>
                     @if (Rows.Any(r => r.Direction == VatDirection.Input))
                     {
-                        <td>
-                            @if (row.Direction == VatDirection.Input)
-                            {
-                                <input type="checkbox" checked="@row.IsDeductible" disabled="@Disabled" @onchange="e => { row.IsDeductible = (bool)e.Value!; Changed(); }" />
-                            }
-                        </td>
+                        <th class="sb-cell-center">@VatLineTexts.Deductible</th>
                     }
-                    <td><SbDateInput Value="row.FilingPeriodStart" ValueChanged="d => { row.FilingPeriodStart = d; Changed(); }" Disabled="Disabled" /></td>
-                    <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@Disabled" @onclick="() => Remove(row)">@UiText.Delete</button></td>
+                    <th>@VatLineTexts.FilingPeriod</th>
+                    <th style="width:62px"></th>
                 </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="11" class="sb-muted">@VatLineTexts.Empty</td></tr>
+                }
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <td><input class="sb-input" @bind="row.InvoiceSeries" @bind:event="oninput" @bind:after="Changed" maxlength="20" disabled="@Disabled" /></td>
+                        <td><input class="sb-input" @bind="row.InvoiceNo" @bind:event="oninput" @bind:after="Changed" maxlength="30" disabled="@Disabled" /></td>
+                        <td><SbDateInput Value="row.InvoiceDate" ValueChanged="d => { row.InvoiceDate = d; Changed(); }" Disabled="Disabled" /></td>
+                        <td><input class="sb-input" @bind="row.PartnerTaxCode" @bind:event="oninput" @bind:after="Changed" maxlength="20" disabled="@Disabled" /></td>
+                        <td class="num"><SbNumberInput Value="row.GoodsAmount" ValueChanged="v => { row.GoodsAmount = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
+                        <td class="num"><SbNumberInput Value="row.VatRatePercent" Decimals="2" ValueChanged="v => { row.VatRatePercent = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
+                        <td class="num"><SbNumberInput Value="row.VatAmount" ValueChanged="v => { row.VatAmount = v; Changed(); }" Disabled="@(Disabled || !row.IsVatAmountManual)" /></td>
+                        <td class="sb-cell-center"><input type="checkbox" checked="@row.IsVatAmountManual" disabled="@Disabled" @onchange="e => ToggleManual(row, (bool)e.Value!)" /></td>
+                        @if (Rows.Any(r => r.Direction == VatDirection.Input))
+                        {
+                            <td class="sb-cell-center">
+                                @if (row.Direction == VatDirection.Input)
+                                {
+                                    <input type="checkbox" checked="@row.IsDeductible" disabled="@Disabled" @onchange="e => { row.IsDeductible = (bool)e.Value!; Changed(); }" />
+                                }
+                            </td>
+                        }
+                        <td><SbDateInput Value="row.FilingPeriodStart" ValueChanged="d => { row.FilingPeriodStart = d; Changed(); }" Disabled="Disabled" /></td>
+                        <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@Disabled" @onclick="() => Remove(row)">@UiText.Delete</button></td>
+                    </tr>
+                }
+            </tbody>
+            @if (Rows.Count > 0)
+            {
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="4">@VatLineTexts.Total</td>
+                        <td class="num">@SbFormat.Number(Rows.Sum(r => r.GoodsAmount ?? 0m), 0)</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(Rows.Sum(r => r.VatAmount ?? 0m), 0)</td>
+                        <td colspan="4"></td>
+                    </tr>
+                </tfoot>
             }
-        </tbody>
-        @if (Rows.Count > 0)
-        {
-            <tfoot>
-                <tr class="sb-strong">
-                    <td colspan="4">@VatLineTexts.Total</td>
-                    <td class="num">@SbFormat.Number(Rows.Sum(r => r.GoodsAmount ?? 0m), 0)</td>
-                    <td></td>
-                    <td class="num">@SbFormat.Number(Rows.Sum(r => r.VatAmount ?? 0m), 0)</td>
-                    <td colspan="4"></td>
-                </tr>
-            </tfoot>
-        }
-    </table>
-</div>
-<div class="sb-actions sb-pad">
-    <button type="button" class="sb-btn" disabled="@Disabled" @onclick="Add">@VatLineTexts.AddLine</button>
+        </table>
+    </div>
 </div>
 
 @code {
