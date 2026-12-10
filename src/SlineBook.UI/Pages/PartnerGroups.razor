@@ -155,7 +155,9 @@
     private GroupForm? _form;
     private GroupDefaultsChangePreview? _preview;
     private GroupDefaultsApplyMode _applyMode = GroupDefaultsApplyMode.NewPartnersOnly;
-    private string? _formError;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
     private bool _loading = true;
     private bool _dialogOpen;
     private bool _saving;

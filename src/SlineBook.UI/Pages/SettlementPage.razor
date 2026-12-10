@@ -171,7 +171,9 @@
     private readonly Dictionary<Guid, decimal?> _discounts = [];
     private readonly HashSet<Guid> _picked = [];
     private string _partnerText = string.Empty, _accountText = string.Empty;
-    private string? _error;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _error { get => field; set => field = Toasts.Report(value); }
     private DateOnly? _settledOn = DateOnly.FromDateTime(DateTime.Today);
     private bool _canManage, _busy;
 

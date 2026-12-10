@@ -103,7 +103,9 @@
     private PeriodLockDto? _data;
     private DateOnly? _date = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1);
     private string? _reason;
-    private string? _error;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _error { get => field; set => field = Toasts.Report(value); }
     private bool _busy, _canLock, _canUnlock;
 
     private bool IsUnlock => _data?.LockDate is { } locked && _date is { } date && date < locked;

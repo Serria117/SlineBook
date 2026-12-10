@@ -160,7 +160,9 @@
     private string _formName = string.Empty;
     private string? _formDescription;
     private bool _formIsActive = true;
-    private string? _formError;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
 
     private string DialogTitle => _mode switch
     {

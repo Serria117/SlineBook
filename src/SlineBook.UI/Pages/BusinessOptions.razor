@@ -275,7 +275,9 @@
     private string? _error;
     private bool _canChange;
     private bool _saving;
-    private string? _formError;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
 
     private BusinessSector _sectors;
     private int _quantityDecimals;

@@ -129,7 +129,10 @@
     private readonly List<Row> _rows = [];
     private IReadOnlyList<ImportIssue> _issues = [];
     private DateOnly _date;
-    private string? _error, _formError;
+    private string? _error;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
     private bool _loading = true, _locked, _saving, _canManage;
 
     private sealed class Row

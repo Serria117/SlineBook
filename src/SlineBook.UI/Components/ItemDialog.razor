@@ -11,6 +11,7 @@
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListUnits
 @inject ShortcutService Shortcuts
+@inject ToastService Toasts
 @implements IDisposable
 
 <SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@Title" Width="620px" Dismissible="false">
@@ -86,7 +87,10 @@
     private List<CatalogItemDto> _units = [];
     private string _code = string.Empty, _name = string.Empty, _note = string.Empty;
     private string _unitValue = string.Empty, _purchaseText = string.Empty, _salesText = string.Empty;
-    private string? _error, _unitDialogName;
+    private string? _unitDialogName;
+
+    // Every error set here is also shown as a toast.
+    private string? _error { get => field; set => field = Toasts.Report(value); }
     private ItemKind _kind = ItemKind.Goods;
     private decimal? _vatRate;
     private bool _isActive = true, _saving, _wasOpen, _registered, _unitDialogOpen;

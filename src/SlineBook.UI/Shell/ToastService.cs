@@ -19,6 +19,17 @@ public sealed class ToastService
         _ = DismissLaterAsync(message.Id, milliseconds);
     }
 
+    /// <summary>Shows an error as a toast (nothing for null) and returns it, so an error field can report itself.</summary>
+    public string? Report(string? error)
+    {
+        if (error is not null)
+        {
+            Show(error, ToastKind.Error, 6000);
+        }
+
+        return error;
+    }
+
     public void Dismiss(Guid id)
     {
         if (_messages.RemoveAll(m => m.Id == id) > 0)

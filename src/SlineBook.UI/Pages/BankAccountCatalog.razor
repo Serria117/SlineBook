@@ -162,7 +162,10 @@
     private BankAccountDto? _selected;
     private Form? _form;
     private string _search = string.Empty;
-    private string? _error, _formError, _errBank, _errNumber, _errGl;
+    private string? _error, _errBank, _errNumber, _errGl;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
     private bool _loading = true, _dialogOpen, _saving, _canManage;
 
     private sealed class Form
@@ -320,6 +323,7 @@
 
         if (_errBank is not null || _errNumber is not null || _errGl is not null)
         {
+            Toasts.Report(_errBank ?? _errNumber ?? _errGl);
             return;
         }
 

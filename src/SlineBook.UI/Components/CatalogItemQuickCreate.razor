@@ -5,6 +5,7 @@
 @using SlineBook.Application.Common
 @inject ICommandHandler<CreateCatalogItemCommand, Result<CatalogItemDto>> CreateHandler
 @inject ShortcutService Shortcuts
+@inject ToastService Toasts
 @implements IDisposable
 
 <SbDialog IsOpen="IsOpen" IsOpenChanged="SetOpenAsync" Title="@Title" Width="520px" Dismissible="false">
@@ -33,7 +34,9 @@
 
 @code {
     private string _code = string.Empty, _name = string.Empty, _description = string.Empty;
-    private string? _error;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _error { get => field; set => field = Toasts.Report(value); }
     private bool _saving, _wasOpen, _registered;
 
     [Parameter] public bool IsOpen { get; set; }

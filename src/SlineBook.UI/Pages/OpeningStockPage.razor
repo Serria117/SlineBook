@@ -131,7 +131,10 @@
     private OpeningStockDto? _editing;
     private string _warehouseId = string.Empty, _itemId = string.Empty;
     private decimal? _quantity, _amount;
-    private string? _error, _formError;
+    private string? _error;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
     private bool _canManage, _dialogOpen, _saving;
 
     protected override async Task OnInitializedAsync()

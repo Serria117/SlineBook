@@ -224,7 +224,10 @@
     private Guid? _id;
     private uint _rowVersion;
     private string _number = string.Empty, _description = string.Empty, _cashText = string.Empty, _bankId = string.Empty;
-    private string? _loadError, _formError;
+    private string? _loadError;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
     private DateOnly? _voucherDate, _postingDate;
     private bool _posted, _busy, _canCreate, _canUpdate, _canPost, _canUnpost, _canDelete;
 

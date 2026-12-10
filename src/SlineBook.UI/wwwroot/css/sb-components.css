@@ -89,8 +89,8 @@ a { color: var(--sb-accent); }
 .sb-dialog-footer { padding: 12px 20px 16px; display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Toast */
-.sb-toast-host { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
-.sb-toast { min-width: 260px; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: var(--sb-titlebar); color: #fff; box-shadow: 0 6px 24px rgba(20, 38, 63, .25); cursor: pointer; border-left: 4px solid var(--sb-accent); }
+.sb-toast-host { position: fixed; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
+.sb-toast { white-space: pre-line; min-width: 260px; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: var(--sb-titlebar); color: #fff; box-shadow: 0 6px 24px rgba(20, 38, 63, .25); cursor: pointer; border-left: 4px solid var(--sb-accent); }
 .sb-toast-Success { border-left-color: #3CC47C; }
 .sb-toast-Warning { border-left-color: #F0A13A; }
 .sb-toast-Error { border-left-color: #F06A5D; }
