@@ -71,6 +71,19 @@ public sealed class ItemMapping : Entity
         return key.Length <= KeyMaxLength ? key : key[..KeyMaxLength];
     }
 
+    /// <summary>
+    /// The name without what changes from one period to the next: every word holding a digit and the words that
+    /// announce a period. Empty when too little is left to recognise anything by (ADR-060).
+    /// </summary>
+    public static string LooseKeyOf(string? name)
+    {
+        var words = new string(KeyOf(name).Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !w.Any(char.IsDigit) && w is not ("thang" or "quy" or "nam" or "ngay" or "ky" or "dot"))
+            .ToList();
+        return words.Count < 2 ? string.Empty : string.Join(' ', words);
+    }
+
     public static string UnitKeyOf(string? unit)
     {
         var key = SearchText.Normalize(unit ?? string.Empty);

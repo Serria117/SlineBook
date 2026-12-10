@@ -35,7 +35,7 @@ public sealed class BatchCreateEInvoiceVouchersHandler(
             return forbidden;
         }
 
-        var drafts = new GetEInvoiceDraftHandler(dbFactory, authorizer);
+        var drafts = new GetEInvoiceDraftHandler(dbFactory, authorizer, resolver, clock);
         var create = new CreateEInvoiceVouchersHandler(dbFactory, authorizer, session, clock, resolver);
         var skipped = new List<SkippedEInvoice>();
         var invoices = 0;

@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
+using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
+using SlineBook.Application.Vouchers;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Common;
 using SlineBook.Domain.EInvoices;
@@ -23,6 +25,12 @@ public enum EInvoiceMatch
     SameName = 5,
     Retail = 6,
     SameCode = 7,
+
+    /// <summary>Remembered under a name that differs only by numbers and dates.</summary>
+    Similar = 8,
+
+    /// <summary>Only the account this partner usually takes.</summary>
+    PartnerUsual = 9,
 }
 
 public sealed record EInvoiceDraftLine(
@@ -62,7 +70,8 @@ public sealed record EInvoiceDraft(
 /// <summary><see cref="PartnerId"/> is set when the user picks another partner than the one proposed.</summary>
 public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null);
 
-public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+public sealed class GetEInvoiceDraftHandler(
+    IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock)
     : IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>>
 {
     private const double SuggestionThreshold = 0.5d;
@@ -123,6 +132,34 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
             .Concat(await db.Items.AsNoTracking().Where(i => !i.IsActive).Select(i => i.CodeNormalized).ToListAsync(cancellationToken))
             .ToHashSet();
 
+        // What this partner's lines usually take; before any line is remembered, the account chosen last time.
+        var usualAccountId = mappings
+            .GroupBy(x => x.AccountId)
+            .OrderByDescending(g => g.Count())
+            .ThenByDescending(g => g.Max(x => x.LastUsedAt))
+            .Select(g => (Guid?)g.Key)
+            .FirstOrDefault() ?? defaults?.AccountId;
+
+        // The regime's account for the item's kind, for an item that has none of its own.
+        var suggest = new SuggestItemAccountsHandler(dbFactory, authorizer, resolver, clock);
+        var kindAccounts = new Dictionary<ItemKind, Guid?>();
+        async Task<Guid?> AccountOfAsync(Item item)
+        {
+            if ((isSale ? item.SalesAccountId : item.PurchaseAccountId) is { } own)
+            {
+                return own;
+            }
+
+            if (!kindAccounts.TryGetValue(item.Kind, out var found))
+            {
+                var suggestion = await suggest.HandleAsync(new SuggestItemAccountsQuery(item.Kind), cancellationToken);
+                found = suggestion.IsFailure ? null : isSale ? suggestion.Value.SalesAccountId : suggestion.Value.PurchaseAccountId;
+                kindAccounts[item.Kind] = found;
+            }
+
+            return found;
+        }
+
         var source = invoice.Lines.ToDictionary(l => l.LineNo);
         var lines = new List<EInvoiceDraftLine>();
         var nextCode = 1;
@@ -142,9 +179,15 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
 
             var match = EInvoiceMatch.None;
             Guid? itemId = null;
-            Guid? accountId = defaults?.AccountId;
+            Guid? accountId = null;
             var factor = 1m;
             var nameChanged = false;
+            var similarItems = new List<Guid>();
+            var looseKey = ItemMapping.LooseKeyOf(original.ItemName);
+            var similar = mapping is not null || looseKey.Length == 0 ? null : mappings
+                .Where(x => x.UnitKey == unitKey && ItemMapping.LooseKeyOf(x.LastItemName) == looseKey)
+                .OrderByDescending(x => x.LastUsedAt)
+                .FirstOrDefault();
             if (mapping is not null && (mapping.ItemId is null || itemsById.ContainsKey(mapping.ItemId.Value)))
             {
                 match = EInvoiceMatch.Remembered;
@@ -156,9 +199,9 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
             else if (isSale && codeKey.Length > 0 && byCode.TryGetValue(Item.NormalizeCode(original.SellerItemCode!), out var own))
             {
                 // On the company's own invoices the code printed is the company's item code.
-                match = EInvoiceMatch.SameCode;
                 itemId = own.Id;
-                accountId = own.SalesAccountId ?? accountId;
+                accountId = await AccountOfAsync(own);
+                match = accountId is null ? EInvoiceMatch.PartnerUsual : EInvoiceMatch.SameCode;
             }
             else
             {
@@ -169,17 +212,43 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
                 {
                     match = EInvoiceMatch.SameName;
                     itemId = same[0].Id;
-                    accountId = (isSale ? same[0].SalesAccountId : same[0].PurchaseAccountId) ?? accountId;
+                    accountId = await AccountOfAsync(same[0]);
                 }
+                else if (similar is not null)
+                {
+                    match = EInvoiceMatch.Similar;
+                    accountId = similar.AccountId;
+
+                    // Numbers can tell two goods apart (sizes, grades), so only a service is filled in; goods are offered.
+                    if (similar.ItemId is { } known && itemsById.TryGetValue(known, out var knownItem))
+                    {
+                        if (knownItem.Kind == ItemKind.Service)
+                        {
+                            itemId = known;
+                            factor = similar.UnitFactor;
+                        }
+                        else
+                        {
+                            similarItems.Add(known);
+                        }
+                    }
+                }
+            }
+
+            if (accountId is null && usualAccountId is not null)
+            {
+                accountId = usualAccountId;
+                match = match == EInvoiceMatch.None ? EInvoiceMatch.PartnerUsual : match;
             }
 
             var suggestions = itemId is not null
                 ? []
-                : items.Select(i => (i.Id, Score: ItemNameSimilarity.Score(i.Name, original.ItemName)))
-                    .Where(x => x.Score >= SuggestionThreshold)
-                    .OrderByDescending(x => x.Score)
+                : similarItems.Concat(items.Select(i => (i.Id, Score: ItemNameSimilarity.Score(i.Name, original.ItemName)))
+                        .Where(x => x.Score >= SuggestionThreshold)
+                        .OrderByDescending(x => x.Score)
+                        .Select(x => x.Id))
+                    .Distinct()
                     .Take(3)
-                    .Select(x => x.Id)
                     .ToList();
 
             // The seller's code is offered for a new item when it is free; otherwise a running code.

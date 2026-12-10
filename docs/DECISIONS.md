@@ -309,3 +309,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Cùng một hóa đơn nhận theo MST người bán, ký hiệu, số; mẫu số chỉ so khi cả hai nguồn đều có. Nguồn đầy đủ hơn (XML > Excel có dòng hàng > Excel thiếu chi tiết) thay bản chưa lập chứng từ; bản đã lập chứng từ chỉ nhận thêm file XML gốc.
 - Excel không phải hóa đơn gốc nên không lưu vào `einvoice_file`.
 - Hóa đơn đã hủy hoặc thiếu chi tiết vẫn vào hộp thư nhưng không sinh chứng từ (thiếu chi tiết thì không biết thuế suất). Dòng chiết khấu trong Excel ghi âm, lưu dương như XML.
+
+## ADR-060 · Tự học tài khoản khi lập chứng từ từ hóa đơn (2026-12-10)
+- Chủ dự án duyệt cả ba hướng. Thứ tự điền: ghi nhớ đúng mã/tên; trùng mã hoặc tên mặt hàng trong danh mục; ghi nhớ theo tên gần giống; tài khoản thường dùng của đối tượng.
+- Tên gần giống: bỏ mọi từ có chữ số và các từ chỉ kỳ (tháng, quý, năm, ngày, kỳ, đợt), cần còn ít nhất 2 từ và cùng ĐVT. Chỉ mặt hàng dịch vụ được điền sẵn; hàng hóa chỉ đưa vào gợi ý vì chữ số có thể phân biệt quy cách.
+- Tài khoản thường dùng: tài khoản xuất hiện ở nhiều dòng ghi nhớ nhất của đối tượng, chưa có thì lấy tài khoản chọn lần trước.
+- Mặt hàng không có tài khoản riêng lấy tài khoản theo loại mặt hàng của chế độ (cùng quy tắc với `SuggestItemAccountsQuery`).
+- Gợi ý theo tên gần giống và tài khoản thường dùng có nhãn trên màn hình duyệt và không được tính là khớp chắc khi lập hàng loạt.

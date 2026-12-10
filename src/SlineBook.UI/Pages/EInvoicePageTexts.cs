@@ -119,6 +119,8 @@ public static class EInvoicePageTexts
         EInvoiceMatch.Remembered => "Đã ghi nhớ",
         EInvoiceMatch.SameName => "Trùng tên, hãy xem",
         EInvoiceMatch.SameCode => "Trùng mã hàng",
+        EInvoiceMatch.Similar => "Gợi ý theo tên gần giống",
+        EInvoiceMatch.PartnerUsual => "Gợi ý TK thường dùng",
         _ => null,
     };
 

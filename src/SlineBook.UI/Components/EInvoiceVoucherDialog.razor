@@ -11,6 +11,7 @@
 @inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
 @inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListCatalog
 @inject ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>> Create
+@inject IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>> SuggestAccounts
 @inject ToastService Toasts
 
 <SbDialog IsOpen="@(InvoiceId is not null)" IsOpenChanged="OnOpenChangedAsync" Width="1240px" Dismissible="false"
@@ -139,7 +140,7 @@
                                         }
                                     </td>
                                     <td>
-                                        <select class="sb-input" value="@row.Mode" @onchange="e => row.Mode = Enum.Parse<LineMode>((string)e.Value!)">
+                                        <select class="sb-input" value="@row.Mode" @onchange="e => OnModeAsync(row, Enum.Parse<LineMode>((string)e.Value!))">
                                             <option value="@LineMode.Account">@EInvoicePageTexts.ModeAccount</option>
                                             <option value="@LineMode.Existing">@EInvoicePageTexts.ModeExisting</option>
                                             <option value="@LineMode.New">@EInvoicePageTexts.ModeNew</option>
@@ -164,7 +165,7 @@
                                             <div class="sb-review-new">
                                             <input class="sb-input" @bind="row.NewCode" maxlength="50" placeholder="@EInvoicePageTexts.NewCode" />
                                             <input class="sb-input sb-review-new-name" @bind="row.NewName" maxlength="255" />
-                                            <select class="sb-input" value="@row.NewKind" @onchange="e => row.NewKind = Enum.Parse<ItemKind>((string)e.Value!)">
+                                            <select class="sb-input" value="@row.NewKind" @onchange="e => OnNewKindAsync(row, Enum.Parse<ItemKind>((string)e.Value!))">
                                                 @foreach (var kind in IsSale ? new[] { ItemKind.Goods, ItemKind.FinishedProduct, ItemKind.Service } : Enum.GetValues<ItemKind>())
                                                 {
                                                     <option value="@kind">@ItemPageTexts.KindName(kind)</option>
@@ -395,13 +396,50 @@
         }
     }
 
-    private void OnItem(Row row, string text)
+    private async Task OnModeAsync(Row row, LineMode mode)
+    {
+        row.Mode = mode;
+
+        // A remembered account stands; anything else gives way to the account of the new item's kind.
+        if (mode == LineMode.New && row.Line.Match != EInvoiceMatch.Remembered)
+        {
+            await UseKindAccountAsync(row, row.NewKind);
+        }
+    }
+
+    private async Task OnNewKindAsync(Row row, ItemKind kind)
+    {
+        row.NewKind = kind;
+        await UseKindAccountAsync(row, kind);
+    }
+
+    private async Task OnItem(Row row, string text)
     {
         row.ItemText = text;
         var item = _items.Values.FirstOrDefault(i => ItemText(i) == text);
-        if ((IsSale ? item?.SalesAccountId : item?.PurchaseAccountId) is { } account && AccountText(account) is { Length: > 0 } accountText)
+        if (item is null)
+        {
+            return;
+        }
+
+        if ((IsSale ? item.SalesAccountId : item.PurchaseAccountId) is { } account && AccountText(account) is { Length: > 0 } accountText)
         {
             row.AccountText = accountText;
+        }
+        else
+        {
+            await UseKindAccountAsync(row, item.Kind);
+        }
+    }
+
+    /// <summary>The regime's account for a kind of item; the row keeps its own when there is none.</summary>
+    private async Task UseKindAccountAsync(Row row, ItemKind kind)
+    {
+        var suggestion = await SuggestAccounts.HandleAsync(new SuggestItemAccountsQuery(kind));
+        var account = suggestion.IsFailure ? null : IsSale ? suggestion.Value.SalesAccountId : suggestion.Value.PurchaseAccountId;
+        if (AccountText(account) is { Length: > 0 } text)
+        {
+            row.AccountText = text;
         }
     }
 
