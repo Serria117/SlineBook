@@ -177,7 +177,8 @@ public sealed class EInvoiceXmlReader : IEInvoiceReader
             total,
             Related(general),
             lines,
-            taxes);
+            taxes,
+            Text(buyer, "DChi"));
     }
 
     /// <summary>Some issuers write an empty related-invoice block on an ordinary invoice; that is not a relation.</summary>

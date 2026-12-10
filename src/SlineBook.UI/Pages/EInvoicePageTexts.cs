@@ -7,19 +7,16 @@ namespace SlineBook.UI;
 public static class EInvoicePageTexts
 {
     public const string Title = "Hộp thư hóa đơn";
-    public const string Subtitle = "hóa đơn mua vào";
     public const string Import = "Nạp XML/ZIP";
     public const string FileFilter = "Hóa đơn điện tử (*.xml;*.zip)|*.xml;*.zip";
-    public const string SearchPlaceholder = "Tìm theo số, ký hiệu, MST, tên người bán";
     public const string From = "Từ ngày";
     public const string To = "đến ngày";
     public const string ShowIgnored = "Hiện hóa đơn đã bỏ qua";
     public const string Empty = "Chưa có hóa đơn";
-    public const string EmptyDetail = "Bấm \"Nạp XML/ZIP\" để đưa hóa đơn mua vào hộp thư.";
+    public const string EmptyDetail = "Bấm \"Nạp XML/ZIP\" để đưa hóa đơn vào hộp thư.";
     public const string Date = "Ngày hóa đơn";
     public const string Series = "Ký hiệu";
     public const string Number = "Số";
-    public const string Seller = "Người bán";
     public const string TaxCode = "MST";
     public const string Address = "Địa chỉ";
     public const string Payment = "Hình thức thanh toán";
@@ -33,7 +30,14 @@ public static class EInvoicePageTexts
     public const string Ignore = "Bỏ qua";
     public const string Restore = "Khôi phục";
     public const string EnteredOn = "Đã có trên chứng từ {0}";
-    public const string ImportSummary = "Đã nạp {0} hóa đơn mới, {1} hóa đơn đã có từ trước, {2} tệp không nhận.";
+    public const string ImportSummary = "Đã nạp {0} hóa đơn mua vào, {1} bán ra; {2} hóa đơn đã có từ trước, {3} tệp không nhận.";
+    public const string Batch = "Lập hàng loạt";
+    public const string BatchExplain = "Có {0} hóa đơn đang chờ trong danh sách. Chỉ những hóa đơn đã khớp chắc đối tượng và từng dòng mới được lập chứng từ nháp; số còn lại giữ nguyên để duyệt tay.";
+    public const string BatchCreatePartners = "Tạo đối tượng mới cho mã số thuế chưa có trong danh mục";
+    public const string BatchDone = "Đã lập {1} chứng từ nháp cho {0} hóa đơn; {2} hóa đơn cần duyệt tay.";
+    public const string RetailName = "Khách lẻ";
+    public const string RetailPartner = "Dùng đối tượng này cho khách không có mã số thuế";
+    public const string UnassignedIsService = "Dòng không gắn mặt hàng là dịch vụ (khi TK dùng chung)";
     public const string RejectedTitle = "Tệp không nhận";
     public const string File = "Tệp";
     public const string Reason = "Lý do";
@@ -54,16 +58,15 @@ public static class EInvoicePageTexts
     public const string Link = "Liên kết";
     public const string Linked = "Đã gắn chứng từ {0}";
     public const string LinkDone = "Đã gắn hóa đơn với chứng từ.";
-    public const string Partner = "Nhà cung cấp";
     public const string CreatePartner = "Tạo đối tượng mới từ hóa đơn";
     public const string PartnerName = "Tên đối tượng";
     public const string PostingDate = "Ngày hạch toán";
     public const string PeriodMoved = "Kỳ của hóa đơn đã khóa sổ, ngày được chuyển sang kỳ mở.";
-    public const string Warehouse = "Kho nhập (dòng hàng hóa)";
+    public const string Warehouse = "Kho (dòng hàng hóa)";
     public const string NoWarehouse = "Không qua kho";
     public const string Collapse = "Gộp cả hóa đơn thành một dòng";
     public const string Description = "Diễn giải";
-    public const string Account = "TK Nợ";
+    public const string Account = "Tài khoản";
     public const string Mode = "Cách ghi";
     public const string ModeAccount = "Chỉ ghi tài khoản";
     public const string ModeExisting = "Mặt hàng có sẵn";
@@ -76,16 +79,31 @@ public static class EInvoicePageTexts
     public const string Skipped = "Bỏ qua {0} dòng không có tiền (khuyến mại, 0 đồng).";
     public const string CreateDrafts = "Tạo chứng từ nháp";
     public const string Created = "Đã tạo chứng từ nháp {0}.";
-    public const string PickPartner = "Chọn nhà cung cấp, hoặc đánh dấu tạo mới.";
+    public const string PickPartner = "Chọn đối tượng, hoặc đánh dấu tạo mới.";
     public const string PickDate = "Nhập ngày hạch toán.";
-    public const string PickAccount = "Chọn TK Nợ cho mọi dòng.";
+    public const string PickAccount = "Chọn tài khoản cho mọi dòng.";
     public const string PickItem = "Chọn mặt hàng cho các dòng \"Mặt hàng có sẵn\".";
+
+    public static string PageTitle(EInvoiceDirection direction) =>
+        direction == EInvoiceDirection.Sale ? "Hóa đơn bán ra đã nạp" : Title;
+
+    public static string CountText(EInvoiceDirection direction) =>
+        direction == EInvoiceDirection.Sale ? "hóa đơn bán ra" : "hóa đơn mua vào";
+
+    public static string Party(EInvoiceDirection direction) => direction == EInvoiceDirection.Sale ? "Người mua" : "Người bán";
+
+    public static string PartnerLabel(EInvoiceDirection direction) => direction == EInvoiceDirection.Sale ? "Khách hàng" : "Nhà cung cấp";
+
+    public static string SearchHint(EInvoiceDirection direction) =>
+        direction == EInvoiceDirection.Sale ? "Tìm theo số, ký hiệu, MST, tên người mua" : "Tìm theo số, ký hiệu, MST, tên người bán";
 
     public static string PartnerHint(EInvoiceMatch match, int candidates) => match switch
     {
         EInvoiceMatch.Remembered => "Theo lần nhập trước.",
         EInvoiceMatch.TaxCode => "Trùng mã số thuế.",
         EInvoiceMatch.SeveralTaxCode => $"Có {candidates} đối tượng trùng mã số thuế, hãy chọn một.",
+        EInvoiceMatch.Retail => "Khách không có mã số thuế: dùng đối tượng khách lẻ đã chọn.",
+        EInvoiceMatch.SameName => "Đối tượng có tên khách lẻ, hãy xem.",
         EInvoiceMatch.Branch => "Có đối tượng cùng 10 số đầu (chi nhánh hoặc công ty mẹ). Chọn đối tượng đó hoặc tạo mới.",
         _ => "Chưa có đối tượng nào mang mã số thuế này.",
     };
@@ -94,6 +112,7 @@ public static class EInvoicePageTexts
     {
         EInvoiceMatch.Remembered => "Đã ghi nhớ",
         EInvoiceMatch.SameName => "Trùng tên, hãy xem",
+        EInvoiceMatch.SameCode => "Trùng mã hàng",
         _ => null,
     };
 

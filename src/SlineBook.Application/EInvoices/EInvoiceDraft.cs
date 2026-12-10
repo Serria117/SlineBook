@@ -21,6 +21,8 @@ public enum EInvoiceMatch
     SeveralTaxCode = 3,
     Branch = 4,
     SameName = 5,
+    Retail = 6,
+    SameCode = 7,
 }
 
 public sealed record EInvoiceDraftLine(
@@ -54,7 +56,8 @@ public sealed record EInvoiceDraft(
     Guid? DefaultAccountId,
     string CollapseDescription,
     IReadOnlyList<EInvoiceDraftLine> Lines,
-    int SkippedLines);
+    int SkippedLines,
+    bool UnassignedIsService = false);
 
 /// <summary><see cref="PartnerId"/> is set when the user picks another partner than the one proposed.</summary>
 public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null);
@@ -113,6 +116,8 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
         var itemsById = items.ToDictionary(i => i.Id);
         var units = await db.CatalogItems.AsNoTracking().Where(u => u.CatalogType == "units")
             .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+        var isSale = invoice.Direction == EInvoiceDirection.Sale;
+        var byCode = items.ToDictionary(i => i.CodeNormalized);
         var byName = items.ToLookup(i => ItemMapping.KeyOf(i.Name));
         var takenCodes = items.Select(i => i.CodeNormalized)
             .Concat(await db.Items.AsNoTracking().Where(i => !i.IsActive).Select(i => i.CodeNormalized).ToListAsync(cancellationToken))
@@ -143,6 +148,13 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
                 factor = mapping.UnitFactor;
                 nameChanged = ItemNameSimilarity.LooksDifferent(mapping.LastItemName, original.ItemName);
             }
+            else if (isSale && codeKey.Length > 0 && byCode.TryGetValue(Item.NormalizeCode(original.SellerItemCode!), out var own))
+            {
+                // On the company's own invoices the code printed is the company's item code.
+                match = EInvoiceMatch.SameCode;
+                itemId = own.Id;
+                accountId = own.SalesAccountId ?? accountId;
+            }
             else
             {
                 var same = byName[nameKey]
@@ -152,7 +164,7 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
                 {
                     match = EInvoiceMatch.SameName;
                     itemId = same[0].Id;
-                    accountId = same[0].PurchaseAccountId ?? accountId;
+                    accountId = (isSale ? same[0].SalesAccountId : same[0].PurchaseAccountId) ?? accountId;
                 }
             }
 
@@ -184,7 +196,7 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
         var lockDate = (await db.PeriodLock.AsNoTracking().SingleOrDefaultAsync(cancellationToken))?.LockDate;
         var moved = lockDate is { } locked && invoice.InvoiceDate <= locked;
         var skipped = invoice.Lines.Count(l => l.Nature is not (EInvoiceLineNature.Note or EInvoiceLineNature.CommercialDiscount) && l.Amount <= 0m);
-        var description = invoice.Lines.OrderBy(l => l.LineNo).Select(l => l.ItemName).FirstOrDefault(n => n.Length > 0) ?? invoice.SellerName;
+        var description = invoice.Lines.OrderBy(l => l.LineNo).Select(l => l.ItemName).FirstOrDefault(n => n.Length > 0) ?? invoice.PartyName;
 
         return Result.Success(new EInvoiceDraft(
             GetEInvoiceHandler.ToDto(invoice),
@@ -199,7 +211,8 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
             defaults?.AccountId,
             description.Length <= 255 ? description : description[..255],
             lines,
-            skipped));
+            skipped,
+            defaults?.UnassignedIsService ?? false));
     }
 
     private static async Task<(Guid? PartnerId, EInvoiceMatch Match, IReadOnlyList<Guid> Candidates)> MatchPartnerAsync(
@@ -210,17 +223,30 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
             return (chosen, EInvoiceMatch.None, []);
         }
 
+        var taxCode = invoice.PartyTaxCode;
+        var lookup = taxCode.Length > 0 ? taxCode : PartnerImportDefault.RetailTaxCode;
         var remembered = await db.PartnerImportDefaults.AsNoTracking()
-            .Where(d => d.Direction == invoice.Direction && d.SellerTaxCode == invoice.SellerTaxCode)
+            .Where(d => d.Direction == invoice.Direction && d.SellerTaxCode == lookup)
             .Select(d => (Guid?)d.PartnerId)
             .FirstOrDefaultAsync(cancellationToken);
         if (remembered is not null)
         {
-            return (remembered, EInvoiceMatch.Remembered, []);
+            return (remembered, taxCode.Length > 0 ? EInvoiceMatch.Remembered : EInvoiceMatch.Retail, []);
+        }
+
+        if (taxCode.Length == 0)
+        {
+            // No tax code: a partner already named as the retail one is offered (D6).
+            var retail = SearchText.Normalize(EInvoiceTexts.RetailPartnerName);
+            var named = await db.Partners.AsNoTracking()
+                .Where(p => p.IsActive && p.SearchText.Contains(retail))
+                .Select(p => (Guid?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            return (named, named is null ? EInvoiceMatch.None : EInvoiceMatch.SameName, []);
         }
 
         var same = await db.Partners.AsNoTracking()
-            .Where(p => p.IsActive && p.TaxCode == invoice.SellerTaxCode)
+            .Where(p => p.IsActive && p.TaxCode == taxCode)
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
         if (same.Count == 1)
@@ -234,9 +260,9 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
         }
 
         // A branch and its parent share the first ten digits; they are never merged by themselves.
-        if (invoice.SellerTaxCode.Length >= 10 && TaxCode.TryParse(invoice.SellerTaxCode, out _))
+        if (taxCode.Length >= 10 && TaxCode.TryParse(taxCode, out _))
         {
-            var root = invoice.SellerTaxCode[..10];
+            var root = taxCode[..10];
             var related = await db.Partners.AsNoTracking()
                 .Where(p => p.IsActive && p.TaxCode != null && p.TaxCode.StartsWith(root))
                 .Select(p => p.Id)

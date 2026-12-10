@@ -56,6 +56,15 @@ public sealed class EInvoice : AuditableEntity
 
     public string? BuyerName { get; private set; }
 
+    public string? BuyerAddress { get; private set; }
+
+    /// <summary>Tax code of the other side: the seller of a purchase, the buyer of a sale (empty for a retail buyer).</summary>
+    public string PartyTaxCode => Direction == EInvoiceDirection.Purchase ? SellerTaxCode : BuyerTaxCode ?? string.Empty;
+
+    public string PartyName => Direction == EInvoiceDirection.Purchase ? SellerName : BuyerName ?? string.Empty;
+
+    public string? PartyAddress => Direction == EInvoiceDirection.Purchase ? SellerAddress : BuyerAddress;
+
     public string? TaxAuthorityCode { get; private set; }
 
     public string? XmlVersion { get; private set; }
@@ -115,6 +124,7 @@ public sealed class EInvoice : AuditableEntity
             SellerAddress = Cut(content.SellerAddress, AddressMaxLength),
             BuyerTaxCode = Cut(NormalizeTaxCode(content.BuyerTaxCode), TaxCodeMaxLength),
             BuyerName = Cut(content.BuyerName, NameMaxLength),
+            BuyerAddress = Cut(content.BuyerAddress, AddressMaxLength),
             TaxAuthorityCode = Cut(content.TaxAuthorityCode, 100),
             XmlVersion = Cut(content.XmlVersion, 20),
             Currency = Cut(content.Currency, 3)?.ToUpperInvariant() ?? "VND",
@@ -142,7 +152,7 @@ public sealed class EInvoice : AuditableEntity
             invoice._taxes.Add(new EInvoiceTax(invoice.Id, invoice._taxes.Count + 1, tax));
         }
 
-        var search = Common.SearchText.Normalize($"{invoice.Series} {invoice.InvoiceNo} {invoice.SellerTaxCode} {invoice.SellerName}");
+        var search = Common.SearchText.Normalize($"{invoice.Series} {invoice.InvoiceNo} {invoice.PartyTaxCode} {invoice.PartyName}");
         invoice.SearchText = search.Length <= SearchTextMaxLength ? search : search[..SearchTextMaxLength];
         return invoice;
     }

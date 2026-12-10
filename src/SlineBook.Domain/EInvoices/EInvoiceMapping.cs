@@ -95,7 +95,13 @@ public sealed class PartnerImportDefault : Entity
 
     public EInvoiceDirection Direction { get; private set; }
 
-    /// <summary>Tax code seen on the invoices, so the partner is found even when the catalog says otherwise.</summary>
+    /// <summary>Marks the partner that takes the sales to buyers without a tax code (D6).</summary>
+    public const string RetailTaxCode = "*";
+
+    /// <summary>
+    /// Tax code seen on the invoices (seller of a purchase, buyer of a sale), so the partner is found even when the
+    /// catalog says otherwise; <see cref="RetailTaxCode"/> for the retail partner.
+    /// </summary>
     public string SellerTaxCode { get; private set; } = string.Empty;
 
     public Guid? AccountId { get; private set; }
@@ -105,13 +111,19 @@ public sealed class PartnerImportDefault : Entity
     /// <summary>Record the whole invoice as one line (D13).</summary>
     public bool Collapse { get; private set; }
 
-    public void Remember(string sellerTaxCode, Guid? accountId, Guid? warehouseId, bool collapse)
+    /// <summary>On sales, lines without an item go to a services voucher when the account serves both kinds.</summary>
+    public bool UnassignedIsService { get; private set; }
+
+    public void Remember(string sellerTaxCode, Guid? accountId, Guid? warehouseId, bool collapse, bool unassignedIsService)
     {
         SellerTaxCode = sellerTaxCode;
         AccountId = accountId;
         WarehouseId = warehouseId;
         Collapse = collapse;
+        UnassignedIsService = unassignedIsService;
     }
+
+    public void StopBeingRetail() => SellerTaxCode = string.Empty;
 }
 
 public enum EInvoiceLinkKind

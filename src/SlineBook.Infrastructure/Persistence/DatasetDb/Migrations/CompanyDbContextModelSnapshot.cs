@@ -464,6 +464,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BuyerAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("buyer_address");
+
                     b.Property<string>("BuyerName")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)")
@@ -922,6 +927,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("seller_tax_code");
+
+                    b.Property<bool>("UnassignedIsService")
+                        .HasColumnType("boolean")
+                        .HasColumnName("unassigned_is_service");
 
                     b.Property<Guid?>("WarehouseId")
                         .HasColumnType("uuid")

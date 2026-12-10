@@ -1,0 +1,248 @@
+@* What was remembered from imported e-invoices: look, change, forget (ADR-058). Editing opens a dialog (global rule 13). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Common
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListEInvoiceMemoryQuery, Result<EInvoiceMemory>> ListHandler
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
+@inject ICommandHandler<UpdateItemMappingCommand, Result> UpdateHandler
+@inject ICommandHandler<DeleteEInvoiceMemoryCommand, Result> DeleteHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@EInvoiceMemoryTexts.Title</h1>
+            <div class="sb-subtitle">@EInvoiceMemoryTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@EInvoiceMemoryTexts.SearchPlaceholder" value="@_search" @oninput="e => _search = e.Value?.ToString()" />
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_memory is null)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_memory.Lines.Count == 0 && _memory.Partners.Count == 0)
+    {
+        <div class="sb-muted">@EInvoiceMemoryTexts.Empty</div>
+    }
+    else
+    {
+        <h3>@EInvoiceMemoryTexts.Lines</h3>
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th>@EInvoiceMemoryTexts.Direction</th>
+                        <th>@EInvoiceMemoryTexts.Partner</th>
+                        <th>@EInvoiceMemoryTexts.Key</th>
+                        <th>@EInvoiceMemoryTexts.LastName</th>
+                        <th>@EInvoiceMemoryTexts.Unit</th>
+                        <th>@EInvoiceMemoryTexts.Item</th>
+                        <th>@EInvoiceMemoryTexts.Account</th>
+                        <th class="num">@EInvoiceMemoryTexts.Factor</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Lines.Take(500))
+                    {
+                        <tr>
+                            <td>@EInvoiceMemoryTexts.DirectionName(row.Direction)</td>
+                            <td>@row.PartnerName</td>
+                            <td>@EInvoiceMemoryTexts.KeyName(row.KeyKind): @row.Key</td>
+                            <td>@row.LastItemName</td>
+                            <td>@row.UnitKey</td>
+                            <td>@(row.ItemName ?? EInvoiceMemoryTexts.NoItem)</td>
+                            <td>@row.AccountNumber</td>
+                            <td class="num">@SbFormat.Number(row.UnitFactor, 6)</td>
+                            <td class="num">
+                                <button type="button" class="sb-btn" disabled="@(!_canChange)" @onclick="() => OpenEdit(row)">@EInvoiceMemoryTexts.Edit</button>
+                                <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(row.Id, false)">@UiText.Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h3>@EInvoiceMemoryTexts.Partners</h3>
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th>@EInvoiceMemoryTexts.Direction</th>
+                        <th>@EInvoiceMemoryTexts.Partner</th>
+                        <th>@EInvoiceMemoryTexts.Account</th>
+                        <th>@EInvoiceMemoryTexts.Retail</th>
+                        <th>@EInvoiceMemoryTexts.Collapse</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Partners.Take(500))
+                    {
+                        <tr>
+                            <td>@EInvoiceMemoryTexts.DirectionName(row.Direction)</td>
+                            <td>@row.PartnerName</td>
+                            <td>@row.AccountNumber</td>
+                            <td>@(row.IsRetail ? "✓" : null)</td>
+                            <td>@(row.Collapse ? "✓" : null)</td>
+                            <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(row.Id, true)">@UiText.Delete</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<SbDialog IsOpen="@(_editing is not null)" IsOpenChanged="v => { if (!v) _editing = null; }" Width="640px" Title="@EInvoiceMemoryTexts.EditTitle">
+    <ChildContent>
+        @if (_editing is { } row)
+        {
+            <p><b>@row.PartnerName</b> · @row.LastItemName</p>
+            <SbFormField Label="@EInvoiceMemoryTexts.Item">
+                <SbComboBox Items="_itemOptions" @bind-Value="_itemText" AllowCreate="false" Placeholder="@EInvoiceMemoryTexts.NoItem" />
+            </SbFormField>
+            <SbFormField Label="@EInvoiceMemoryTexts.Account">
+                <SbComboBox Items="_accountOptions" @bind-Value="_accountText" AllowCreate="false" />
+            </SbFormField>
+            <SbFormField Label="@EInvoiceMemoryTexts.Factor">
+                <SbNumberInput Value="_factor" Decimals="6" ValueChanged="v => _factor = v" />
+            </SbFormField>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" @onclick="() => _editing = null">@UiText.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" @onclick="SaveAsync">@EInvoiceMemoryTexts.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private EInvoiceMemory? _memory;
+    private ItemMappingRow? _editing;
+    private string? _error;
+    private string? _search;
+    private bool _canChange;
+    private Dictionary<string, Guid> _accountIds = [], _itemIds = [];
+    private IReadOnlyList<SbComboOption> _accountOptions = [], _itemOptions = [];
+    private string _itemText = string.Empty, _accountText = string.Empty;
+    private decimal? _factor;
+
+    private IEnumerable<ItemMappingRow> Lines => _memory!.Lines.Where(r => Matches($"{r.PartnerName} {r.Key} {r.LastItemName} {r.ItemName}"));
+
+    private IEnumerable<PartnerDefaultRow> Partners => _memory!.Partners.Where(r => Matches(r.PartnerName));
+
+    private bool Matches(string text)
+    {
+        var haystack = SearchText.Normalize(text);
+        return SearchText.Terms(_search).All(haystack.Contains);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canChange = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var memory = await ListHandler.HandleAsync(new ListEInvoiceMemoryQuery());
+        _error = memory.IsFailure ? memory.Error!.Message : null;
+        _memory = memory.IsSuccess ? memory.Value : null;
+
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        if (options.IsSuccess)
+        {
+            var accounts = (options.Value.AllAccounts ?? options.Value.Accounts).Where(a => a.IsSelectable).ToList();
+            _accountOptions = SbComboOptions.FromAccounts(options.Value, a => a.IsSelectable);
+            _accountIds = accounts.ToDictionary(a => $"{a.Number} – {a.Name}", a => a.Id);
+        }
+
+        var items = await ListItems.HandleAsync(new ListItemsQuery(null, false));
+        if (items.IsSuccess)
+        {
+            _itemIds = items.Value.ToDictionary(i => $"{i.Code} – {i.Name}", i => i.Id);
+            _itemOptions = items.Value.Select(i => new SbComboOption($"{i.Code} – {i.Name}", i.Code, i.Name)).ToList();
+        }
+    }
+
+    private void OpenEdit(ItemMappingRow row)
+    {
+        _editing = row;
+        _itemText = row.ItemName ?? string.Empty;
+        _accountText = _accountIds.FirstOrDefault(a => a.Value == row.AccountId).Key ?? string.Empty;
+        _factor = row.UnitFactor;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_editing is not { } row)
+        {
+            return;
+        }
+
+        if (!_accountIds.TryGetValue(_accountText, out var account))
+        {
+            Toasts.Show(EInvoicePageTexts.PickAccount, ToastKind.Warning);
+            return;
+        }
+
+        Guid? item = null;
+        if (!string.IsNullOrWhiteSpace(_itemText))
+        {
+            // Keep an inactive item the row already points at; otherwise the text must name a listed item.
+            item = _itemIds.TryGetValue(_itemText, out var id) ? id : _itemText == row.ItemName ? row.ItemId : null;
+            if (item is null)
+            {
+                Toasts.Show(EInvoicePageTexts.PickItem, ToastKind.Warning);
+                return;
+            }
+        }
+
+        var result = await UpdateHandler.HandleAsync(new UpdateItemMappingCommand(row.Id, item, account, _factor ?? 0m));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            return;
+        }
+
+        _editing = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Guid id, bool isPartner)
+    {
+        if (!await Shell.ConfirmAsync(EInvoiceMemoryTexts.ConfirmDelete, EInvoiceMemoryTexts.Title))
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteEInvoiceMemoryCommand(id, isPartner));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+        }
+
+        await LoadAsync();
+    }
+}

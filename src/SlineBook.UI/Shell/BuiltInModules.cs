@@ -1,6 +1,7 @@
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 using SlineBook.Domain.Security;
+using SlineBook.Domain.EInvoices;
 using SlineBook.Domain.Vouchers;
 using SlineBook.UI.Pages;
 
@@ -38,6 +39,8 @@ public static class BuiltInModules
         ["period-lock"] = "general-ledger",
         ["purchase-invoices"] = "purchase",
         ["purchase-einvoices"] = "purchase",
+        ["sales-einvoices"] = "sales",
+        ["einvoice-memory"] = "purchase",
         ["sales-invoices"] = "sales",
         ["purchase-adjustments"] = "purchase",
         ["sales-adjustments"] = "sales",
@@ -229,6 +232,19 @@ public static class BuiltInModules
         };
         yield return new ModuleDefinition("purchase-einvoices", EInvoicePageTexts.Title, "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
             ["hóa đơn điện tử", "hộp thư hóa đơn", "nhập xml", "hóa đơn đầu vào", "zip"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("sales-einvoices", EInvoicePageTexts.PageTitle(EInvoiceDirection.Sale), "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
+            ["hóa đơn điện tử bán ra", "nhập xml bán", "hóa đơn đầu ra"],
+            new Dictionary<string, object?> { [nameof(EInvoiceInbox.Direction)] = EInvoiceDirection.Sale })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("einvoice-memory", EInvoiceMemoryTexts.Title, "list", UiText.GroupBusiness, typeof(EInvoiceMemoryPage), Permissions.VoucherView,
+            ["ghi nhớ khớp hàng", "khớp hóa đơn"])
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,

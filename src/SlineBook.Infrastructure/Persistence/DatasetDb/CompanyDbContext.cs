@@ -309,6 +309,10 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.SellerAddress).HasMaxLength(EInvoice.AddressMaxLength);
             b.Property(x => x.BuyerTaxCode).HasMaxLength(EInvoice.TaxCodeMaxLength);
             b.Property(x => x.BuyerName).HasMaxLength(EInvoice.NameMaxLength);
+            b.Property(x => x.BuyerAddress).HasMaxLength(EInvoice.AddressMaxLength);
+            b.Ignore(x => x.PartyTaxCode);
+            b.Ignore(x => x.PartyName);
+            b.Ignore(x => x.PartyAddress);
             b.Property(x => x.TaxAuthorityCode).HasMaxLength(100);
             b.Property(x => x.XmlVersion).HasMaxLength(20);
             b.Property(x => x.Currency).HasMaxLength(3).IsRequired();

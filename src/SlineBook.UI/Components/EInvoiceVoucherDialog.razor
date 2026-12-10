@@ -1,4 +1,4 @@
-@* Review of an inbox invoice before draft purchase vouchers are made from it (ADR-057). *@
+@* Review of an inbox invoice before draft purchase or sales vouchers are made from it (ADR-057, ADR-058). *@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Catalogs
 @using SlineBook.Application.Common
@@ -23,15 +23,19 @@
         else if (_draft is { } d)
         {
             <div class="sb-mb">
-                <b>@d.Invoice.SellerName</b> · @EInvoicePageTexts.TaxCode @d.Invoice.SellerTaxCode · @SbFormat.Date(d.Invoice.InvoiceDate)
+                <b>@d.Invoice.PartyName</b> · @EInvoicePageTexts.TaxCode @d.Invoice.PartyTaxCode · @SbFormat.Date(d.Invoice.InvoiceDate)
                 · @EInvoicePageTexts.Total @SbFormat.Number(d.Invoice.TotalAmount, 2)
             </div>
 
             <div class="sb-form-grid sb-form-grid-2">
-                <SbFormField Label="@EInvoicePageTexts.Partner">
+                <SbFormField Label="@EInvoicePageTexts.PartnerLabel(d.Invoice.Direction)">
                     <SbComboBox Items="_partnerOptions" Value="@_partnerText" ValueChanged="OnPartnerAsync" Disabled="@_createPartner" AllowCreate="false" />
                     <label><input type="checkbox" checked="@_createPartner" @onchange="e => _createPartner = (bool)e.Value!" /> @EInvoicePageTexts.CreatePartner</label>
                     <div class="sb-muted">@EInvoicePageTexts.PartnerHint(d.PartnerMatch, d.PartnerCandidates.Count)</div>
+                    @if (IsSale && d.Invoice.PartyTaxCode.Length == 0)
+                    {
+                        <label><input type="checkbox" checked="@_retail" @onchange="e => _retail = (bool)e.Value!" /> @EInvoicePageTexts.RetailPartner</label>
+                    }
                 </SbFormField>
                 <SbFormField Label="@EInvoicePageTexts.PostingDate">
                     <SbDateInput Value="_postingDate" ValueChanged="v => _postingDate = v" />
@@ -64,7 +68,14 @@
             </div>
 
             <div class="sb-mb">
-                <label><input type="checkbox" checked="@_deductible" @onchange="e => _deductible = (bool)e.Value!" /> @VatLineTexts.Deductible</label>
+                @if (IsSale)
+                {
+                    <label><input type="checkbox" checked="@_unassignedIsService" @onchange="e => _unassignedIsService = (bool)e.Value!" /> @EInvoicePageTexts.UnassignedIsService</label>
+                }
+                else
+                {
+                    <label><input type="checkbox" checked="@_deductible" @onchange="e => _deductible = (bool)e.Value!" /> @VatLineTexts.Deductible</label>
+                }
                 <label><input type="checkbox" checked="@_collapse" @onchange="e => _collapse = (bool)e.Value!" /> @EInvoicePageTexts.Collapse</label>
             </div>
 
@@ -142,7 +153,7 @@
                                             <input class="sb-input" @bind="row.NewCode" maxlength="50" placeholder="@EInvoicePageTexts.NewCode" />
                                             <input class="sb-input" @bind="row.NewName" maxlength="255" />
                                             <select class="sb-input" value="@row.NewKind" @onchange="e => row.NewKind = Enum.Parse<ItemKind>((string)e.Value!)">
-                                                @foreach (var kind in Enum.GetValues<ItemKind>())
+                                                @foreach (var kind in IsSale ? new[] { ItemKind.Goods, ItemKind.FinishedProduct, ItemKind.Service } : Enum.GetValues<ItemKind>())
                                                 {
                                                     <option value="@kind">@ItemPageTexts.KindName(kind)</option>
                                                 }
@@ -228,6 +239,10 @@
     private string? _newName, _newTaxCode, _newAddress;
     private DateOnly? _postingDate;
     private bool _deductible = true;
+    private bool _retail;
+    private bool _unassignedIsService;
+    private bool _saleChoices;
+    private OpeningOptions? _options;
     private bool _collapse;
     private string _collapseDescription = string.Empty;
     private string _collapseAccount = string.Empty;
@@ -239,6 +254,8 @@
     [Parameter] public Guid? InvoiceId { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool IsSale => _draft?.Invoice.Direction == SlineBook.Domain.EInvoices.EInvoiceDirection.Sale;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -269,15 +286,8 @@
             return;
         }
 
-        static bool Purchasable(OpeningAccountOption a) =>
-            PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
-            || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
-            || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false);
-
-        var accounts = (options.Value.AllAccounts ?? options.Value.Accounts).Where(Purchasable).ToList();
-        _accountOptions = SbComboOptions.FromAccounts(options.Value, Purchasable);
-        _accountIds = accounts.ToDictionary(a => $"{a.Number} – {a.Name}", a => a.Id);
-        _accountTexts = accounts.ToDictionary(a => a.Id, a => $"{a.Number} – {a.Name}");
+        _options = options.Value;
+        ChooseAccounts(false);
         _partnerOptions = SbComboOptions.FromPartners(options.Value.Partners);
         _partnerIds = options.Value.Partners.ToDictionary(p => $"{p.Code} – {p.Name}", p => p.Id);
         _items = items.IsSuccess ? items.Value.ToDictionary(i => i.Id) : [];
@@ -285,6 +295,27 @@
             .Select(i => new SbComboOption(ItemText(i), i.Code, i.Name, meta: i.UnitName))
             .ToList();
         _warehouses = warehouses.IsSuccess ? warehouses.Value.ToList() : [];
+    }
+
+    /// <summary>Debit accounts of a purchase, or revenue accounts of a sale.</summary>
+    private void ChooseAccounts(bool sale)
+    {
+        if (_options is null)
+        {
+            return;
+        }
+
+        _saleChoices = sale;
+        bool Allowed(OpeningAccountOption a) => sale
+            ? SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Goods) || SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Services)
+            : PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
+                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
+                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false);
+
+        var accounts = (_options.AllAccounts ?? _options.Accounts).Where(Allowed).ToList();
+        _accountOptions = SbComboOptions.FromAccounts(_options, Allowed);
+        _accountIds = accounts.ToDictionary(a => $"{a.Number} – {a.Name}", a => a.Id);
+        _accountTexts = accounts.ToDictionary(a => a.Id, a => $"{a.Number} – {a.Name}");
     }
 
     private static string ItemText(ItemDto item) => $"{item.Code} – {item.Name}";
@@ -310,11 +341,20 @@
             ? result.Value with { PartnerMatch = _draft.PartnerMatch, PartnerCandidates = _draft.PartnerCandidates }
             : result.Value;
         _draft = d;
+        if (IsSale != _saleChoices)
+        {
+            ChooseAccounts(IsSale);
+        }
+
+        _unassignedIsService = d.UnassignedIsService;
+        _retail = IsSale && d.Invoice.PartyTaxCode.Length == 0 && d.PartnerMatch is not EInvoiceMatch.Retail && partnerId is null;
         _partnerText = _partnerIds.FirstOrDefault(p => p.Value == d.PartnerId).Key ?? string.Empty;
         _createPartner = d.PartnerId is null && d.PartnerMatch == EInvoiceMatch.None;
-        _newName = d.Invoice.SellerName;
-        _newTaxCode = d.Invoice.SellerTaxCode;
-        _newAddress = d.Invoice.SellerAddress;
+        // A buyer without a tax code goes to the shared retail partner (D6).
+        var retailBuyer = IsSale && d.Invoice.PartyTaxCode.Length == 0;
+        _newName = retailBuyer ? EInvoicePageTexts.RetailName : d.Invoice.PartyName;
+        _newTaxCode = d.Invoice.PartyTaxCode;
+        _newAddress = retailBuyer ? null : d.Invoice.PartyAddress;
         _postingDate = d.PostingDate;
         _collapse = d.Collapse;
         _collapseDescription = d.CollapseDescription;
@@ -346,7 +386,7 @@
     {
         row.ItemText = text;
         var item = _items.Values.FirstOrDefault(i => ItemText(i) == text);
-        if (item?.PurchaseAccountId is { } account && AccountText(account) is { Length: > 0 } accountText)
+        if ((IsSale ? item?.SalesAccountId : item?.PurchaseAccountId) is { } account && AccountText(account) is { Length: > 0 } accountText)
         {
             row.AccountText = accountText;
         }
@@ -426,7 +466,9 @@
                 _deductible,
                 Guid.TryParse(_warehouseId, out var warehouse) ? warehouse : null,
                 collapse,
-                choices));
+                choices,
+                _retail,
+                _unassignedIsService));
             if (result.IsFailure)
             {
                 _error = result.Error!.Message;

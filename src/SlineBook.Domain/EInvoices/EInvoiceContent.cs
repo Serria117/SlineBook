@@ -74,7 +74,8 @@ public sealed record EInvoiceContent(
     decimal TotalAmount,
     EInvoiceRelatedContent? Related,
     IReadOnlyList<EInvoiceLineContent> Lines,
-    IReadOnlyList<EInvoiceTaxContent> Taxes);
+    IReadOnlyList<EInvoiceTaxContent> Taxes,
+    string? BuyerAddress = null);
 
 /// <summary>Reads the tax rate text of an invoice: "8%", "KCT", "KKKNT" (ADR-055).</summary>
 public static class VatRateText

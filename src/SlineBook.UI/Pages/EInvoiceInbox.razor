@@ -1,4 +1,4 @@
-@* Inbox of imported purchase e-invoices (ADR-056). Importing posts nothing; vouchers are made from here in the next step. *@
+@* Inbox of imported e-invoices, one tab for purchases and one for sales (ADR-056, ADR-058). Importing posts nothing. *@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
 @using SlineBook.Application.EInvoices
@@ -11,6 +11,7 @@
 @inject ICommandHandler<SetEInvoiceIgnoredCommand, Result> IgnoreHandler
 @inject ICommandHandler<DeleteEInvoiceCommand, Result> DeleteHandler
 @inject ICommandHandler<LinkEInvoiceCommand, Result> LinkHandler
+@inject ICommandHandler<BatchCreateEInvoiceVouchersCommand, Result<BatchEInvoiceResult>> BatchHandler
 @inject Authorizer Authorizer
 @inject IShellService Shell
 @inject ToastService Toasts
@@ -18,18 +19,19 @@
 <div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
-            <h1>@EInvoicePageTexts.Title</h1>
-            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.Subtitle</div>
+            <h1>@EInvoicePageTexts.PageTitle(Direction)</h1>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.CountText(Direction)</div>
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
+            <SbToolbarButton Text="@EInvoicePageTexts.Batch" Disabled="@(!_canImport || _busy || _rows.Count == 0)" OnClick="() => _batchOpen = true" />
             <span class="sb-toolbar-sep"></span>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
         </SbToolbar>
     </div>
 
     <div class="sb-filter-bar">
-        <input class="sb-input sb-search" placeholder="@EInvoicePageTexts.SearchPlaceholder" value="@_search" @oninput="OnSearchAsync" />
+        <input class="sb-input sb-search" placeholder="@EInvoicePageTexts.SearchHint(Direction)" value="@_search" @oninput="OnSearchAsync" />
         <span>@EInvoicePageTexts.From</span>
         <SbDateInput Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
         <span>@EInvoicePageTexts.To</span>
@@ -56,10 +58,10 @@
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="110px" />
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Series" Value="x => x.TemplateCode + x.Series" Width="100px" />
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Number" Value="x => x.InvoiceNo" Width="100px" />
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Seller" Value="x => x.SellerName">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Party(Direction)" Value="x => x.PartyName">
                     <Template>
-                        <div title="@context.SellerName">@context.SellerName</div>
-                        <div class="sb-muted">@context.SellerTaxCode</div>
+                        <div title="@context.PartyName">@context.PartyName</div>
+                        <div class="sb-muted">@context.PartyTaxCode</div>
                     </Template>
                 </SbGridColumn>
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="140px" Align="ColumnAlign.Right">
@@ -120,15 +122,51 @@
 
 <EInvoiceVoucherDialog InvoiceId="_reviewId" OnClose="CloseReviewAsync" />
 
+<SbDialog IsOpen="_batchOpen" IsOpenChanged="v => { if (!v) CloseBatch(); }" Width="760px" Title="@EInvoicePageTexts.Batch">
+    <ChildContent>
+        @if (_batch is null)
+        {
+            <p>@string.Format(EInvoicePageTexts.BatchExplain, SbFormat.Count(Pending.Count))</p>
+            <label><input type="checkbox" checked="@_createPartners" @onchange="e => _createPartners = (bool)e.Value!" /> @EInvoicePageTexts.BatchCreatePartners</label>
+        }
+        else
+        {
+            <p class="sb-strong">@string.Format(EInvoicePageTexts.BatchDone, SbFormat.Count(_batch.Invoices), SbFormat.Count(_batch.Vouchers), SbFormat.Count(_batch.Skipped.Count))</p>
+            @if (_batch.Skipped.Count > 0)
+            {
+                <div class="sb-issue-list">
+                    <table class="sb-table">
+                        <thead><tr><th>@EInvoicePageTexts.Number</th><th>@EInvoicePageTexts.Reason</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in _batch.Skipped.Take(500))
+                            {
+                                <tr><td>@item.Invoice</td><td>@item.Reason</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" disabled="@_busy" @onclick="CloseBatch">@UiText.Close</button>
+        @if (_batch is null)
+        {
+            <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || Pending.Count == 0)" @onclick="RunBatchAsync">@EInvoicePageTexts.CreateDrafts</button>
+        }
+    </Footer>
+</SbDialog>
+
 <SbDialog IsOpen="@(_detail is not null)" IsOpenChanged="open => { if (!open) _detail = null; }" Width="1100px"
           Title="@(_detail is null ? null : string.Format(EInvoicePageTexts.DetailTitle, _detail.TemplateCode + _detail.Series, _detail.InvoiceNo))">
     <ChildContent>
         @if (_detail is { } d)
         {
             <div class="sb-mb">
-                <div><b>@EInvoicePageTexts.Seller:</b> @d.SellerName</div>
-                <div><b>@EInvoicePageTexts.TaxCode:</b> @d.SellerTaxCode</div>
-                <div><b>@EInvoicePageTexts.Address:</b> @d.SellerAddress</div>
+                <div><b>@EInvoicePageTexts.Party(d.Direction):</b> @d.PartyName</div>
+                <div><b>@EInvoicePageTexts.TaxCode:</b> @d.PartyTaxCode</div>
+                <div><b>@EInvoicePageTexts.Address:</b> @d.PartyAddress</div>
                 <div><b>@EInvoicePageTexts.Date:</b> @SbFormat.Date(d.InvoiceDate)</div>
                 <div><b>@EInvoicePageTexts.Payment:</b> @d.PaymentMethodText</div>
             </div>
@@ -224,6 +262,44 @@
     private bool _canImport;
     private bool _canIgnore;
     private bool _canDelete;
+    private bool _batchOpen;
+    private bool _createPartners;
+    private BatchEInvoiceResult? _batch;
+
+    [Parameter] public EInvoiceDirection Direction { get; set; } = EInvoiceDirection.Purchase;
+
+    /// <summary>Listed invoices that could still become vouchers.</summary>
+    private List<Guid> Pending => _rows
+        .Where(x => x.Status == EInvoiceStatus.New && x.LinkedVouchers is null && x.EnteredOnVouchers is null && EInvoicePosting.CanGenerate(x.Issues))
+        .Select(x => x.Id)
+        .ToList();
+
+    private async Task RunBatchAsync()
+    {
+        _busy = true;
+        try
+        {
+            var result = await BatchHandler.HandleAsync(new BatchCreateEInvoiceVouchersCommand(Pending, _createPartners));
+            if (result.IsFailure)
+            {
+                Toasts.Show(result.Error!.Message, ToastKind.Warning);
+                return;
+            }
+
+            _batch = result.Value;
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void CloseBatch()
+    {
+        _batchOpen = false;
+        _batch = null;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -235,7 +311,7 @@
 
     private async Task LoadAsync()
     {
-        var result = await ListHandler.HandleAsync(new ListEInvoicesQuery(_search, _from, _to, _includeIgnored));
+        var result = await ListHandler.HandleAsync(new ListEInvoicesQuery(_search, _from, _to, _includeIgnored, Direction));
         _error = result.IsFailure ? result.Error!.Message : null;
         _rows = result.IsSuccess ? result.Value : [];
         _loading = false;
@@ -274,7 +350,9 @@
 
             var summary = result.Value;
             Toasts.Show(
-                string.Format(EInvoicePageTexts.ImportSummary, SbFormat.Count(summary.Added), SbFormat.Count(summary.Duplicates), SbFormat.Count(summary.Rejected.Count)),
+                string.Format(
+                    EInvoicePageTexts.ImportSummary, SbFormat.Count(summary.Added - summary.AddedSales), SbFormat.Count(summary.AddedSales),
+                    SbFormat.Count(summary.Duplicates), SbFormat.Count(summary.Rejected.Count)),
                 summary.Rejected.Count == 0 ? ToastKind.Success : ToastKind.Warning);
             _rejected = summary.Rejected;
             await LoadAsync();

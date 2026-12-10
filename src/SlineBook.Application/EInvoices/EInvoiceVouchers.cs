@@ -34,12 +34,14 @@ public sealed record CreateEInvoiceVouchersCommand(
     bool IsDeductible,
     Guid? WarehouseId,
     EInvoiceCollapseChoice? Collapse,
-    IReadOnlyList<EInvoiceLineChoice> Lines);
+    IReadOnlyList<EInvoiceLineChoice> Lines,
+    bool RememberAsRetail = false,
+    bool UnassignedIsService = false);
 
 public sealed record CreatedEInvoiceVouchers(IReadOnlyList<string> Numbers);
 
 /// <summary>
-/// Makes draft purchase vouchers from an inbox invoice (D9: never posted), one per kind of purchase (goods, services,
+/// Makes draft purchase or sales vouchers from an inbox invoice (D9: never posted), one per kind (goods, services,
 /// fixed assets). New partner, items, vouchers, links and the remembered choices are saved together or not at all.
 /// </summary>
 public sealed class CreateEInvoiceVouchersHandler(
@@ -89,7 +91,8 @@ public sealed class CreateEInvoiceVouchersHandler(
                 return new Error("einvoice.already_linked", EInvoiceTexts.AlreadyLinked);
             }
 
-            var partner = await PartnerAsync(db, command, cancellationToken);
+            var isSale = invoice.Direction == EInvoiceDirection.Sale;
+            var partner = await PartnerAsync(db, command, isSale ? PartnerRoleType.Customer : PartnerRoleType.Supplier, cancellationToken);
             if (partner.IsFailure)
             {
                 return partner.Error!;
@@ -119,13 +122,13 @@ public sealed class CreateEInvoiceVouchersHandler(
                     db,
                     new SaveInvoiceCommand(
                         null,
-                        VoucherType.PurchaseInvoice,
+                        isSale ? VoucherType.SalesInvoice : VoucherType.PurchaseInvoice,
                         null,
                         command.PostingDate,
                         command.PostingDate,
                         invoice.InvoiceDate,
                         partner.Value.Id,
-                        string.Format(CultureInfo.InvariantCulture, EInvoiceTexts.VoucherDescription, invoice.TemplateCode + invoice.Series, invoice.InvoiceNo),
+                        Describe(invoice),
                         rows.Value.Where(r => r.Group == group)
                             .Select(r => new InvoiceLineInput(
                                 r.AccountId, r.Amount, r.Description, ItemId: r.Item?.Id, ItemName: Cut(r.Item?.Name ?? r.Description, VoucherLine.ItemNameMaxLength),
@@ -135,8 +138,9 @@ public sealed class CreateEInvoiceVouchersHandler(
                             .ToList(),
                         shares.Where(s => s.Group == group)
                             .Select(s => new VatLineInput(
-                                VatDirection.Input, s.GoodsAmount, s.Percent, s.VatAmount, s.IsManual, command.IsDeductible,
-                                Cut(invoice.Series, VatLine.SeriesMaxLength), invoice.InvoiceNo, invoice.InvoiceDate, invoice.SellerTaxCode,
+                                isSale ? VatDirection.Output : VatDirection.Input, s.GoodsAmount, s.Percent, s.VatAmount, s.IsManual, isSale || command.IsDeductible,
+                                Cut(invoice.Series, VatLine.SeriesMaxLength), invoice.InvoiceNo, invoice.InvoiceDate,
+                                invoice.PartyTaxCode.Length > 0 ? invoice.PartyTaxCode : null,
                                 Category: s.Category))
                             .ToList(),
                         IsFixedAsset: group == 2,
@@ -166,9 +170,10 @@ public sealed class CreateEInvoiceVouchersHandler(
         }
     }
 
-    private async Task<Result<Partner>> PartnerAsync(IDatasetDbContext db, CreateEInvoiceVouchersCommand command, CancellationToken cancellationToken)
+    private async Task<Result<Partner>> PartnerAsync(
+        IDatasetDbContext db, CreateEInvoiceVouchersCommand command, PartnerRoleType role, CancellationToken cancellationToken)
     {
-        var supplier = new PartnerRoleSettings(PartnerRoleType.Supplier);
+        var wanted = new PartnerRoleSettings(role);
         if (command.NewPartner is { } info)
         {
             if (TaxCodeCheck.Validate(info.TaxCode) is { } taxError)
@@ -184,14 +189,14 @@ public sealed class CreateEInvoiceVouchersHandler(
 
             var create = new SavePartnerCommand(
                 null, null, true, PartnerKind.Organization,
-                new PartnerInfo(info.Name, TaxCode: info.TaxCode, Address: Cut(info.Address, 500)), [supplier]);
+                new PartnerInfo(info.Name, TaxCode: info.TaxCode, Address: Cut(info.Address, 500)), [wanted]);
             var created = await SavePartnerHandler.CreateAsync(db, create, cancellationToken);
             if (created.IsFailure)
             {
                 return created.Error!;
             }
 
-            created.Value.SetRoles([supplier], new Dictionary<Guid, PartnerGroup>());
+            created.Value.SetRoles([wanted], new Dictionary<Guid, PartnerGroup>());
             await db.SaveChangesAsync(cancellationToken);
             return created;
         }
@@ -202,7 +207,7 @@ public sealed class CreateEInvoiceVouchersHandler(
             return new Error("invoice.partner_required", VoucherTexts.InvoicePartnerRequired);
         }
 
-        if (!partner.HasRole(PartnerRoleType.Supplier))
+        if (!partner.HasRole(role))
         {
             if (authorizer.Require(PermissionCodes.PartnerUpdate) is { } noUpdate)
             {
@@ -211,7 +216,7 @@ public sealed class CreateEInvoiceVouchersHandler(
 
             var settings = partner.Roles
                 .Select(r => new PartnerRoleSettings(r.Role, r.GroupId, r.AccountCode, r.PaymentTermDays, r.CreditLimit, r.EmployeeInChargeId))
-                .Append(supplier)
+                .Append(wanted)
                 .ToList();
             partner.SetRoles(settings, await PartnerValidation.GroupsAsync(db, settings, cancellationToken));
             await db.SaveChangesAsync(cancellationToken);
@@ -229,6 +234,7 @@ public sealed class CreateEInvoiceVouchersHandler(
         IReadOnlyList<EInvoicePostingLine> posting, CancellationToken cancellationToken)
     {
         var accounts = await db.Accounts.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
+        var isSale = invoice.Direction == EInvoiceDirection.Sale;
         int? GroupOf(Guid accountId, Item? item)
         {
             if (!accounts.TryGetValue(accountId, out var number))
@@ -239,6 +245,19 @@ public sealed class CreateEInvoiceVouchersHandler(
             if (item?.Kind == ItemKind.Service)
             {
                 return 1;
+            }
+
+            if (isSale)
+            {
+                if (item is not null)
+                {
+                    return 0;
+                }
+
+                // 5111/5112 are goods, 5113 services; 511 and 5118 serve both, so the user says which.
+                var goods = SalesCreditAccounts.IsAllowed(number, TradeKind.Goods);
+                var services = SalesCreditAccounts.IsAllowed(number, TradeKind.Services);
+                return goods && !services ? 0 : services && !goods ? 1 : command.UnassignedIsService ? 1 : 0;
             }
 
             if (PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, true))
@@ -257,7 +276,7 @@ public sealed class CreateEInvoiceVouchersHandler(
                 : Result.Success(new List<Row>
                 {
                     new(group.Value, collapse.AccountId, posting.Sum(l => l.Amount), 0m, null,
-                        Cut(collapse.Description, VoucherLine.DescriptionMaxLength) ?? invoice.SellerName, null, null, null, null),
+                        Cut(collapse.Description, VoucherLine.DescriptionMaxLength) ?? invoice.PartyName, null, null, null, null),
                 });
         }
 
@@ -293,7 +312,7 @@ public sealed class CreateEInvoiceVouchersHandler(
 
                     var unit = UnitFor(db, unitIds, original.UnitName);
                     item = Item.Create(newItem.Code, Cut(newItem.Name, Item.NameMaxLength) ?? string.Empty, newItem.Kind, unit?.Id,
-                        choice.AccountId, null, DefaultRate(line.VatRateText), null);
+                        isSale ? null : choice.AccountId, isSale ? choice.AccountId : null, DefaultRate(line.VatRateText), null);
                     db.Items.Add(item);
                     newItems[code] = item;
                 }
@@ -312,15 +331,15 @@ public sealed class CreateEInvoiceVouchersHandler(
             var unitName = factor != 1m && item?.UnitId is { } unitId ? unitIds.FirstOrDefault(u => u.Id == unitId)?.Name : original.UnitName;
             var group = GroupOf(choice.AccountId, item)!.Value;
 
-            // A services voucher only takes service items (the entry form shows no others).
-            if (group == 1 && item is not null && item.Kind != ItemKind.Service)
+            // A voucher only takes the item kinds its entry form offers.
+            if (item is not null && !Item.KindsFor(!isSale, group == 1 ? TradeKind.Services : TradeKind.Goods).Contains(item.Kind))
             {
                 return new Error("einvoice.item_kind", string.Format(CultureInfo.InvariantCulture, EInvoiceTexts.ItemKindMismatch, item.Name, accountNumber));
             }
 
             rows.Add(new Row(
                 group, choice.AccountId, line.Amount, line.DiscountAmount, line.VatRateText,
-                Cut(original.ItemName.ReplaceLineEndings(" "), VoucherLine.ItemNameMaxLength) ?? invoice.SellerName,
+                Cut(original.ItemName.ReplaceLineEndings(" "), VoucherLine.ItemNameMaxLength) ?? invoice.PartyName,
                 item, unitName,
                 original.Quantity is >= 0m ? original.Quantity * factor : null,
                 original.UnitPrice is >= 0m ? Math.Round(original.UnitPrice.Value / factor, 6, MidpointRounding.AwayFromZero) : null));
@@ -371,7 +390,21 @@ public sealed class CreateEInvoiceVouchersHandler(
         var account = command.Collapse?.AccountId
             ?? rows.Where(r => r.Item is null).GroupBy(r => r.AccountId).OrderByDescending(g => g.Sum(r => r.Amount)).Select(g => (Guid?)g.Key).FirstOrDefault()
             ?? defaults.AccountId;
-        defaults.Remember(invoice.SellerTaxCode, account, command.WarehouseId, command.Collapse is not null);
+        var taxCode = invoice.PartyTaxCode;
+        if (taxCode.Length == 0)
+        {
+            var retail = defaults.SellerTaxCode == PartnerImportDefault.RetailTaxCode || command.RememberAsRetail;
+            taxCode = retail ? PartnerImportDefault.RetailTaxCode : string.Empty;
+            if (command.RememberAsRetail)
+            {
+                var others = await db.PartnerImportDefaults
+                    .Where(d => d.Direction == invoice.Direction && d.SellerTaxCode == PartnerImportDefault.RetailTaxCode && d.PartnerId != partnerId)
+                    .ToListAsync(cancellationToken);
+                others.ForEach(d => d.StopBeingRetail());
+            }
+        }
+
+        defaults.Remember(taxCode, account, command.WarehouseId, command.Collapse is not null, command.UnassignedIsService);
 
         if (command.Collapse is not null)
         {
@@ -412,6 +445,21 @@ public sealed class CreateEInvoiceVouchersHandler(
         }
     }
 
+    /// <summary>Retail sales share one partner, so the buyer's name goes into the description (D6).</summary>
+    private static string Describe(EInvoice invoice)
+    {
+        var isSale = invoice.Direction == EInvoiceDirection.Sale;
+        var text = string.Format(
+            CultureInfo.InvariantCulture, isSale ? EInvoiceTexts.SaleDescription : EInvoiceTexts.VoucherDescription,
+            invoice.TemplateCode + invoice.Series, invoice.InvoiceNo);
+        if (isSale && invoice.PartyTaxCode.Length == 0 && invoice.PartyName.Length > 0)
+        {
+            text += " - " + invoice.PartyName;
+        }
+
+        return Cut(text, Voucher.DescriptionMaxLength)!;
+    }
+
     private static decimal? DefaultRate(string? text) =>
         VatRateText.TryParse(text, out var category, out var percent) && category == VatCategory.Rate ? percent : null;
 
@@ -422,7 +470,7 @@ public sealed class CreateEInvoiceVouchersHandler(
     }
 }
 
-/// <summary>Ties an invoice to the purchase vouchers that were already entered by hand for it.</summary>
+/// <summary>Ties an invoice to the vouchers that were already entered by hand for it.</summary>
 public sealed record LinkEInvoiceCommand(Guid Id);
 
 public sealed class LinkEInvoiceHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
@@ -449,8 +497,9 @@ public sealed class LinkEInvoiceHandler(IDatasetDbContextFactory dbFactory, Auth
         }
 
         var names = numbers.Split(", ");
+        var type = invoice.Direction == EInvoiceDirection.Sale ? VoucherType.SalesInvoice : VoucherType.PurchaseInvoice;
         var vouchers = await db.Vouchers.AsNoTracking()
-            .Where(v => v.Type == VoucherType.PurchaseInvoice && names.Contains(v.Number))
+            .Where(v => v.Type == type && names.Contains(v.Number))
             .Select(v => v.Id)
             .ToListAsync(cancellationToken);
         foreach (var voucherId in vouchers)

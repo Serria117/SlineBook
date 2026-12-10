@@ -295,3 +295,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Khớp đối tượng: ghi nhớ theo MST, rồi MST trùng đúng một; trùng nhiều hoặc chỉ trùng 10 số đầu thì người dùng chọn. Khớp hàng: ghi nhớ theo mã người bán, rồi theo tên (cùng ĐVT), rồi tên trùng hoàn toàn; tên gần giống chỉ gợi ý.
 - Bảng `item_mapping`, `partner_import_default`, `einvoice_voucher`. Đối tượng, mặt hàng, chứng từ, liên kết và ghi nhớ lưu trong một giao dịch (`SaveInvoiceHandler.SaveInTransactionAsync`). Xóa chứng từ nháp thì hóa đơn trở lại chờ xử lý.
 - Chưa làm: màn hình quản lý các dòng ghi nhớ (đợt N3).
+
+## ADR-058 · Hóa đơn bán ra, lập hàng loạt, quản lý ghi nhớ, đợt N3 (2026-12-10, D6, D9)
+- Chiều hóa đơn suy từ MST đơn vị: là người mua thì mua vào, là người bán thì bán ra. Hộp thư bán ra là mô-đun riêng dưới Bán hàng, dùng chung trang `EInvoiceInbox`.
+- Khách không có MST dùng chung một đối tượng "Khách lẻ" (D6), ghi nhớ bằng `partner_import_default` với MST quy ước `*`; tên người mua nằm trong diễn giải.
+- Chứng từ bán: nhóm hàng hóa/dịch vụ theo loại mặt hàng, rồi theo TK doanh thu (5111, 5112 là hàng; 5113 là dịch vụ); TK dùng chung thì theo ô "là dịch vụ", được ghi nhớ theo đối tượng.
+- Lập hàng loạt chỉ nhận hóa đơn không cần quyết định gì: đối tượng khớp chắc (hoặc tạo mới theo MST khi người dùng tick), mọi dòng đã ghi nhớ hoặc trùng mã hàng, không có dòng 0 đồng, kỳ chưa khóa. Mỗi hóa đơn một giao dịch; hóa đơn bị bỏ qua có nêu lý do. Vẫn chỉ sinh nháp (D9).
+- Trang "Ghi nhớ khớp hóa đơn": xem, sửa mặt hàng/tài khoản/hệ số, xóa; xóa chỉ làm lần sau phải chọn lại, không đụng chứng từ đã lập.
