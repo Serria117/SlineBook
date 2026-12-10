@@ -31,6 +31,8 @@ public static class EInvoicePageTexts
     public const string Restore = "Khôi phục";
     public const string EnteredOn = "Đã có trên chứng từ {0}";
     public const string ImportSummary = "Đã nạp {0} hóa đơn mua vào, {1} bán ra; bổ sung {4}; {2} hóa đơn đã có từ trước, {3} mục không nhận.";
+    public const string Invoice = "Số / Ký hiệu";
+    public const string CreateShort = "Tạo mới";
     public const string Batch = "Lập hàng loạt";
     public const string BatchExplain = "Có {0} hóa đơn đang chờ trong danh sách. Chỉ những hóa đơn đã khớp chắc đối tượng và từng dòng mới được lập chứng từ nháp; số còn lại giữ nguyên để duyệt tay.";
     public const string BatchCreatePartners = "Tạo đối tượng mới cho mã số thuế chưa có trong danh mục";

@@ -16,7 +16,7 @@
 @inject IShellService Shell
 @inject ToastService Toasts
 
-<div class="sb-page">
+<div class="sb-page sb-page-fit">
     <div class="sb-page-header">
         <div>
             <h1>@EInvoiceMemoryTexts.Title</h1>
@@ -28,7 +28,7 @@
     </div>
 
     <div class="sb-filter-bar">
-        <input class="sb-input sb-search" placeholder="@EInvoiceMemoryTexts.SearchPlaceholder" value="@_search" @oninput="e => _search = e.Value?.ToString()" />
+        <input class="sb-input sb-search" placeholder="@EInvoiceMemoryTexts.SearchPlaceholder" value="@_search" @oninput="OnSearch" />
     </div>
 
     @if (_error is not null)
@@ -39,78 +39,77 @@
     {
         <div class="sb-muted">@UiText.Loading</div>
     }
-    else if (_memory.Lines.Count == 0 && _memory.Partners.Count == 0)
-    {
-        <div class="sb-muted">@EInvoiceMemoryTexts.Empty</div>
-    }
     else
     {
-        <h3>@EInvoiceMemoryTexts.Lines</h3>
-        <div class="sb-table-wrap">
-            <table class="sb-table">
-                <thead>
-                    <tr>
-                        <th>@EInvoiceMemoryTexts.Direction</th>
-                        <th>@EInvoiceMemoryTexts.Partner</th>
-                        <th>@EInvoiceMemoryTexts.Key</th>
-                        <th>@EInvoiceMemoryTexts.LastName</th>
-                        <th>@EInvoiceMemoryTexts.Unit</th>
-                        <th>@EInvoiceMemoryTexts.Item</th>
-                        <th>@EInvoiceMemoryTexts.Account</th>
-                        <th class="num">@EInvoiceMemoryTexts.Factor</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in Lines.Take(500))
-                    {
-                        <tr>
-                            <td>@EInvoiceMemoryTexts.DirectionName(row.Direction)</td>
-                            <td>@row.PartnerName</td>
-                            <td>@EInvoiceMemoryTexts.KeyName(row.KeyKind): @row.Key</td>
-                            <td>@row.LastItemName</td>
-                            <td>@row.UnitKey</td>
-                            <td>@(row.ItemName ?? EInvoiceMemoryTexts.NoItem)</td>
-                            <td>@row.AccountNumber</td>
-                            <td class="num">@SbFormat.Number(row.UnitFactor, 6)</td>
-                            <td class="num">
-                                <button type="button" class="sb-btn" disabled="@(!_canChange)" @onclick="() => OpenEdit(row)">@EInvoiceMemoryTexts.Edit</button>
-                                <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(row.Id, false)">@UiText.Delete</button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="sb-tabs">
+            <button type="button" class="@(_showPartners ? null : "active")" @onclick="() => _showPartners = false">@EInvoiceMemoryTexts.Lines (@SbFormat.Count(_lines.Count))</button>
+            <button type="button" class="@(_showPartners ? "active" : null)" @onclick="() => _showPartners = true">@EInvoiceMemoryTexts.Partners (@SbFormat.Count(_partners.Count))</button>
         </div>
 
-        <h3>@EInvoiceMemoryTexts.Partners</h3>
-        <div class="sb-table-wrap">
-            <table class="sb-table">
-                <thead>
-                    <tr>
-                        <th>@EInvoiceMemoryTexts.Direction</th>
-                        <th>@EInvoiceMemoryTexts.Partner</th>
-                        <th>@EInvoiceMemoryTexts.Account</th>
-                        <th>@EInvoiceMemoryTexts.Retail</th>
-                        <th>@EInvoiceMemoryTexts.Collapse</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in Partners.Take(500))
-                    {
-                        <tr>
-                            <td>@EInvoiceMemoryTexts.DirectionName(row.Direction)</td>
-                            <td>@row.PartnerName</td>
-                            <td>@row.AccountNumber</td>
-                            <td>@(row.IsRetail ? "✓" : null)</td>
-                            <td>@(row.Collapse ? "✓" : null)</td>
-                            <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(row.Id, true)">@UiText.Delete</button></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        @if (_showPartners ? _partners.Count == 0 : _lines.Count == 0)
+        {
+            <SbEmptyState Title="@EInvoiceMemoryTexts.Empty" Icon="list" />
+        }
+        else if (_showPartners)
+        {
+            <SbDataGrid TItem="PartnerDefaultRow" Items="_partners" ItemKey="x => x.Id">
+                <Columns>
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@EInvoiceMemoryTexts.Direction" Width="100px" Value="x => EInvoiceMemoryTexts.DirectionName(x.Direction)" />
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@EInvoiceMemoryTexts.Partner" Value="x => x.PartnerName" />
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@EInvoiceMemoryTexts.Account" Width="110px" Value="x => x.AccountNumber" />
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@EInvoiceMemoryTexts.Retail" Width="100px" Value='x => x.IsRetail ? "✓" : null' />
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@EInvoiceMemoryTexts.Collapse" Width="130px" Value='x => x.Collapse ? "✓" : null' />
+                    <SbGridColumn TItem="PartnerDefaultRow" Title="@UiText.Actions" Width="90px" Align="ColumnAlign.Right">
+                        <Template>
+                            <div class="sb-row-actions" @onclick:stopPropagation="true">
+                                <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(context.Id, true)">@UiText.Delete</button>
+                            </div>
+                        </Template>
+                    </SbGridColumn>
+                </Columns>
+            </SbDataGrid>
+        }
+        else
+        {
+            <SbDataGrid TItem="ItemMappingRow" Items="_lines" ItemKey="x => x.Id" OnRowDoubleClick="OpenEdit">
+                <Columns>
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.Direction" Width="90px" Value="x => EInvoiceMemoryTexts.DirectionName(x.Direction)" />
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.Partner" Value="x => x.PartnerName">
+                        <Template>
+                            <div class="sb-clamp-2" title="@context.PartnerName">@context.PartnerName</div>
+                        </Template>
+                    </SbGridColumn>
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.LastName" Value="x => x.LastItemName">
+                        <Template>
+                            <div class="sb-clamp-2" title="@context.LastItemName">@context.LastItemName</div>
+                            <div class="sb-muted">@EInvoiceMemoryTexts.Match(context.KeyKind, context.Key, context.UnitKey)</div>
+                        </Template>
+                    </SbGridColumn>
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.Item" Width="220px" Value="x => x.ItemName">
+                        <Template>
+                            @if (context.ItemName is null)
+                            {
+                                <span class="sb-muted">@EInvoiceMemoryTexts.NoItem</span>
+                            }
+                            else
+                            {
+                                <div class="sb-clamp-2" title="@context.ItemName">@context.ItemName</div>
+                            }
+                        </Template>
+                    </SbGridColumn>
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.Account" Width="100px" Value="x => x.AccountNumber" />
+                    <SbGridColumn TItem="ItemMappingRow" Title="@EInvoiceMemoryTexts.Factor" Width="80px" Align="ColumnAlign.Right" Value="x => SbFormat.Number(x.UnitFactor, 6)" />
+                    <SbGridColumn TItem="ItemMappingRow" Title="@UiText.Actions" Width="130px" Align="ColumnAlign.Right">
+                        <Template>
+                            <div class="sb-row-actions" @onclick:stopPropagation="true">
+                                <button type="button" class="sb-btn" disabled="@(!_canChange)" @onclick="() => OpenEdit(context)">@EInvoiceMemoryTexts.Edit</button>
+                                <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canChange)" @onclick="() => DeleteAsync(context.Id, false)">@UiText.Delete</button>
+                            </div>
+                        </Template>
+                    </SbGridColumn>
+                </Columns>
+            </SbDataGrid>
+        }
     }
 </div>
 
@@ -118,16 +117,23 @@
     <ChildContent>
         @if (_editing is { } row)
         {
-            <p><b>@row.PartnerName</b> · @row.LastItemName</p>
-            <SbFormField Label="@EInvoiceMemoryTexts.Item">
-                <SbComboBox Items="_itemOptions" @bind-Value="_itemText" AllowCreate="false" Placeholder="@EInvoiceMemoryTexts.NoItem" />
-            </SbFormField>
-            <SbFormField Label="@EInvoiceMemoryTexts.Account">
-                <SbComboBox Items="_accountOptions" @bind-Value="_accountText" AllowCreate="false" />
-            </SbFormField>
-            <SbFormField Label="@EInvoiceMemoryTexts.Factor">
-                <SbNumberInput Value="_factor" Decimals="6" ValueChanged="v => _factor = v" />
-            </SbFormField>
+            <div class="sb-review-head">
+                <b>@row.LastItemName</b>
+                <span class="sb-muted">@row.PartnerName</span>
+            </div>
+            <div class="sb-form-grid">
+                <SbFormField Label="@EInvoiceMemoryTexts.Item" Hint="@EInvoiceMemoryTexts.ItemHint">
+                    <SbComboBox Items="_itemOptions" @bind-Value="_itemText" AllowCreate="false" />
+                </SbFormField>
+                <div class="sb-form-grid sb-form-grid-2">
+                    <SbFormField Label="@EInvoiceMemoryTexts.Account">
+                        <SbComboBox Items="_accountOptions" @bind-Value="_accountText" AllowCreate="false" />
+                    </SbFormField>
+                    <SbFormField Label="@EInvoiceMemoryTexts.Factor">
+                        <SbNumberInput Value="_factor" Decimals="6" ValueChanged="v => _factor = v" />
+                    </SbFormField>
+                </div>
+            </div>
         }
     </ChildContent>
     <Footer>
@@ -139,18 +145,29 @@
 
 @code {
     private EInvoiceMemory? _memory;
+    private IReadOnlyList<ItemMappingRow> _lines = [];
+    private IReadOnlyList<PartnerDefaultRow> _partners = [];
     private ItemMappingRow? _editing;
     private string? _error;
     private string? _search;
+    private bool _showPartners;
     private bool _canChange;
     private Dictionary<string, Guid> _accountIds = [], _itemIds = [];
     private IReadOnlyList<SbComboOption> _accountOptions = [], _itemOptions = [];
     private string _itemText = string.Empty, _accountText = string.Empty;
     private decimal? _factor;
 
-    private IEnumerable<ItemMappingRow> Lines => _memory!.Lines.Where(r => Matches($"{r.PartnerName} {r.Key} {r.LastItemName} {r.ItemName}"));
+    private void OnSearch(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString();
+        Filter();
+    }
 
-    private IEnumerable<PartnerDefaultRow> Partners => _memory!.Partners.Where(r => Matches(r.PartnerName));
+    private void Filter()
+    {
+        _lines = _memory?.Lines.Where(r => Matches($"{r.PartnerName} {r.Key} {r.LastItemName} {r.ItemName}")).ToList() ?? [];
+        _partners = _memory?.Partners.Where(r => Matches(r.PartnerName)).ToList() ?? [];
+    }
 
     private bool Matches(string text)
     {
@@ -169,6 +186,7 @@
         var memory = await ListHandler.HandleAsync(new ListEInvoiceMemoryQuery());
         _error = memory.IsFailure ? memory.Error!.Message : null;
         _memory = memory.IsSuccess ? memory.Value : null;
+        Filter();
 
         var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
         if (options.IsSuccess)
@@ -188,6 +206,11 @@
 
     private void OpenEdit(ItemMappingRow row)
     {
+        if (!_canChange)
+        {
+            return;
+        }
+
         _editing = row;
         _itemText = row.ItemName ?? string.Empty;
         _accountText = _accountIds.FirstOrDefault(a => a.Value == row.AccountId).Key ?? string.Empty;

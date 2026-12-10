@@ -26,17 +26,21 @@
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
             <SbToolbarButton Text="@EInvoicePageTexts.Batch" Disabled="@(!_canImport || _busy || _rows.Count == 0)" OnClick="() => _batchOpen = true" />
             <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@(_selected?.Status == EInvoiceStatus.Ignored ? EInvoicePageTexts.Restore : EInvoicePageTexts.Ignore)"
+                             Disabled="@(_selected is null || !_canIgnore || _busy)" OnClick="() => ToggleIgnoredAsync(_selected!)" />
+            <SbToolbarButton Text="@UiText.Delete" Disabled="@(_selected is null || _selected.LinkedVouchers is not null || !_canDelete || _busy)" OnClick="() => DeleteAsync(_selected!)" />
+            <span class="sb-toolbar-sep"></span>
             <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
         </SbToolbar>
     </div>
 
     <div class="sb-filter-bar">
         <input class="sb-input sb-search" placeholder="@EInvoicePageTexts.SearchHint(Direction)" value="@_search" @oninput="OnSearchAsync" />
-        <span>@EInvoicePageTexts.From</span>
-        <SbDateInput Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
-        <span>@EInvoicePageTexts.To</span>
-        <SbDateInput Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
-        <label><input type="checkbox" checked="@_includeIgnored" @onchange="OnShowIgnoredAsync" /> @EInvoicePageTexts.ShowIgnored</label>
+        <span class="sb-muted">@EInvoicePageTexts.From</span>
+        <SbDateInput Class="sb-date-filter" Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
+        <span class="sb-muted">@EInvoicePageTexts.To</span>
+        <SbDateInput Class="sb-date-filter" Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
+        <label class="sb-check"><input type="checkbox" checked="@_includeIgnored" @onchange="OnShowIgnoredAsync" /> @EInvoicePageTexts.ShowIgnored</label>
     </div>
 
     @if (_error is not null)
@@ -55,22 +59,27 @@
     {
         <SbDataGrid TItem="EInvoiceListItem" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync">
             <Columns>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="110px" />
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Series" Value="x => x.TemplateCode + x.Series" Width="100px" />
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Number" Value="x => x.InvoiceNo" Width="100px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="104px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Invoice" Value="x => x.InvoiceNo" Width="104px">
+                    <Template>
+                        <div class="sb-strong">@context.InvoiceNo</div>
+                        <div class="sb-muted">@(context.TemplateCode + context.Series)</div>
+                    </Template>
+                </SbGridColumn>
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Party(Direction)" Value="x => x.PartyName">
                     <Template>
-                        <div title="@context.PartyName">@context.PartyName</div>
+                        <div class="sb-clamp-2" title="@context.PartyName">@context.PartyName</div>
                         <div class="sb-muted">@context.PartyTaxCode</div>
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="140px" Align="ColumnAlign.Right">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="120px" Align="ColumnAlign.Right">
                     <Template>
                         @SbFormat.Number(context.TotalAmount, 2) @(context.Currency == "VND" ? null : context.Currency)
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Notes" Width="240px">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Notes" Width="220px">
                     <Template>
+                        <div class="sb-badges">
                         @if (context.Status == EInvoiceStatus.Ignored)
                         {
                             <span class="sb-badge sb-badge-muted">@EInvoicePageTexts.Ignored</span>
@@ -91,9 +100,10 @@
                         {
                             <span class="sb-badge sb-badge-warning">@issue</span>
                         }
+                        </div>
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="330px" Align="ColumnAlign.Right">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="190px" Align="ColumnAlign.Right">
                     <Template>
                         <div class="sb-row-actions" @onclick:stopPropagation="true">
                             <button type="button" class="sb-btn" @onclick="() => OpenAsync(context)">@UiText.View</button>
@@ -108,10 +118,6 @@
                                     <button type="button" class="sb-btn sb-btn-primary" disabled="@(!_canImport || _busy)" @onclick="() => _reviewId = context.Id">@EInvoicePageTexts.MakeVoucher</button>
                                 }
                             }
-                            <button type="button" class="sb-btn" disabled="@(!_canIgnore || _busy)" @onclick="() => ToggleIgnoredAsync(context)">
-                                @(context.Status == EInvoiceStatus.Ignored ? EInvoicePageTexts.Restore : EInvoicePageTexts.Ignore)
-                            </button>
-                            <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canDelete || _busy || context.LinkedVouchers is not null)" @onclick="() => DeleteAsync(context)">@UiText.Delete</button>
                         </div>
                     </Template>
                 </SbGridColumn>
@@ -134,7 +140,7 @@
             <p class="sb-strong">@string.Format(EInvoicePageTexts.BatchDone, SbFormat.Count(_batch.Invoices), SbFormat.Count(_batch.Vouchers), SbFormat.Count(_batch.Skipped.Count))</p>
             @if (_batch.Skipped.Count > 0)
             {
-                <div class="sb-issue-list">
+                <div class="sb-issue-list sb-table-wrap">
                     <table class="sb-table">
                         <thead><tr><th>@EInvoicePageTexts.Number</th><th>@EInvoicePageTexts.Reason</th></tr></thead>
                         <tbody>
@@ -163,12 +169,21 @@
     <ChildContent>
         @if (_detail is { } d)
         {
-            <div class="sb-mb">
-                <div><b>@EInvoicePageTexts.Party(d.Direction):</b> @d.PartyName</div>
-                <div><b>@EInvoicePageTexts.TaxCode:</b> @d.PartyTaxCode</div>
-                <div><b>@EInvoicePageTexts.Address:</b> @d.PartyAddress</div>
-                <div><b>@EInvoicePageTexts.Date:</b> @SbFormat.Date(d.InvoiceDate)</div>
-                <div><b>@EInvoicePageTexts.Payment:</b> @d.PaymentMethodText</div>
+            <div class="sb-review-head">
+                <b>@d.PartyName</b>
+                @if (!string.IsNullOrEmpty(d.PartyTaxCode))
+                {
+                    <span class="sb-muted">@EInvoicePageTexts.TaxCode @d.PartyTaxCode</span>
+                }
+                <span class="sb-muted">@SbFormat.Date(d.InvoiceDate)</span>
+                @if (!string.IsNullOrEmpty(d.PaymentMethodText))
+                {
+                    <span class="sb-muted">@d.PaymentMethodText</span>
+                }
+                @if (!string.IsNullOrEmpty(d.PartyAddress))
+                {
+                    <div class="sb-muted sb-review-address">@d.PartyAddress</div>
+                }
             </div>
             <div class="sb-table-wrap">
                 <table class="sb-table">
@@ -209,14 +224,14 @@
                     </tbody>
                 </table>
             </div>
-            <div class="sb-mb">
-                <div><b>@EInvoicePageTexts.BeforeTax:</b> @SbFormat.Number(d.TotalBeforeTax, 2)</div>
-                <div><b>@EInvoicePageTexts.Tax:</b> @SbFormat.Number(d.TotalTax, 2)</div>
+            <div class="sb-invoice-totals">
+                <span>@EInvoicePageTexts.BeforeTax</span><span>@SbFormat.Number(d.TotalBeforeTax, 2)</span>
+                <span>@EInvoicePageTexts.Tax</span><span>@SbFormat.Number(d.TotalTax, 2)</span>
                 @if (d.TotalFee != 0m)
                 {
-                    <div><b>@EInvoicePageTexts.Fee:</b> @SbFormat.Number(d.TotalFee, 2)</div>
+                    <span>@EInvoicePageTexts.Fee</span><span>@SbFormat.Number(d.TotalFee, 2)</span>
                 }
-                <div><b>@EInvoicePageTexts.Total:</b> @SbFormat.Number(d.TotalAmount, 2) @d.Currency</div>
+                <b>@EInvoicePageTexts.Total</b><b>@SbFormat.Number(d.TotalAmount, 2) @(d.Currency == "VND" ? null : d.Currency)</b>
             </div>
         }
     </ChildContent>
@@ -228,7 +243,7 @@
 
 <SbDialog IsOpen="@(_rejected.Count > 0)" IsOpenChanged="open => { if (!open) _rejected = []; }" Width="760px" Title="@EInvoicePageTexts.RejectedTitle">
     <ChildContent>
-        <div class="sb-issue-list">
+        <div class="sb-issue-list sb-table-wrap">
             <table class="sb-table">
                 <thead><tr><th>@EInvoicePageTexts.File</th><th>@EInvoicePageTexts.Reason</th></tr></thead>
                 <tbody>

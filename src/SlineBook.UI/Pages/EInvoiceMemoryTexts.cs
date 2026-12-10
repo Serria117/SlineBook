@@ -29,5 +29,11 @@ public static class EInvoiceMemoryTexts
 
     public static string DirectionName(EInvoiceDirection direction) => direction == EInvoiceDirection.Sale ? "Bán ra" : "Mua vào";
 
-    public static string KeyName(ItemMatchKey kind) => kind == ItemMatchKey.Code ? "Mã" : "Tên";
+    public const string ItemHint = "Để trống nếu dòng này chỉ ghi tài khoản.";
+
+    public static string Match(ItemMatchKey kind, string key, string unit)
+    {
+        var by = kind == ItemMatchKey.Code ? "Khớp theo mã " + key : "Khớp theo tên";
+        return unit.Length == 0 ? by : by + " · ĐVT " + unit;
+    }
 }

@@ -22,27 +22,41 @@
         }
         else if (_draft is { } d)
         {
-            <div class="sb-mb">
-                <b>@d.Invoice.PartyName</b> · @EInvoicePageTexts.TaxCode @d.Invoice.PartyTaxCode · @SbFormat.Date(d.Invoice.InvoiceDate)
-                · @EInvoicePageTexts.Total @SbFormat.Number(d.Invoice.TotalAmount, 2)
+            <div class="sb-review-head">
+                <b>@d.Invoice.PartyName</b>
+                @if (d.Invoice.PartyTaxCode.Length > 0)
+                {
+                    <span class="sb-muted">@EInvoicePageTexts.TaxCode @d.Invoice.PartyTaxCode</span>
+                }
+                <span class="sb-muted">@SbFormat.Date(d.Invoice.InvoiceDate)</span>
+                <span class="sb-review-total">@EInvoicePageTexts.Total @SbFormat.Number(d.Invoice.TotalAmount, 2)</span>
             </div>
 
-            <div class="sb-form-grid sb-form-grid-2">
-                <SbFormField Label="@EInvoicePageTexts.PartnerLabel(d.Invoice.Direction)">
-                    <SbComboBox Items="_partnerOptions" Value="@_partnerText" ValueChanged="OnPartnerAsync" Disabled="@_createPartner" AllowCreate="false" />
-                    <label><input type="checkbox" checked="@_createPartner" @onchange="e => _createPartner = (bool)e.Value!" /> @EInvoicePageTexts.CreatePartner</label>
-                    <div class="sb-muted">@EInvoicePageTexts.PartnerHint(d.PartnerMatch, d.PartnerCandidates.Count)</div>
-                    @if (IsSale && d.Invoice.PartyTaxCode.Length == 0)
-                    {
-                        <label><input type="checkbox" checked="@_retail" @onchange="e => _retail = (bool)e.Value!" /> @EInvoicePageTexts.RetailPartner</label>
-                    }
-                </SbFormField>
+            <div class="sb-form-grid sb-form-grid-3">
+                <div>
+                    <SbFormField Label="@EInvoicePageTexts.PartnerLabel(d.Invoice.Direction)">
+                        <SbComboBox Items="_partnerOptions" Value="@_partnerText" ValueChanged="OnPartnerAsync" Disabled="@_createPartner" AllowCreate="false" />
+                    </SbFormField>
+                    <div class="sb-review-sub">
+                        <label class="sb-check"><input type="checkbox" checked="@_createPartner" @onchange="e => _createPartner = (bool)e.Value!" /> @EInvoicePageTexts.CreateShort</label>
+                        <span>@EInvoicePageTexts.PartnerHint(d.PartnerMatch, d.PartnerCandidates.Count)</span>
+                    </div>
+                </div>
                 <SbFormField Label="@EInvoicePageTexts.PostingDate">
                     <SbDateInput Value="_postingDate" ValueChanged="v => _postingDate = v" />
                     @if (d.PeriodMoved)
                     {
                         <div class="sb-text-warning">@EInvoicePageTexts.PeriodMoved</div>
                     }
+                </SbFormField>
+                <SbFormField Label="@EInvoicePageTexts.Warehouse">
+                    <select class="sb-input" @bind="_warehouseId">
+                        <option value="">@EInvoicePageTexts.NoWarehouse</option>
+                        @foreach (var warehouse in _warehouses)
+                        {
+                            <option value="@warehouse.Id.ToString()">@warehouse.Name</option>
+                        }
+                    </select>
                 </SbFormField>
                 @if (_createPartner)
                 {
@@ -56,27 +70,22 @@
                         <input class="sb-input" @bind="_newAddress" maxlength="500" />
                     </SbFormField>
                 }
-                <SbFormField Label="@EInvoicePageTexts.Warehouse">
-                    <select class="sb-input" @bind="_warehouseId">
-                        <option value="">@EInvoicePageTexts.NoWarehouse</option>
-                        @foreach (var warehouse in _warehouses)
-                        {
-                            <option value="@warehouse.Id.ToString()">@warehouse.Name</option>
-                        }
-                    </select>
-                </SbFormField>
             </div>
 
-            <div class="sb-mb">
+            <div class="sb-review-options">
                 @if (IsSale)
                 {
-                    <label><input type="checkbox" checked="@_unassignedIsService" @onchange="e => _unassignedIsService = (bool)e.Value!" /> @EInvoicePageTexts.UnassignedIsService</label>
+                    <label class="sb-check"><input type="checkbox" checked="@_unassignedIsService" @onchange="e => _unassignedIsService = (bool)e.Value!" /> @EInvoicePageTexts.UnassignedIsService</label>
+                    @if (d.Invoice.PartyTaxCode.Length == 0)
+                    {
+                        <label class="sb-check"><input type="checkbox" checked="@_retail" @onchange="e => _retail = (bool)e.Value!" /> @EInvoicePageTexts.RetailPartner</label>
+                    }
                 }
                 else
                 {
-                    <label><input type="checkbox" checked="@_deductible" @onchange="e => _deductible = (bool)e.Value!" /> @VatLineTexts.Deductible</label>
+                    <label class="sb-check"><input type="checkbox" checked="@_deductible" @onchange="e => _deductible = (bool)e.Value!" /> @VatLineTexts.Deductible</label>
                 }
-                <label><input type="checkbox" checked="@_collapse" @onchange="e => _collapse = (bool)e.Value!" /> @EInvoicePageTexts.Collapse</label>
+                <label class="sb-check"><input type="checkbox" checked="@_collapse" @onchange="e => _collapse = (bool)e.Value!" /> @EInvoicePageTexts.Collapse</label>
             </div>
 
             @if (_collapse)
@@ -93,16 +102,16 @@
             else
             {
                 <div class="sb-table-wrap">
-                    <table class="sb-table">
+                    <table class="sb-table sb-review-lines">
                         <thead>
                             <tr>
                                 <th>@EInvoicePageTexts.ItemName</th>
-                                <th class="num">@EInvoicePageTexts.Quantity</th>
-                                <th class="num">@EInvoicePageTexts.Amount</th>
-                                <th style="width:150px">@EInvoicePageTexts.Mode</th>
-                                <th style="width:280px">@EInvoicePageTexts.Item</th>
-                                <th style="width:90px">@EInvoicePageTexts.Factor</th>
-                                <th style="width:220px">@EInvoicePageTexts.Account</th>
+                                <th class="num" style="width:70px">@EInvoicePageTexts.Quantity</th>
+                                <th class="num" style="width:110px">@EInvoicePageTexts.Amount</th>
+                                <th style="width:195px">@EInvoicePageTexts.Mode</th>
+                                <th style="width:270px">@EInvoicePageTexts.Item</th>
+                                <th style="width:76px">@EInvoicePageTexts.Factor</th>
+                                <th style="width:200px">@EInvoicePageTexts.Account</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -140,24 +149,28 @@
                                         @if (row.Mode == LineMode.Existing)
                                         {
                                             <SbComboBox Items="_itemOptions" Value="@row.ItemText" ValueChanged="v => OnItem(row, v)" AllowCreate="false" />
-                                            @foreach (var id in row.Line.SuggestedItemIds)
-                                            {
-                                                if (_items.TryGetValue(id, out var suggested))
+                                            <div class="sb-review-suggest">
+                                                @foreach (var id in row.Line.SuggestedItemIds)
                                                 {
-                                                    <button type="button" class="sb-btn" @onclick="() => OnItem(row, ItemText(suggested))">@suggested.Name</button>
+                                                    if (_items.TryGetValue(id, out var suggested))
+                                                    {
+                                                        <button type="button" class="sb-btn sb-btn-sm" @onclick="() => OnItem(row, ItemText(suggested))">@suggested.Name</button>
+                                                    }
                                                 }
-                                            }
+                                            </div>
                                         }
                                         else if (row.Mode == LineMode.New)
                                         {
+                                            <div class="sb-review-new">
                                             <input class="sb-input" @bind="row.NewCode" maxlength="50" placeholder="@EInvoicePageTexts.NewCode" />
-                                            <input class="sb-input" @bind="row.NewName" maxlength="255" />
+                                            <input class="sb-input sb-review-new-name" @bind="row.NewName" maxlength="255" />
                                             <select class="sb-input" value="@row.NewKind" @onchange="e => row.NewKind = Enum.Parse<ItemKind>((string)e.Value!)">
                                                 @foreach (var kind in IsSale ? new[] { ItemKind.Goods, ItemKind.FinishedProduct, ItemKind.Service } : Enum.GetValues<ItemKind>())
                                                 {
                                                     <option value="@kind">@ItemPageTexts.KindName(kind)</option>
                                                 }
                                             </select>
+                                            </div>
                                         }
                                         else if (row.Line.SuggestedItemIds.Count > 0)
                                         {
