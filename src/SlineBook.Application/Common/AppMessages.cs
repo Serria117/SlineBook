@@ -52,6 +52,7 @@ public static class AppMessages
     public const string ProfileNameRequired = "Nhập tên hồ sơ kết nối.";
 
     public const string CatalogItemNotFound = "Không tìm thấy bản ghi danh mục.";
+    public const string WarehouseInUse = "Kho đã có chứng từ hoặc tồn đầu kỳ, không xóa được. Bỏ chọn \"Đang sử dụng\" để ngừng dùng.";
     public const string CatalogItemCodeTaken = "Mã đã tồn tại trong danh mục này.";
     public const string CatalogCodeRequired = "Nhập mã.";
     public const string CatalogNameRequired = "Nhập tên.";

@@ -19,7 +19,8 @@ public sealed record VoucherLineInput(
     string? ItemName = null,
     decimal? Quantity = null,
     decimal? UnitPrice = null,
-    string? UnitName = null);
+    string? UnitName = null,
+    Guid? WarehouseId = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -52,6 +53,9 @@ public sealed class VoucherLine : Entity
 
     public Guid? ItemId { get; private set; }
 
+    /// <summary>Warehouse the goods of this line go into or out of; null when the line does not go through stock.</summary>
+    public Guid? WarehouseId { get; private set; }
+
     /// <summary>Name of the goods on this line: filled from the catalog item when picked, then free to edit; never written back to the catalog.</summary>
     public string? ItemName { get; private set; }
 
@@ -76,6 +80,13 @@ public sealed class VoucherLine : Entity
 
     /// <summary>The VAT line a Tax line belongs to (null on other lines).</summary>
     public Guid? VatLineId { get; private set; }
+
+    /// <summary>
+    /// Cost-of-goods line (632 against the inventory account) added to a posted sales voucher by the stock costing;
+    /// removed when the voucher is unposted. It does not count in the voucher total.
+    /// </summary>
+    public static VoucherLine CreateCost(Guid voucherId, int lineNo, VoucherLineInput input) =>
+        Create(voucherId, lineNo, input with { Kind = VoucherLineKind.Cost });
 
     internal static VoucherLine Create(Guid voucherId, int lineNo, VoucherLineInput input, Guid? vatLineId = null)
     {
@@ -132,6 +143,7 @@ public sealed class VoucherLine : Entity
             Amount = input.Amount,
             PartnerId = input.PartnerId,
             ItemId = input.ItemId,
+            WarehouseId = input.WarehouseId,
             ItemName = string.IsNullOrEmpty(itemName) ? null : itemName,
             Quantity = input.Quantity,
             UnitPrice = input.UnitPrice,

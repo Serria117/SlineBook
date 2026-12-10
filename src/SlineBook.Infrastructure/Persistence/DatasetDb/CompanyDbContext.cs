@@ -4,6 +4,7 @@ using SlineBook.Domain.Accounts;
 using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
+using SlineBook.Domain.Inventory;
 using SlineBook.Domain.Master;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
@@ -45,6 +46,10 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
 
     public DbSet<Item> Items => Set<Item>();
+
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<OpeningStock> OpeningStocks => Set<OpeningStock>();
 
     public DbSet<Voucher> Vouchers => Set<Voucher>();
 
@@ -278,6 +283,30 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasIndex(x => new { x.Kind, x.IsActive });
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.PurchaseAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.SalesAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StockMovement>(b =>
+        {
+            b.ToTable("stock_movement");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Quantity).HasPrecision(20, 4);
+            b.Property(x => x.Amount).HasPrecision(20, 2);
+            b.HasIndex(x => new { x.ItemId, x.WarehouseId, x.PostingDate });
+            b.HasIndex(x => x.VoucherId);
+            b.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OpeningStock>(b =>
+        {
+            b.ToTable("opening_stock");
+            b.ConfigureAuditable();
+            b.Property(x => x.Quantity).HasPrecision(20, 4);
+            b.Property(x => x.Amount).HasPrecision(20, 2);
+            b.HasIndex(x => new { x.ItemId, x.WarehouseId }).IsUnique();
+            b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<BankAccount>(b =>

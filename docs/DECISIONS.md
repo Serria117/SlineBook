@@ -260,3 +260,12 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - Sáu cột đầu kỳ, phát sinh, cuối kỳ (Nợ/Có) cho khoảng ngày bất kỳ. TK cha cộng từ TK con; tổng cộng chỉ cộng cấp 1.
 - Checkbox "Hiển thị số dư 2 bên" (mặc định bật): TK lưỡng tính tách dư Nợ và dư Có theo từng đối tượng; tắt thì bù trừ.
 - Bút toán số dư đầu kỳ luôn nằm ở cột đầu kỳ, cả trên sổ chi tiết tài khoản.
+
+## ADR-053 · Nối kho, đợt 3A (2026-12-10)
+Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định chặn xuất quá tồn và có thiết lập để chỉ cảnh báo.
+- **Dữ liệu:** `voucher_line.warehouse_id` (có kho = qua kho), `stock_movement` (sinh khi ghi sổ, xóa khi bỏ ghi sổ), `opening_stock`, `business_profile.allow_negative_stock`. Kho là danh mục chung `warehouses`.
+- **Giá vốn:** dòng `Cost` (Nợ 632 / Có TK kho) trên chính chứng từ bán, do bộ tính giá ghi và viết lại. Bình quân theo từng mã hàng trong từng kho.
+- **Bình quân tức thời:** ghi, bỏ ghi chứng từ ngày cũ thì tính lại các phiếu xuất sau đó, trừ kỳ đã khóa sổ. **Bình quân cuối kỳ:** giá tạm khi ghi sổ, nút "Tính giá xuất kho" chốt theo tháng.
+- Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
+- Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
+- **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C).

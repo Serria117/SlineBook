@@ -3,6 +3,7 @@ using SlineBook.Domain.Accounts;
 using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
+using SlineBook.Domain.Inventory;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 using SlineBook.Domain.Vouchers;
@@ -40,6 +41,10 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
     DbSet<CatalogItem> CatalogItems { get; }
 
     DbSet<Item> Items { get; }
+
+    DbSet<StockMovement> StockMovements { get; }
+
+    DbSet<OpeningStock> OpeningStocks { get; }
 
     DbSet<Voucher> Vouchers { get; }
 

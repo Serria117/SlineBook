@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
+using SlineBook.Application.Inventory;
 using SlineBook.Application.Invoices;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
@@ -211,7 +212,8 @@ public sealed class PostVoucherHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
     ICurrentSession session,
-    IClock clock) : ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>
+    IClock clock,
+    PostingAccountResolver resolver) : ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>>
 {
     public async Task<Result<PostVoucherOutcome>> HandleAsync(PostVoucherCommand command, CancellationToken cancellationToken = default)
     {
@@ -255,9 +257,16 @@ public sealed class PostVoucherHandler(
                 return new Error(check.Errors[0].Code, string.Join('\n', check.Errors.Select(e => e.Message)));
             }
 
-            if (check.Warnings.Count > 0 && !command.ConfirmWarnings)
+            var stock = await StockPosting.CheckAsync(db, resolver, voucher, cancellationToken);
+            if (stock.Errors.Count > 0)
             {
-                return Result.Success(new PostVoucherOutcome(false, check.Warnings));
+                return new Error(stock.Errors[0].Code, string.Join('\n', stock.Errors.Select(e => e.Message)));
+            }
+
+            IReadOnlyList<VoucherIssue> warnings = [.. check.Warnings, .. stock.Warnings];
+            if (warnings.Count > 0 && !command.ConfirmWarnings)
+            {
+                return Result.Success(new PostVoucherOutcome(false, warnings));
             }
 
             var payments = InvoicePayments.IsInvoice(voucher)
@@ -324,8 +333,14 @@ public sealed class PostVoucherHandler(
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            var applied = await StockPosting.ApplyAsync(db, resolver, voucher, clock.Now, cancellationToken);
+            if (applied.IsFailure)
+            {
+                return applied.Error!;
+            }
+
             await transaction.CommitAsync(cancellationToken);
-            return Result.Success(new PostVoucherOutcome(true, check.Warnings));
+            return Result.Success(new PostVoucherOutcome(true, warnings));
         }
         catch (DomainException ex)
         {
@@ -344,7 +359,8 @@ public sealed class UnpostVoucherHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
     ICurrentSession session,
-    IClock clock) : ICommandHandler<UnpostVoucherCommand, Result>
+    IClock clock,
+    PostingAccountResolver resolver) : ICommandHandler<UnpostVoucherCommand, Result>
 {
     public async Task<Result> HandleAsync(UnpostVoucherCommand command, CancellationToken cancellationToken = default)
     {
@@ -424,6 +440,12 @@ public sealed class UnpostVoucherHandler(
             voucher.Unpost();
             db.VoucherHistories.Add(new VoucherHistory(voucher.Id, clock.Now, session.User?.UserName, VoucherTexts.ActionUnposted));
             await db.SaveChangesAsync(cancellationToken);
+            var removed = await StockPosting.RemoveAsync(db, resolver, voucher, cancellationToken);
+            if (removed.IsFailure)
+            {
+                return removed;
+            }
+
             await transaction.CommitAsync(cancellationToken);
             return Result.Success();
         }

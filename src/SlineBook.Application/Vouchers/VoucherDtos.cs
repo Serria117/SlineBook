@@ -20,10 +20,11 @@ public sealed record VoucherLineDto(
     string? ItemName = null,
     decimal? Quantity = null,
     decimal? UnitPrice = null,
-    string? UnitName = null)
+    string? UnitName = null,
+    Guid? WarehouseId = null)
 {
     public static VoucherLineDto From(VoucherLine l) =>
-        new(l.Id, l.LineNo, l.Kind, l.DebitAccountId, l.CreditAccountId, l.Amount, l.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.DebitBankAccountId, l.CreditBankAccountId, l.Description, l.VatLineId, l.ItemName, l.Quantity, l.UnitPrice, l.UnitName);
+        new(l.Id, l.LineNo, l.Kind, l.DebitAccountId, l.CreditAccountId, l.Amount, l.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.DebitBankAccountId, l.CreditBankAccountId, l.Description, l.VatLineId, l.ItemName, l.Quantity, l.UnitPrice, l.UnitName, l.WarehouseId);
 }
 
 public sealed record VatLineDto(

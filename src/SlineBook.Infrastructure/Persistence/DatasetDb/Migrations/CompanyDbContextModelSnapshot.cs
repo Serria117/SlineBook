@@ -458,6 +458,131 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("period_lock_change", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_opening_stock");
+
+                    b.HasIndex("ItemId", "WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_opening_stock_item_id_warehouse_id");
+
+                    b.ToTable("opening_stock", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Inventory.StockMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<bool>("IsCostProvisional")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_cost_provisional");
+
+                    b.Property<bool>("IsReceipt")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_receipt");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateOnly>("PostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("posting_date");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.Property<Guid>("VoucherLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_line_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_movement");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_stock_movement_account_id");
+
+                    b.HasIndex("VoucherId")
+                        .HasDatabaseName("ix_stock_movement_voucher_id");
+
+                    b.HasIndex("ItemId", "WarehouseId", "PostingDate")
+                        .HasDatabaseName("ix_stock_movement_item_id_warehouse_id_posting_date");
+
+                    b.ToTable("stock_movement", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Master.SchemaInfo", b =>
                 {
                     b.Property<long>("Id")
@@ -1190,6 +1315,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnName("accounting_currency")
                         .IsFixedLength();
 
+                    b.Property<bool>("AllowNegativeStock")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_negative_stock");
+
                     b.Property<int>("ForeignAmountDecimals")
                         .HasColumnType("integer")
                         .HasColumnName("foreign_amount_decimals");
@@ -1869,6 +1998,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("voucher_id");
 
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
                     b.HasKey("Id")
                         .HasName("pk_voucher_line");
 
@@ -1934,6 +2067,40 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasForeignKey("SalesAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_item_account_sales_account_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Catalogs.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_opening_stock_item_item_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.Inventory.StockMovement", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_movement_account_account_id");
+
+                    b.HasOne("SlineBook.Domain.Catalogs.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_movement_item_item_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_movement_vouchers_voucher_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Partners.PartnerBankAccount", b =>

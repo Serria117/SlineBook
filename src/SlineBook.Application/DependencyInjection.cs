@@ -12,6 +12,7 @@ using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
 using SlineBook.Application.Security;
+using SlineBook.Application.Inventory;
 using SlineBook.Application.Invoices;
 using SlineBook.Application.Reports;
 using SlineBook.Application.Settlements;
@@ -135,6 +136,14 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SaveItemCommand, Result<ItemDto>>, SaveItemHandler>();
         services.AddTransient<ICommandHandler<DeleteItemCommand, Result>, DeleteItemHandler>();
         services.AddTransient<IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>>, SuggestItemAccountsHandler>();
+        services.AddTransient<IQueryHandler<ListOpeningStockQuery, Result<OpeningStockList>>, ListOpeningStockHandler>();
+        services.AddTransient<ICommandHandler<SaveOpeningStockCommand, Result>, SaveOpeningStockHandler>();
+        services.AddTransient<ICommandHandler<DeleteOpeningStockCommand, Result>, DeleteOpeningStockHandler>();
+        services.AddTransient<ICommandHandler<CalculateStockCostCommand, Result<StockCostResult>>, CalculateStockCostHandler>();
+        services.AddTransient<IQueryHandler<StockSummaryQuery, Result<IReadOnlyList<StockSummaryRow>>>, StockSummaryHandler>();
+        services.AddTransient<IQueryHandler<StockCardQuery, Result<StockCard>>, StockCardHandler>();
+        services.AddTransient<IQueryHandler<GetStockSettingsQuery, Result<StockSettingsDto>>, GetStockSettingsHandler>();
+        services.AddTransient<ICommandHandler<SetStockSettingsCommand, Result>, SetStockSettingsHandler>();
 
         return services;
     }

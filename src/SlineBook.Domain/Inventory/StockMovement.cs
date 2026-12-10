@@ -1,0 +1,114 @@
+using SlineBook.Domain.Common;
+
+namespace SlineBook.Domain.Inventory;
+
+/// <summary>
+/// One stock receipt or issue written when a voucher line that goes through a warehouse is posted, and removed when the
+/// voucher is unposted. A receipt carries its value; the value of an issue (its cost) is set by <see cref="StockCosting"/>.
+/// </summary>
+public sealed class StockMovement : Entity
+{
+    private StockMovement()
+    {
+    }
+
+    public Guid VoucherId { get; private set; }
+
+    public Guid VoucherLineId { get; private set; }
+
+    public DateOnly PostingDate { get; private set; }
+
+    public Guid ItemId { get; private set; }
+
+    public Guid WarehouseId { get; private set; }
+
+    /// <summary>Inventory account (15x) the goods sit on: debited by the receipt, credited by the issue.</summary>
+    public Guid AccountId { get; private set; }
+
+    public bool IsReceipt { get; private set; }
+
+    public decimal Quantity { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    /// <summary>An issue priced before the period-end average was calculated.</summary>
+    public bool IsCostProvisional { get; private set; }
+
+    /// <summary>Order of posting, to order movements of the same day.</summary>
+    public long Sequence { get; private set; }
+
+    public static StockMovement Create(
+        Guid voucherId, Guid voucherLineId, DateOnly postingDate, Guid itemId, Guid warehouseId, Guid accountId,
+        bool isReceipt, decimal quantity, decimal amount, long sequence)
+    {
+        if (quantity <= 0m || amount < 0m)
+        {
+            throw new DomainException("stock.movement_invalid", "Số lượng nhập, xuất kho phải lớn hơn 0.");
+        }
+
+        return new StockMovement
+        {
+            VoucherId = voucherId,
+            VoucherLineId = voucherLineId,
+            PostingDate = postingDate,
+            ItemId = itemId,
+            WarehouseId = warehouseId,
+            AccountId = accountId,
+            IsReceipt = isReceipt,
+            Quantity = quantity,
+            Amount = amount,
+            Sequence = sequence,
+        };
+    }
+
+    /// <summary>Sets the cost of an issue.</summary>
+    public void SetCost(decimal amount, bool provisional)
+    {
+        if (IsReceipt)
+        {
+            throw new DomainException("stock.cost_on_receipt", "Giá nhập kho lấy từ chứng từ, không tính lại.");
+        }
+
+        Amount = amount;
+        IsCostProvisional = provisional;
+    }
+}
+
+/// <summary>Opening stock of one item in one warehouse at the dataset's accounting start date.</summary>
+public sealed class OpeningStock : AuditableEntity
+{
+    private OpeningStock()
+    {
+    }
+
+    public Guid ItemId { get; private set; }
+
+    public Guid WarehouseId { get; private set; }
+
+    public decimal Quantity { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public static OpeningStock Create(Guid itemId, Guid warehouseId, decimal quantity, decimal amount)
+    {
+        if (itemId == Guid.Empty || warehouseId == Guid.Empty)
+        {
+            throw new DomainException("stock.opening_key", "Chọn kho và mã hàng.");
+        }
+
+        var stock = new OpeningStock { ItemId = itemId, WarehouseId = warehouseId };
+        stock.Update(quantity, amount);
+        return stock;
+    }
+
+    public void Update(decimal quantity, decimal amount)
+    {
+        if (quantity <= 0m || amount < 0m)
+        {
+            throw new DomainException("stock.opening_invalid", "Số lượng tồn đầu phải lớn hơn 0, giá trị không được âm.");
+        }
+
+        Quantity = quantity;
+        Amount = amount;
+    }
+}

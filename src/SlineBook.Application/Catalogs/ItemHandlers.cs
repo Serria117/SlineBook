@@ -223,7 +223,8 @@ public sealed class DeleteItemHandler(IDatasetDbContextFactory dbFactory, Author
             return Result.Failure(new Error("item.not_found", ItemTexts.NotFound));
         }
 
-        if (await db.VoucherLines.AnyAsync(l => l.ItemId == command.Id, cancellationToken))
+        if (await db.VoucherLines.AnyAsync(l => l.ItemId == command.Id, cancellationToken)
+            || await db.OpeningStocks.AnyAsync(s => s.ItemId == command.Id, cancellationToken))
         {
             return Result.Failure(new Error("item.in_use", ItemTexts.InUse));
         }

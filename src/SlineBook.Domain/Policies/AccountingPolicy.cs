@@ -56,6 +56,11 @@ public sealed class BusinessProfile
 
     public int ForeignAmountDecimals { get; private set; } = 2;
 
+    /// <summary>When true, issuing more than is in stock only warns; by default posting is blocked.</summary>
+    public bool AllowNegativeStock { get; private set; }
+
+    public void SetAllowNegativeStock(bool allow) => AllowNegativeStock = allow;
+
     public DateTimeOffset? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }

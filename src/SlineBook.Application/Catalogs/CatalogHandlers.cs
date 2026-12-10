@@ -182,6 +182,13 @@ public sealed class DeleteCatalogItemHandler(IDatasetDbContextFactory dbFactory,
             return Result.Failure(new Error("catalog.not_found", AppMessages.CatalogItemNotFound));
         }
 
+        if (item.CatalogType == "warehouses"
+            && (await db.VoucherLines.AnyAsync(l => l.WarehouseId == item.Id, cancellationToken)
+                || await db.OpeningStocks.AnyAsync(s => s.WarehouseId == item.Id, cancellationToken)))
+        {
+            return Result.Failure(new Error("catalog.in_use", AppMessages.WarehouseInUse));
+        }
+
         db.CatalogItems.Remove(item);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
