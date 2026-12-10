@@ -236,13 +236,6 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
-        yield return new ModuleDefinition("sales-einvoices", EInvoicePageTexts.PageTitle(EInvoiceDirection.Sale), "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
-            ["hóa đơn điện tử bán ra", "nhập xml bán", "hóa đơn đầu ra"],
-            new Dictionary<string, object?> { [nameof(EInvoiceInbox.Direction)] = EInvoiceDirection.Sale })
-        {
-            Order = order++,
-            MenuGroup = UiText.MenuBusiness,
-        };
         yield return new ModuleDefinition("einvoice-memory", EInvoiceMemoryTexts.Title, "list", UiText.GroupBusiness, typeof(EInvoiceMemoryPage), Permissions.VoucherView,
             ["ghi nhớ khớp hàng", "khớp hóa đơn"])
         {
@@ -252,6 +245,13 @@ public static class BuiltInModules
         yield return new ModuleDefinition("sales-invoices", VoucherPageTexts.TypeName(VoucherType.SalesInvoice), "tag", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["hóa đơn bán", "bán hàng", "bán dịch vụ", "131", "3331", "khách hàng", "bh"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.SalesInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.SalesInvoice) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("sales-einvoices", EInvoicePageTexts.PageTitle(EInvoiceDirection.Sale), "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
+            ["hóa đơn điện tử bán ra", "nhập xml bán", "hóa đơn đầu ra"],
+            new Dictionary<string, object?> { [nameof(EInvoiceInbox.Direction)] = EInvoiceDirection.Sale })
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
