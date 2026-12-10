@@ -1,0 +1,307 @@
+@* Inbox of imported purchase e-invoices (ADR-056). Importing posts nothing; vouchers are made from here in the next step. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
+@using SlineBook.Application.Security
+@using SlineBook.Domain.EInvoices
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>> ListHandler
+@inject IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>> GetHandler
+@inject ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>> ImportHandler
+@inject ICommandHandler<SetEInvoiceIgnoredCommand, Result> IgnoreHandler
+@inject ICommandHandler<DeleteEInvoiceCommand, Result> DeleteHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page sb-page-fit">
+    <div class="sb-page-header">
+        <div>
+            <h1>@EInvoicePageTexts.Title</h1>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@EInvoicePageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <input class="sb-input sb-search" placeholder="@EInvoicePageTexts.SearchPlaceholder" value="@_search" @oninput="OnSearchAsync" />
+        <span>@EInvoicePageTexts.From</span>
+        <SbDateInput Value="_from" ValueChanged="async d => { _from = d; await LoadAsync(); }" />
+        <span>@EInvoicePageTexts.To</span>
+        <SbDateInput Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
+        <label><input type="checkbox" checked="@_includeIgnored" @onchange="OnShowIgnoredAsync" /> @EInvoicePageTexts.ShowIgnored</label>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@EInvoicePageTexts.Empty" Text="@EInvoicePageTexts.EmptyDetail" Icon="list" />
+    }
+    else
+    {
+        <SbDataGrid TItem="EInvoiceListItem" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync">
+            <Columns>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="110px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Series" Value="x => x.TemplateCode + x.Series" Width="100px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Number" Value="x => x.InvoiceNo" Width="100px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Seller" Value="x => x.SellerName">
+                    <Template>
+                        <div title="@context.SellerName">@context.SellerName</div>
+                        <div class="sb-muted">@context.SellerTaxCode</div>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="140px" Align="ColumnAlign.Right">
+                    <Template>
+                        @SbFormat.Number(context.TotalAmount, 2) @(context.Currency == "VND" ? null : context.Currency)
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Notes" Width="240px">
+                    <Template>
+                        @if (context.Status == EInvoiceStatus.Ignored)
+                        {
+                            <span class="sb-badge sb-badge-muted">@EInvoicePageTexts.Ignored</span>
+                        }
+                        else if (context.EnteredOnVouchers is not null)
+                        {
+                            <span class="sb-badge sb-badge-muted">@string.Format(EInvoicePageTexts.EnteredOn, context.EnteredOnVouchers)</span>
+                        }
+                        else if (context.Issues == EInvoiceIssues.None)
+                        {
+                            <span class="sb-badge sb-badge-success">@EInvoicePageTexts.Ready</span>
+                        }
+                        @foreach (var issue in EInvoicePageTexts.Issues(context.Issues, context.Relation))
+                        {
+                            <span class="sb-badge sb-badge-warning">@issue</span>
+                        }
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="230px" Align="ColumnAlign.Right">
+                    <Template>
+                        <div class="sb-row-actions" @onclick:stopPropagation="true">
+                            <button type="button" class="sb-btn" @onclick="() => OpenAsync(context)">@UiText.View</button>
+                            <button type="button" class="sb-btn" disabled="@(!_canIgnore || _busy)" @onclick="() => ToggleIgnoredAsync(context)">
+                                @(context.Status == EInvoiceStatus.Ignored ? EInvoicePageTexts.Restore : EInvoicePageTexts.Ignore)
+                            </button>
+                            <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canDelete || _busy)" @onclick="() => DeleteAsync(context)">@UiText.Delete</button>
+                        </div>
+                    </Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    }
+</div>
+
+<SbDialog IsOpen="@(_detail is not null)" IsOpenChanged="open => { if (!open) _detail = null; }" Width="1100px"
+          Title="@(_detail is null ? null : string.Format(EInvoicePageTexts.DetailTitle, _detail.TemplateCode + _detail.Series, _detail.InvoiceNo))">
+    <ChildContent>
+        @if (_detail is { } d)
+        {
+            <div class="sb-mb">
+                <div><b>@EInvoicePageTexts.Seller:</b> @d.SellerName</div>
+                <div><b>@EInvoicePageTexts.TaxCode:</b> @d.SellerTaxCode</div>
+                <div><b>@EInvoicePageTexts.Address:</b> @d.SellerAddress</div>
+                <div><b>@EInvoicePageTexts.Date:</b> @SbFormat.Date(d.InvoiceDate)</div>
+                <div><b>@EInvoicePageTexts.Payment:</b> @d.PaymentMethodText</div>
+            </div>
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th>@EInvoicePageTexts.LineNo</th>
+                            <th>@EInvoicePageTexts.ItemCode</th>
+                            <th>@EInvoicePageTexts.ItemName</th>
+                            <th>@EInvoicePageTexts.Unit</th>
+                            <th class="num">@EInvoicePageTexts.Quantity</th>
+                            <th class="num">@EInvoicePageTexts.UnitPrice</th>
+                            <th class="num">@EInvoicePageTexts.Discount</th>
+                            <th class="num">@EInvoicePageTexts.Amount</th>
+                            <th>@EInvoicePageTexts.Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in d.Lines)
+                        {
+                            <tr>
+                                <td>@line.LineNo</td>
+                                <td>@line.SellerItemCode</td>
+                                <td>
+                                    @line.ItemName
+                                    @if (EInvoicePageTexts.Nature(line.Nature) is { Length: > 0 } nature)
+                                    {
+                                        <span class="sb-badge sb-badge-muted">@nature</span>
+                                    }
+                                </td>
+                                <td>@line.UnitName</td>
+                                <td class="num">@SbFormat.Number(line.Quantity, 6)</td>
+                                <td class="num">@SbFormat.Number(line.UnitPrice, 6)</td>
+                                <td class="num">@(line.DiscountAmount == 0m ? null : SbFormat.Number(line.DiscountAmount, 2))</td>
+                                <td class="num">@SbFormat.Number(line.Amount, 2)</td>
+                                <td>@line.VatRateText</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="sb-mb">
+                <div><b>@EInvoicePageTexts.BeforeTax:</b> @SbFormat.Number(d.TotalBeforeTax, 2)</div>
+                <div><b>@EInvoicePageTexts.Tax:</b> @SbFormat.Number(d.TotalTax, 2)</div>
+                @if (d.TotalFee != 0m)
+                {
+                    <div><b>@EInvoicePageTexts.Fee:</b> @SbFormat.Number(d.TotalFee, 2)</div>
+                }
+                <div><b>@EInvoicePageTexts.Total:</b> @SbFormat.Number(d.TotalAmount, 2) @d.Currency</div>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" @onclick="() => _detail = null">@UiText.Close</button>
+    </Footer>
+</SbDialog>
+
+<SbDialog IsOpen="@(_rejected.Count > 0)" IsOpenChanged="open => { if (!open) _rejected = []; }" Width="760px" Title="@EInvoicePageTexts.RejectedTitle">
+    <ChildContent>
+        <div class="sb-issue-list">
+            <table class="sb-table">
+                <thead><tr><th>@EInvoicePageTexts.File</th><th>@EInvoicePageTexts.Reason</th></tr></thead>
+                <tbody>
+                    @foreach (var item in _rejected.Take(200))
+                    {
+                        <tr><td>@item.FileName</td><td class="sb-text-danger">@item.Reason</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" @onclick="() => _rejected = []">@UiText.Close</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private IReadOnlyList<EInvoiceListItem> _rows = [];
+    private IReadOnlyList<RejectedEInvoice> _rejected = [];
+    private EInvoiceListItem? _selected;
+    private EInvoiceDto? _detail;
+    private string? _search;
+    private DateOnly? _from;
+    private DateOnly? _to;
+    private bool _includeIgnored;
+    private string? _error;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _canImport;
+    private bool _canIgnore;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canImport = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
+        _canIgnore = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
+        _canDelete = Authorizer.Require(PermissionCodes.VoucherDelete) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await ListHandler.HandleAsync(new ListEInvoicesQuery(_search, _from, _to, _includeIgnored));
+        _error = result.IsFailure ? result.Error!.Message : null;
+        _rows = result.IsSuccess ? result.Value : [];
+        _loading = false;
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString();
+        return LoadAsync();
+    }
+
+    private Task OnShowIgnoredAsync(ChangeEventArgs e)
+    {
+        _includeIgnored = (bool)e.Value!;
+        return LoadAsync();
+    }
+
+    private async Task ImportAsync()
+    {
+        var files = await Shell.PickFilesAsync(EInvoicePageTexts.FileFilter);
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await ImportHandler.HandleAsync(new ImportEInvoicesCommand(
+                files.Select(f => new EInvoiceSourceFile(f.Name, f.Content)).ToList()));
+            if (result.IsFailure)
+            {
+                Toasts.Show(result.Error!.Message, ToastKind.Warning);
+                return;
+            }
+
+            var summary = result.Value;
+            Toasts.Show(
+                string.Format(EInvoicePageTexts.ImportSummary, SbFormat.Count(summary.Added), SbFormat.Count(summary.Duplicates), SbFormat.Count(summary.Rejected.Count)),
+                summary.Rejected.Count == 0 ? ToastKind.Success : ToastKind.Warning);
+            _rejected = summary.Rejected;
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenAsync(EInvoiceListItem row)
+    {
+        var result = await GetHandler.HandleAsync(new GetEInvoiceQuery(row.Id));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            return;
+        }
+
+        _detail = result.Value;
+    }
+
+    private async Task ToggleIgnoredAsync(EInvoiceListItem row)
+    {
+        var result = await IgnoreHandler.HandleAsync(new SetEInvoiceIgnoredCommand(row.Id, row.Status != EInvoiceStatus.Ignored));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(EInvoiceListItem row)
+    {
+        if (!await Shell.ConfirmAsync(string.Format(EInvoicePageTexts.ConfirmDelete, row.InvoiceNo), EInvoicePageTexts.Title))
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteEInvoiceCommand(row.Id));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+        }
+
+        await LoadAsync();
+    }
+}

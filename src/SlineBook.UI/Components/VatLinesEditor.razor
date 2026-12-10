@@ -16,6 +16,7 @@
                     <th>@VatLineTexts.InvoiceDate</th>
                     <th>@VatLineTexts.TaxCode</th>
                     <th class="num">@VatLineTexts.GoodsAmount</th>
+                    <th>@VatLineTexts.Category</th>
                     <th class="num">@VatLineTexts.Rate</th>
                     <th class="num">@VatLineTexts.VatAmount</th>
                     <th class="sb-cell-center" title="@VatLineTexts.ManualTooltip">@VatLineTexts.Manual</th>
@@ -30,7 +31,7 @@
             <tbody>
                 @if (Rows.Count == 0)
                 {
-                    <tr><td colspan="11" class="sb-muted">@VatLineTexts.Empty</td></tr>
+                    <tr><td colspan="12" class="sb-muted">@VatLineTexts.Empty</td></tr>
                 }
                 @foreach (var row in Rows)
                 {
@@ -40,9 +41,16 @@
                         <td><SbDateInput Value="row.InvoiceDate" ValueChanged="d => { row.InvoiceDate = d; Changed(); }" Disabled="Disabled" /></td>
                         <td><input class="sb-input" @bind="row.PartnerTaxCode" @bind:event="oninput" @bind:after="Changed" maxlength="20" disabled="@Disabled" /></td>
                         <td class="num"><SbNumberInput Value="row.GoodsAmount" ValueChanged="v => { row.GoodsAmount = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
-                        <td class="num"><SbNumberInput Value="row.VatRatePercent" Decimals="2" ValueChanged="v => { row.VatRatePercent = v; row.Recalculate(); Changed(); }" Disabled="Disabled" /></td>
+                        <td>
+                            <select class="sb-input" value="@row.Category" disabled="@Disabled" @onchange="e => { row.ChangeCategory(Enum.Parse<VatCategory>((string)e.Value!)); Changed(); }">
+                                <option value="@VatCategory.Rate">@VatLineTexts.CategoryRate</option>
+                                <option value="@VatCategory.Exempt">@VatLineTexts.CategoryExempt</option>
+                                <option value="@VatCategory.NotDeclared">@VatLineTexts.CategoryNotDeclared</option>
+                            </select>
+                        </td>
+                        <td class="num"><SbNumberInput Value="row.VatRatePercent" Decimals="2" ValueChanged="v => { row.VatRatePercent = v; row.Recalculate(); Changed(); }" Disabled="@(Disabled || row.Category != VatCategory.Rate)" /></td>
                         <td class="num"><SbNumberInput Value="row.VatAmount" ValueChanged="v => { row.VatAmount = v; Changed(); }" Disabled="@(Disabled || !row.IsVatAmountManual)" /></td>
-                        <td class="sb-cell-center"><input type="checkbox" checked="@row.IsVatAmountManual" disabled="@Disabled" @onchange="e => ToggleManual(row, (bool)e.Value!)" /></td>
+                        <td class="sb-cell-center"><input type="checkbox" checked="@row.IsVatAmountManual" disabled="@(Disabled || row.Category != VatCategory.Rate)" @onchange="e => ToggleManual(row, (bool)e.Value!)" /></td>
                         @if (Rows.Any(r => r.Direction == VatDirection.Input))
                         {
                             <td class="sb-cell-center">
@@ -63,7 +71,7 @@
                     <tr class="sb-strong">
                         <td colspan="4">@VatLineTexts.Total</td>
                         <td class="num">@SbFormat.Number(Rows.Sum(r => r.GoodsAmount ?? 0m), 0)</td>
-                        <td></td>
+                        <td colspan="2"></td>
                         <td class="num">@SbFormat.Number(Rows.Sum(r => r.VatAmount ?? 0m), 0)</td>
                         <td colspan="4"></td>
                     </tr>

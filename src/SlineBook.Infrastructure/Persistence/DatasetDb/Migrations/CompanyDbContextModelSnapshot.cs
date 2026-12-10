@@ -458,6 +458,335 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("period_lock_change", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BuyerName")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("buyer_name");
+
+                    b.Property<string>("BuyerTaxCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("buyer_tax_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<DateOnly>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<string>("InvoiceNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("invoice_no");
+
+                    b.Property<int>("Issues")
+                        .HasColumnType("integer")
+                        .HasColumnName("issues");
+
+                    b.Property<string>("PaymentMethodText")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payment_method_text");
+
+                    b.Property<string>("RelatedInvoiceNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("related_invoice_no");
+
+                    b.Property<string>("RelatedSeries")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("related_series");
+
+                    b.Property<string>("RelatedTemplateCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("related_template_code");
+
+                    b.Property<string>("Relation")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("relation");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("search_text");
+
+                    b.Property<string>("SellerAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("seller_address");
+
+                    b.Property<string>("SellerName")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("seller_name");
+
+                    b.Property<string>("SellerTaxCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("seller_tax_code");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("series");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TaxAuthorityCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tax_authority_code");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("template_code");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<decimal>("TotalBeforeTax")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("total_before_tax");
+
+                    b.Property<decimal>("TotalFee")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("total_fee");
+
+                    b.Property<decimal>("TotalTax")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("total_tax");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("XmlVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("xml_version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einvoice");
+
+                    b.HasIndex("Direction", "InvoiceDate")
+                        .HasDatabaseName("ix_einvoice_direction_invoice_date");
+
+                    b.HasIndex("Direction", "SellerTaxCode", "TemplateCode", "Series", "InvoiceNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_einvoice_direction_seller_tax_code_template_code_series_inv");
+
+                    b.ToTable("einvoice", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<Guid>("EInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("e_invoice_id");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einvoice_file");
+
+                    b.HasIndex("EInvoiceId")
+                        .HasDatabaseName("ix_einvoice_file_e_invoice_id");
+
+                    b.ToTable("einvoice_file", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<decimal?>("DiscountRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("discount_rate");
+
+                    b.Property<Guid>("EInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("e_invoice_id");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("item_name");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<int?>("Nature")
+                        .HasColumnType("integer")
+                        .HasColumnName("nature");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(24, 8)
+                        .HasColumnType("numeric(24,8)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("SellerItemCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("seller_item_code");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("unit_name");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasPrecision(24, 8)
+                        .HasColumnType("numeric(24,8)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<string>("VatRateText")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("vat_rate_text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einvoice_line");
+
+                    b.HasIndex("EInvoiceId")
+                        .HasDatabaseName("ix_einvoice_line_e_invoice_id");
+
+                    b.ToTable("einvoice_line", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceTax", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("EInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("e_invoice_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<string>("VatRateText")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("vat_rate_text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einvoice_tax");
+
+                    b.HasIndex("EInvoiceId")
+                        .HasDatabaseName("ix_einvoice_tax_e_invoice_id");
+
+                    b.ToTable("einvoice_tax", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1624,6 +1953,14 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasDefaultValue("Rate")
+                        .HasColumnName("category");
+
                     b.Property<Guid?>("DirectRateId")
                         .HasColumnType("uuid")
                         .HasColumnName("direct_rate_id");
@@ -1704,6 +2041,8 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("vat_line", null, t =>
                         {
                             t.HasCheckConstraint("ck_vat_line_amounts", "goods_amount >= 0 and vat_amount >= 0");
+
+                            t.HasCheckConstraint("ck_vat_line_category", "category = 'Rate' or (vat_rate_percent = 0 and vat_amount = 0)");
 
                             t.HasCheckConstraint("ck_vat_line_rate", "vat_rate_percent >= 0 and vat_rate_percent <= 100");
                         });
@@ -2079,6 +2418,36 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasConstraintName("fk_item_account_sales_account_id");
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceFile", b =>
+                {
+                    b.HasOne("SlineBook.Domain.EInvoices.EInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("EInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einvoice_file_einvoice_e_invoice_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceLine", b =>
+                {
+                    b.HasOne("SlineBook.Domain.EInvoices.EInvoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("EInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einvoice_line_einvoice_e_invoice_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceTax", b =>
+                {
+                    b.HasOne("SlineBook.Domain.EInvoices.EInvoice", null)
+                        .WithMany("Taxes")
+                        .HasForeignKey("EInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einvoice_tax_einvoice_e_invoice_id");
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>
                 {
                     b.HasOne("SlineBook.Domain.Catalogs.Item", null)
@@ -2349,6 +2718,13 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_voucher_line_voucher_voucher_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoice", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Taxes");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Partners.Partner", b =>

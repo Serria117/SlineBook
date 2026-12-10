@@ -37,6 +37,7 @@ public static class BuiltInModules
         ["profit-closing"] = "general-ledger",
         ["period-lock"] = "general-ledger",
         ["purchase-invoices"] = "purchase",
+        ["purchase-einvoices"] = "purchase",
         ["sales-invoices"] = "sales",
         ["purchase-adjustments"] = "purchase",
         ["sales-adjustments"] = "sales",
@@ -222,6 +223,12 @@ public static class BuiltInModules
         yield return new ModuleDefinition("purchase-invoices", VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice), "cart", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["chứng từ mua hàng", "hóa đơn mua", "mua hàng", "mua dịch vụ", "331", "133", "nhà cung cấp", "mh"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.PurchaseInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice) })
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
+        yield return new ModuleDefinition("purchase-einvoices", EInvoicePageTexts.Title, "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
+            ["hóa đơn điện tử", "hộp thư hóa đơn", "nhập xml", "hóa đơn đầu vào", "zip"])
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,

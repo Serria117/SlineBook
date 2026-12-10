@@ -267,6 +267,23 @@ public sealed class ShellService(
         return (PickedFile?)new PickedFile(Path.GetFileName(dialog.FileName), buffer.ToArray());
     });
 
+    public Task<IReadOnlyList<PickedFile>> PickFilesAsync(string filter) => OnUiAsync(async () =>
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = filter, CheckFileExists = true, Multiselect = true };
+        if (dialog.ShowDialog(_owner) != true)
+        {
+            return (IReadOnlyList<PickedFile>)[];
+        }
+
+        var files = new List<PickedFile>();
+        foreach (var path in dialog.FileNames)
+        {
+            files.Add(new PickedFile(Path.GetFileName(path), await File.ReadAllBytesAsync(path)));
+        }
+
+        return files;
+    });
+
     public void OpenFile(string path) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 

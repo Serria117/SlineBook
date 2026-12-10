@@ -43,14 +43,15 @@ public sealed record VatLineDto(
     bool IsVatAmountManual,
     bool IsDeductible,
     DateOnly? FilingPeriodStart,
-    Guid? DirectRateId)
+    Guid? DirectRateId,
+    VatCategory Category = VatCategory.Rate)
 {
     public static VatLineDto From(VatLine l) =>
-        new(l.Id, l.LineNo, l.Direction, l.InvoiceSeries, l.InvoiceNo, l.InvoiceDate, l.PartnerTaxCode, l.GoodsAmount, l.VatRatePercent, l.VatAmount, l.IsVatAmountManual, l.IsDeductible, l.FilingPeriodStart, l.DirectRateId);
+        new(l.Id, l.LineNo, l.Direction, l.InvoiceSeries, l.InvoiceNo, l.InvoiceDate, l.PartnerTaxCode, l.GoodsAmount, l.VatRatePercent, l.VatAmount, l.IsVatAmountManual, l.IsDeductible, l.FilingPeriodStart, l.DirectRateId, l.Category);
 
     /// <summary>The input that would save this line again unchanged.</summary>
     public VatLineInput ToInput() =>
-        new(Direction, GoodsAmount, VatRatePercent, VatAmount, IsVatAmountManual, IsDeductible, InvoiceSeries, InvoiceNo, InvoiceDate, PartnerTaxCode, FilingPeriodStart, DirectRateId);
+        new(Direction, GoodsAmount, VatRatePercent, VatAmount, IsVatAmountManual, IsDeductible, InvoiceSeries, InvoiceNo, InvoiceDate, PartnerTaxCode, FilingPeriodStart, DirectRateId, Category);
 }
 
 public sealed record VoucherHistoryDto(DateTimeOffset At, string? By, string Action, string? Summary);

@@ -4,6 +4,7 @@ using SlineBook.Domain.Accounts;
 using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
+using SlineBook.Domain.EInvoices;
 using SlineBook.Domain.Inventory;
 using SlineBook.Domain.Master;
 using SlineBook.Domain.Partners;
@@ -64,6 +65,10 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<Settlement> Settlements => Set<Settlement>();
 
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<EInvoice> EInvoices => Set<EInvoice>();
+
+    public DbSet<EInvoiceFile> EInvoiceFiles => Set<EInvoiceFile>();
 
     public DbSet<PostingRoleSetting> PostingRoleSettings => Set<PostingRoleSetting>();
 
@@ -285,6 +290,80 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.SalesAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<EInvoice>(b =>
+        {
+            b.ToTable("einvoice");
+            b.ConfigureAuditable();
+            b.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
+            b.Property(x => x.SellerTaxCode).HasMaxLength(EInvoice.TaxCodeMaxLength).IsRequired();
+            b.Property(x => x.TemplateCode).HasMaxLength(EInvoice.TemplateMaxLength).IsRequired();
+            b.Property(x => x.Series).HasMaxLength(EInvoice.SeriesMaxLength).IsRequired();
+            b.Property(x => x.InvoiceNo).HasMaxLength(EInvoice.InvoiceNoMaxLength).IsRequired();
+            b.Property(x => x.SellerName).HasMaxLength(EInvoice.NameMaxLength).IsRequired();
+            b.Property(x => x.SellerAddress).HasMaxLength(EInvoice.AddressMaxLength);
+            b.Property(x => x.BuyerTaxCode).HasMaxLength(EInvoice.TaxCodeMaxLength);
+            b.Property(x => x.BuyerName).HasMaxLength(EInvoice.NameMaxLength);
+            b.Property(x => x.TaxAuthorityCode).HasMaxLength(100);
+            b.Property(x => x.XmlVersion).HasMaxLength(20);
+            b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            b.Property(x => x.ExchangeRate).HasPrecision(18, 6);
+            b.Property(x => x.PaymentMethodText).HasMaxLength(100);
+            b.Property(x => x.TotalBeforeTax).HasPrecision(20, 2);
+            b.Property(x => x.TotalTax).HasPrecision(20, 2);
+            b.Property(x => x.TotalFee).HasPrecision(20, 2);
+            b.Property(x => x.TotalAmount).HasPrecision(20, 2);
+            b.Property(x => x.Relation).HasConversion<string>().HasMaxLength(15);
+            b.Property(x => x.RelatedTemplateCode).HasMaxLength(EInvoice.TemplateMaxLength);
+            b.Property(x => x.RelatedSeries).HasMaxLength(EInvoice.SeriesMaxLength);
+            b.Property(x => x.RelatedInvoiceNo).HasMaxLength(EInvoice.InvoiceNoMaxLength);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(15);
+            b.Property(x => x.SearchText).HasMaxLength(EInvoice.SearchTextMaxLength).IsRequired();
+            b.HasIndex(x => new { x.Direction, x.SellerTaxCode, x.TemplateCode, x.Series, x.InvoiceNo }).IsUnique();
+            b.HasIndex(x => new { x.Direction, x.InvoiceDate });
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(x => x.Taxes).WithOne().HasForeignKey(t => t.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.Navigation(x => x.Taxes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<EInvoiceLine>(b =>
+        {
+            b.ToTable("einvoice_line");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.SellerItemCode).HasMaxLength(EInvoiceLine.CodeMaxLength);
+            b.Property(l => l.ItemName).HasMaxLength(EInvoiceLine.ItemNameMaxLength).IsRequired();
+            b.Property(l => l.UnitName).HasMaxLength(EInvoiceLine.UnitMaxLength);
+            b.Property(l => l.Quantity).HasPrecision(24, 8);
+            b.Property(l => l.UnitPrice).HasPrecision(24, 8);
+            b.Property(l => l.DiscountRate).HasPrecision(12, 6);
+            b.Property(l => l.DiscountAmount).HasPrecision(20, 2);
+            b.Property(l => l.Amount).HasPrecision(20, 2);
+            b.Property(l => l.VatRateText).HasMaxLength(EInvoiceLine.VatRateMaxLength);
+        });
+
+        modelBuilder.Entity<EInvoiceTax>(b =>
+        {
+            b.ToTable("einvoice_tax");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Id).ValueGeneratedNever();
+            b.Property(t => t.VatRateText).HasMaxLength(EInvoiceLine.VatRateMaxLength).IsRequired();
+            b.Property(t => t.Amount).HasPrecision(20, 2);
+            b.Property(t => t.TaxAmount).HasPrecision(20, 2);
+        });
+
+        modelBuilder.Entity<EInvoiceFile>(b =>
+        {
+            b.ToTable("einvoice_file");
+            b.HasKey(f => f.Id);
+            b.Property(f => f.Id).ValueGeneratedNever();
+            b.Property(f => f.FileName).HasMaxLength(260).IsRequired();
+            b.Property(f => f.Sha256).HasMaxLength(64).IsRequired();
+            b.Property(f => f.Content).IsRequired();
+            b.HasIndex(f => f.EInvoiceId);
+            b.HasOne<EInvoice>().WithMany().HasForeignKey(f => f.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<StockMovement>(b =>
         {
             b.ToTable("stock_movement");
@@ -409,6 +488,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             {
                 t.HasCheckConstraint("ck_vat_line_amounts", "goods_amount >= 0 and vat_amount >= 0");
                 t.HasCheckConstraint("ck_vat_line_rate", "vat_rate_percent >= 0 and vat_rate_percent <= 100");
+                t.HasCheckConstraint("ck_vat_line_category", "category = 'Rate' or (vat_rate_percent = 0 and vat_amount = 0)");
             });
             b.HasKey(l => l.Id);
             b.Property(l => l.Id).ValueGeneratedNever();
@@ -418,6 +498,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(l => l.PartnerTaxCode).HasMaxLength(VatLine.TaxCodeMaxLength);
             b.Property(l => l.GoodsAmount).HasPrecision(20, 2);
             b.Property(l => l.VatRatePercent).HasPrecision(5, 2);
+            b.Property(l => l.Category).HasConversion<string>().HasMaxLength(15).HasDefaultValue(VatCategory.Rate).HasSentinel(VatCategory.Rate);
             b.Property(l => l.VatAmount).HasPrecision(20, 2);
             b.HasOne<VatDirectRate>().WithMany().HasForeignKey(l => l.DirectRateId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(l => new { l.VoucherId, l.LineNo }).IsUnique();

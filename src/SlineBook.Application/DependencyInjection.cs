@@ -7,6 +7,7 @@ using SlineBook.Application.Closing;
 using SlineBook.Application.Catalogs;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
+using SlineBook.Application.EInvoices;
 using SlineBook.Application.Ledger;
 using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
@@ -127,6 +128,11 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<ImportPartnersCommand, Result<ImportPartnersResult>>, ImportPartnersHandler>();
 
         // Generic catalogs.
+        services.AddTransient<ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>>, ImportEInvoicesHandler>();
+        services.AddTransient<IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>, ListEInvoicesHandler>();
+        services.AddTransient<IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>, GetEInvoiceHandler>();
+        services.AddTransient<ICommandHandler<SetEInvoiceIgnoredCommand, Result>, SetEInvoiceIgnoredHandler>();
+        services.AddTransient<ICommandHandler<DeleteEInvoiceCommand, Result>, DeleteEInvoiceHandler>();
         services.AddTransient<IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>>, ListCatalogItemsHandler>();
         services.AddTransient<ICommandHandler<CreateCatalogItemCommand, Result<CatalogItemDto>>, CreateCatalogItemHandler>();
         services.AddTransient<ICommandHandler<UpdateCatalogItemCommand, Result<CatalogItemDto>>, UpdateCatalogItemHandler>();

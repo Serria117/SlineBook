@@ -62,7 +62,7 @@
                             <td>@r.PartnerName</td>
                             <td>@r.PartnerTaxCode</td>
                             <td class="num">@SbFormat.Number(r.GoodsAmount, 0)</td>
-                            <td class="num">@(SbFormat.Number(r.VatRatePercent, 2))%</td>
+                            <td class="num">@RateText(r.Category, r.VatRatePercent)</td>
                             <td class="num">@SbFormat.Number(r.VatAmount, 0) @(r.IsDeductible ? null : $"({ReportPageTexts.NotDeductible})")</td>
                         </tr>
                     }
@@ -71,7 +71,7 @@
                     @foreach (var t in _data.ByRate)
                     {
                         <tr>
-                            <td colspan="5">@ReportPageTexts.Total @(SbFormat.Number(t.VatRatePercent, 2))%</td>
+                            <td colspan="5">@ReportPageTexts.Total @RateText(t.Category, t.VatRatePercent)</td>
                             <td class="num">@SbFormat.Number(t.GoodsAmount, 0)</td>
                             <td></td>
                             <td class="num">@SbFormat.Number(t.VatAmount, 0)</td>
@@ -97,6 +97,13 @@
 </div>
 
 @code {
+    private static string RateText(VatCategory category, decimal percent) => category switch
+    {
+        VatCategory.Exempt => VatLineTexts.CategoryExempt,
+        VatCategory.NotDeclared => VatLineTexts.CategoryNotDeclared,
+        _ => $"{SbFormat.Number(percent, 2)}%",
+    };
+
     private async Task ExportAsync()
     {
         if (_data is not { } data || _from is not { } from || _to is not { } to)
@@ -112,10 +119,10 @@
 
         var rows = data.Rows
             .Select(r => Row($"{r.InvoiceSeries} {r.InvoiceNo}".Trim(), r.InvoiceDate, r.VoucherNumber, r.PartnerName, r.PartnerTaxCode,
-                r.GoodsAmount, $"{SbFormat.Number(r.VatRatePercent, 2)}%", r.VatAmount, r.IsDeductible ? ReportPageTexts.Yes : ReportPageTexts.No))
+                r.GoodsAmount, RateText(r.Category, r.VatRatePercent), r.VatAmount, r.IsDeductible ? ReportPageTexts.Yes : ReportPageTexts.No))
             .ToList();
         var totals = data.ByRate
-            .Select(t => Row($"{ReportPageTexts.Total} {SbFormat.Number(t.VatRatePercent, 2)}%", null, null, null, null, t.GoodsAmount, null, t.VatAmount, null))
+            .Select(t => Row($"{ReportPageTexts.Total} {RateText(t.Category, t.VatRatePercent)}", null, null, null, null, t.GoodsAmount, null, t.VatAmount, null))
             .ToList();
         totals.Add(Row(ReportPageTexts.Total, null, null, null, null, data.TotalGoods, null, data.TotalVat, null));
         if (input)

@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Connections;
+using SlineBook.Application.EInvoices;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Infrastructure.Auth;
 using SlineBook.Infrastructure.Connections;
+using SlineBook.Infrastructure.EInvoices;
 using SlineBook.Infrastructure.Persistence;
 using SlineBook.Infrastructure.Persistence.DatasetDb;
 using SlineBook.Infrastructure.Persistence.Master;
@@ -33,6 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionTester, ConnectionTester>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<AuditInterceptor>();
+        services.AddSingleton<IEInvoiceReader, EInvoiceXmlReader>();
 
         services.AddSingleton<MasterDbContextFactory>();
         services.AddSingleton<IMasterDbContextFactory>(sp => sp.GetRequiredService<MasterDbContextFactory>());

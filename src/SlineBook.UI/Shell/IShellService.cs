@@ -53,6 +53,9 @@ public interface IShellService
     /// <summary>Asks for a file to open (Windows "Open" dialog); returns its name and content, or null when cancelled.</summary>
     Task<PickedFile?> PickFileAsync(string filter = "Excel (*.xlsx)|*.xlsx");
 
+    /// <summary>Lets the user pick several files; empty when cancelled.</summary>
+    Task<IReadOnlyList<PickedFile>> PickFilesAsync(string filter);
+
     /// <summary>Opens a saved file with its default application (e.g. an error report in Excel).</summary>
     void OpenFile(string path);
 }

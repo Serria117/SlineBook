@@ -26,9 +26,10 @@ public sealed record VatListingRow(
     decimal GoodsAmount,
     decimal VatRatePercent,
     decimal VatAmount,
-    bool IsDeductible);
+    bool IsDeductible,
+    VatCategory Category = VatCategory.Rate);
 
-public sealed record VatRateTotal(decimal VatRatePercent, decimal GoodsAmount, decimal VatAmount);
+public sealed record VatRateTotal(decimal VatRatePercent, decimal GoodsAmount, decimal VatAmount, VatCategory Category = VatCategory.Rate);
 
 public sealed record VatListing(
     IReadOnlyList<VatListingRow> Rows,
@@ -73,6 +74,7 @@ public sealed class GetVatListingHandler(IDatasetDbContextFactory dbFactory, Aut
                     x.Line.InvoiceDate,
                     x.Line.PartnerTaxCode ?? (x.Voucher.PartnerId is { } pid ? pid.ToString() : string.Empty),
                     x.Line.VatRatePercent,
+                    x.Line.Category,
                     x.Line.IsDeductible,
                     x.Line.FilingPeriodStart,
                     x.Voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment))
@@ -85,14 +87,15 @@ public sealed class GetVatListingHandler(IDatasetDbContextFactory dbFactory, Aut
                 var voucherNumbers = string.Join(", ", g.Select(x => x.Voucher.Number).Distinct());
                 return new VatListingRow(
                     first.Line.FilingPeriodStart, first.Line.InvoiceSeries, first.Line.InvoiceNo, first.Line.InvoiceDate, voucherNumbers, first.Voucher.PostingDate,
-                    name, first.Line.PartnerTaxCode, sign * g.Sum(x => x.Line.GoodsAmount), first.Line.VatRatePercent, sign * g.Sum(x => x.Line.VatAmount), first.Line.IsDeductible);
+                    name, first.Line.PartnerTaxCode, sign * g.Sum(x => x.Line.GoodsAmount), first.Line.VatRatePercent, sign * g.Sum(x => x.Line.VatAmount), first.Line.IsDeductible, first.Line.Category);
             })
             .ToList();
 
         var byRate = rows
-            .GroupBy(r => r.VatRatePercent)
-            .OrderBy(g => g.Key)
-            .Select(g => new VatRateTotal(g.Key, g.Sum(r => r.GoodsAmount), g.Sum(r => r.VatAmount)))
+            .GroupBy(r => (r.Category, r.VatRatePercent))
+            .OrderBy(g => g.Key.Category)
+            .ThenBy(g => g.Key.VatRatePercent)
+            .Select(g => new VatRateTotal(g.Key.VatRatePercent, g.Sum(r => r.GoodsAmount), g.Sum(r => r.VatAmount), g.Key.Category))
             .ToList();
         return Result.Success(new VatListing(
             rows, byRate, rows.Sum(r => r.GoodsAmount), rows.Sum(r => r.VatAmount), rows.Where(r => r.IsDeductible).Sum(r => r.VatAmount)));

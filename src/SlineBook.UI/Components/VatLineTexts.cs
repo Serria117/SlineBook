@@ -11,6 +11,10 @@ public static class VatLineTexts
     public const string TaxCode = "MST";
     public const string GoodsAmount = "Tiền hàng";
     public const string Rate = "Thuế suất (%)";
+    public const string Category = "Loại";
+    public const string CategoryRate = "Có thuế suất";
+    public const string CategoryExempt = "KCT";
+    public const string CategoryNotDeclared = "KKKNT";
     public const string VatAmount = "Tiền thuế";
     public const string Manual = "Sửa tay";
     public const string ManualTooltip = "Bật để nhập tiền thuế theo hóa đơn khi lệch làm tròn";

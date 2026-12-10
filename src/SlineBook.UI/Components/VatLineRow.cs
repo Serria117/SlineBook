@@ -30,6 +30,8 @@ public sealed class VatLineRow
 
     public Guid? DirectRateId { get; set; }
 
+    public VatCategory Category { get; set; } = VatCategory.Rate;
+
     public static VatLineRow From(VatLineDto dto) => new()
     {
         Direction = dto.Direction,
@@ -44,7 +46,22 @@ public sealed class VatLineRow
         IsDeductible = dto.IsDeductible,
         FilingPeriodStart = dto.FilingPeriodStart,
         DirectRateId = dto.DirectRateId,
+        Category = dto.Category,
     };
+
+    /// <summary>KCT and KKKNT lines have no rate and no tax.</summary>
+    public void ChangeCategory(VatCategory category)
+    {
+        Category = category;
+        if (category != VatCategory.Rate)
+        {
+            VatRatePercent = 0m;
+            VatAmount = 0m;
+            IsVatAmountManual = false;
+        }
+
+        Recalculate();
+    }
 
     /// <summary>Recomputes the tax amount from goods amount and rate unless it is being typed by hand.</summary>
     public void Recalculate()
@@ -67,5 +84,6 @@ public sealed class VatLineRow
         InvoiceDate,
         PartnerTaxCode,
         FilingPeriodStart,
-        DirectRateId);
+        DirectRateId,
+        Category);
 }

@@ -1,0 +1,349 @@
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using SlineBook.Application.Abstractions;
+using SlineBook.Application.Common;
+using SlineBook.Application.Datasets;
+using SlineBook.Application.Persistence;
+using SlineBook.Application.Security;
+using SlineBook.Domain.Common;
+using SlineBook.Domain.EInvoices;
+using SlineBook.Domain.Vouchers;
+using PermissionCodes = SlineBook.Domain.Security.Permissions;
+
+namespace SlineBook.Application.EInvoices;
+
+public sealed record ImportEInvoicesCommand(IReadOnlyList<EInvoiceSourceFile> Files);
+
+public sealed record RejectedEInvoice(string FileName, string Reason);
+
+public sealed record ImportEInvoicesResult(int Added, int Duplicates, IReadOnlyList<RejectedEInvoice> Rejected);
+
+/// <summary>
+/// Puts invoice files into the inbox: only purchase invoices of this company for now (D1), each invoice once.
+/// Nothing is posted and no catalog is touched.
+/// </summary>
+public sealed class ImportEInvoicesHandler(
+    IDatasetDbContextFactory dbFactory,
+    Authorizer authorizer,
+    IDatasetContext dataset,
+    IEInvoiceReader reader) : ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>>
+{
+    public async Task<Result<ImportEInvoicesResult>> HandleAsync(ImportEInvoicesCommand command, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherCreate) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        var companyTaxCode = EInvoice.NormalizeTaxCode(dataset.Session?.TaxCode);
+        if (companyTaxCode.Length == 0)
+        {
+            return new Error("einvoice.company_tax_code", EInvoiceTexts.CompanyTaxCodeMissing);
+        }
+
+        var rejected = new List<RejectedEInvoice>();
+        var candidates = new List<(ReadEInvoice Source, EInvoice Invoice)>();
+        foreach (var source in command.Files.SelectMany(reader.Read))
+        {
+            if (source.Content is not { } content)
+            {
+                rejected.Add(new RejectedEInvoice(source.FileName, source.Error ?? EInvoiceTexts.Unreadable));
+                continue;
+            }
+
+            if (EInvoice.NormalizeTaxCode(content.BuyerTaxCode) != companyTaxCode)
+            {
+                var isSale = EInvoice.NormalizeTaxCode(content.SellerTaxCode) == companyTaxCode;
+                rejected.Add(new RejectedEInvoice(source.FileName, isSale ? EInvoiceTexts.SaleNotSupported : EInvoiceTexts.OtherCompany));
+                continue;
+            }
+
+            try
+            {
+                candidates.Add((source, EInvoice.Create(EInvoiceDirection.Purchase, content)));
+            }
+            catch (DomainException ex)
+            {
+                rejected.Add(new RejectedEInvoice(source.FileName, ex.Message));
+            }
+        }
+
+        await using var db = dbFactory.Create();
+        var sellers = candidates.Select(c => c.Invoice.SellerTaxCode).Distinct().ToList();
+        var existing = await db.EInvoices
+            .Where(x => x.Direction == EInvoiceDirection.Purchase && sellers.Contains(x.SellerTaxCode))
+            .ToListAsync(cancellationToken);
+        var known = existing.ToDictionary(KeyOf);
+
+        var added = new List<EInvoice>();
+        var duplicates = 0;
+        foreach (var (source, invoice) in candidates)
+        {
+            if (!known.TryAdd(KeyOf(invoice), invoice))
+            {
+                duplicates++;
+                continue;
+            }
+
+            db.EInvoices.Add(invoice);
+            db.EInvoiceFiles.Add(new EInvoiceFile(invoice.Id, source.FileName, Convert.ToHexString(SHA256.HashData(source.Xml)), source.Xml));
+            added.Add(invoice);
+        }
+
+        // A replacement may arrive before or after the invoice it replaces.
+        foreach (var replacement in known.Values.Where(x => x.Relation == EInvoiceRelation.Replacement && x.RelatedInvoiceNo is not null))
+        {
+            var originalKey = (replacement.SellerTaxCode, replacement.RelatedTemplateCode ?? replacement.TemplateCode,
+                replacement.RelatedSeries ?? replacement.Series, replacement.RelatedInvoiceNo!);
+            if (known.TryGetValue(originalKey, out var original))
+            {
+                original.MarkReplaced();
+            }
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
+        {
+            return new Error("einvoice.concurrent_import", EInvoiceTexts.ImportedElsewhere);
+        }
+
+        return Result.Success(new ImportEInvoicesResult(added.Count, duplicates, rejected));
+    }
+
+    private static (string, string, string, string) KeyOf(EInvoice x) => (x.SellerTaxCode, x.TemplateCode, x.Series, x.InvoiceNo);
+}
+
+public sealed record ListEInvoicesQuery(string? Search = null, DateOnly? From = null, DateOnly? To = null, bool IncludeIgnored = false);
+
+public sealed record EInvoiceListItem(
+    Guid Id,
+    DateOnly InvoiceDate,
+    string TemplateCode,
+    string Series,
+    string InvoiceNo,
+    string SellerTaxCode,
+    string SellerName,
+    decimal TotalBeforeTax,
+    decimal TotalTax,
+    decimal TotalAmount,
+    string Currency,
+    EInvoiceIssues Issues,
+    EInvoiceRelation Relation,
+    EInvoiceStatus Status,
+    string? EnteredOnVouchers);
+
+public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>
+{
+    public async Task<Result<IReadOnlyList<EInvoiceListItem>>> HandleAsync(ListEInvoicesQuery query, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherView) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        await using var db = dbFactory.Create();
+        var invoices = db.EInvoices.AsNoTracking().Where(x => x.Direction == EInvoiceDirection.Purchase);
+        if (!query.IncludeIgnored)
+        {
+            invoices = invoices.Where(x => x.Status != EInvoiceStatus.Ignored);
+        }
+
+        if (query.From is { } from)
+        {
+            invoices = invoices.Where(x => x.InvoiceDate >= from);
+        }
+
+        if (query.To is { } to)
+        {
+            invoices = invoices.Where(x => x.InvoiceDate <= to);
+        }
+
+        foreach (var term in SearchText.Terms(query.Search))
+        {
+            invoices = invoices.Where(x => x.SearchText.Contains(term));
+        }
+
+        var rows = await invoices
+            .OrderByDescending(x => x.InvoiceDate).ThenBy(x => x.SellerName).ThenBy(x => x.InvoiceNo)
+            .ToListAsync(cancellationToken);
+        var entered = await EnteredByHandAsync(db, rows, cancellationToken);
+
+        return Result.Success<IReadOnlyList<EInvoiceListItem>>(rows
+            .Select(x => new EInvoiceListItem(
+                x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.SellerTaxCode, x.SellerName,
+                x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, entered.GetValueOrDefault(x.Id)))
+            .ToList());
+    }
+
+    /// <summary>Purchase vouchers that already carry the invoice, so it is not entered a second time.</summary>
+    private static async Task<Dictionary<Guid, string>> EnteredByHandAsync(
+        IDatasetDbContext db, List<EInvoice> invoices, CancellationToken cancellationToken)
+    {
+        if (invoices.Count == 0)
+        {
+            return [];
+        }
+
+        var dates = invoices.Select(x => (DateOnly?)x.InvoiceDate).Distinct().ToList();
+        var lines = await db.Vouchers.AsNoTracking()
+            .Where(v => v.Type == VoucherType.PurchaseInvoice)
+            .SelectMany(v => v.VatLines
+                .Where(l => l.InvoiceNo != null && dates.Contains(l.InvoiceDate))
+                .Select(l => new { v.Number, l.InvoiceSeries, l.InvoiceNo, l.InvoiceDate, l.PartnerTaxCode }))
+            .ToListAsync(cancellationToken);
+        var byKey = lines.ToLookup(l => (EInvoice.NormalizeTaxCode(l.PartnerTaxCode), EInvoice.NormalizeInvoiceNo(l.InvoiceNo), l.InvoiceDate));
+
+        var result = new Dictionary<Guid, string>();
+        foreach (var invoice in invoices)
+        {
+            // People type the series with or without the template digit in front.
+            var numbers = byKey[(invoice.SellerTaxCode, invoice.InvoiceNo, invoice.InvoiceDate)]
+                .Where(l => string.IsNullOrWhiteSpace(l.InvoiceSeries)
+                    || l.InvoiceSeries.Trim().Equals(invoice.Series, StringComparison.OrdinalIgnoreCase)
+                    || l.InvoiceSeries.Trim().Equals(invoice.TemplateCode + invoice.Series, StringComparison.OrdinalIgnoreCase))
+                .Select(l => l.Number)
+                .Distinct()
+                .ToList();
+            if (numbers.Count > 0)
+            {
+                result[invoice.Id] = string.Join(", ", numbers);
+            }
+        }
+
+        return result;
+    }
+}
+
+public sealed record GetEInvoiceQuery(Guid Id);
+
+public sealed record EInvoiceLineDto(
+    int LineNo, int? Nature, string? SellerItemCode, string ItemName, string? UnitName, decimal? Quantity, decimal? UnitPrice,
+    decimal DiscountAmount, decimal Amount, string? VatRateText);
+
+public sealed record EInvoiceTaxDto(string VatRateText, decimal Amount, decimal TaxAmount);
+
+public sealed record EInvoiceDto(
+    Guid Id,
+    DateOnly InvoiceDate,
+    string TemplateCode,
+    string Series,
+    string InvoiceNo,
+    string SellerTaxCode,
+    string SellerName,
+    string? SellerAddress,
+    string? PaymentMethodText,
+    string Currency,
+    decimal ExchangeRate,
+    decimal TotalBeforeTax,
+    decimal TotalTax,
+    decimal TotalFee,
+    decimal TotalAmount,
+    EInvoiceIssues Issues,
+    EInvoiceRelation Relation,
+    string? RelatedSeries,
+    string? RelatedInvoiceNo,
+    EInvoiceStatus Status,
+    IReadOnlyList<EInvoiceLineDto> Lines,
+    IReadOnlyList<EInvoiceTaxDto> Taxes);
+
+public sealed class GetEInvoiceHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>
+{
+    public async Task<Result<EInvoiceDto>> HandleAsync(GetEInvoiceQuery query, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherView) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        await using var db = dbFactory.Create();
+        var x = await db.EInvoices.AsNoTracking().Include(i => i.Lines).Include(i => i.Taxes)
+            .SingleOrDefaultAsync(i => i.Id == query.Id, cancellationToken);
+        if (x is null)
+        {
+            return new Error("einvoice.not_found", EInvoiceTexts.NotFound);
+        }
+
+        return Result.Success(new EInvoiceDto(
+            x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.SellerTaxCode, x.SellerName, x.SellerAddress,
+            x.PaymentMethodText, x.Currency, x.ExchangeRate, x.TotalBeforeTax, x.TotalTax, x.TotalFee, x.TotalAmount,
+            x.Issues, x.Relation, x.RelatedSeries, x.RelatedInvoiceNo, x.Status,
+            x.Lines.OrderBy(l => l.LineNo)
+                .Select(l => new EInvoiceLineDto(l.LineNo, l.Nature, l.SellerItemCode, l.ItemName, l.UnitName, l.Quantity, l.UnitPrice, l.DiscountAmount, l.Amount, l.VatRateText))
+                .ToList(),
+            x.Taxes.OrderBy(t => t.LineNo).Select(t => new EInvoiceTaxDto(t.VatRateText, t.Amount, t.TaxAmount)).ToList()));
+    }
+}
+
+public sealed record SetEInvoiceIgnoredCommand(Guid Id, bool Ignored);
+
+public sealed class SetEInvoiceIgnoredHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : ICommandHandler<SetEInvoiceIgnoredCommand, Result>
+{
+    public async Task<Result> HandleAsync(SetEInvoiceIgnoredCommand command, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherUpdate) is { } forbidden)
+        {
+            return Result.Failure(forbidden);
+        }
+
+        await using var db = dbFactory.Create();
+        var invoice = await db.EInvoices.SingleOrDefaultAsync(i => i.Id == command.Id, cancellationToken);
+        if (invoice is null)
+        {
+            return Result.Failure(new Error("einvoice.not_found", EInvoiceTexts.NotFound));
+        }
+
+        if (command.Ignored)
+        {
+            invoice.Ignore();
+        }
+        else
+        {
+            invoice.Restore();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}
+
+public sealed record DeleteEInvoiceCommand(Guid Id);
+
+/// <summary>Removes an invoice from the inbox with its file; it can be imported again.</summary>
+public sealed class DeleteEInvoiceHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : ICommandHandler<DeleteEInvoiceCommand, Result>
+{
+    public async Task<Result> HandleAsync(DeleteEInvoiceCommand command, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherDelete) is { } forbidden)
+        {
+            return Result.Failure(forbidden);
+        }
+
+        await using var db = dbFactory.Create();
+        var invoice = await db.EInvoices.SingleOrDefaultAsync(i => i.Id == command.Id, cancellationToken);
+        if (invoice is null)
+        {
+            return Result.Failure(new Error("einvoice.not_found", EInvoiceTexts.NotFound));
+        }
+
+        db.EInvoices.Remove(invoice);
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}
+
+internal static class EInvoiceTexts
+{
+    public const string CompanyTaxCodeMissing = "Đơn vị chưa có mã số thuế nên không đối chiếu được hóa đơn. Hãy khai báo mã số thuế của đơn vị trước.";
+    public const string Unreadable = "Không đọc được tệp.";
+    public const string SaleNotSupported = "Đây là hóa đơn bán ra của đơn vị; hiện chỉ nhập hóa đơn mua vào.";
+    public const string OtherCompany = "Mã số thuế người mua không phải của đơn vị này.";
+    public const string ImportedElsewhere = "Có hóa đơn vừa được nhập ở nơi khác. Hãy nạp lại.";
+    public const string NotFound = "Hóa đơn không còn trong hộp thư.";
+}

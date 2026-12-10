@@ -274,3 +274,15 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
 - `voucher_line.amount` là số sau chiết khấu, thêm `discount_rate`, `discount_amount` để hiển thị. Chiết khấu phải nhỏ hơn thành tiền.
 - Chưa làm: chiết khấu tổng cả hóa đơn.
+
+## ADR-055 · Loại thuế KCT, KKKNT trên dòng thuế GTGT (2026-12-10, D2)
+- Chủ dự án duyệt: `vat_line.category` (`Rate`, `Exempt` = KCT, `NotDeclared` = KKKNT). Dòng KCT, KKKNT có thuế suất 0 và tiền thuế 0 (ràng buộc `ck_vat_line_category`).
+- Bảng kê hóa đơn hiện chữ `KCT`, `KKKNT` ở cột thuế suất và cộng riêng theo từng loại, không lẫn với 0%.
+
+## ADR-056 · Hộp thư hóa đơn điện tử, đợt N1 (2026-12-10, D1, D3, D11)
+- Chủ dự án chốt: làm XML trước (nhận cả ZIP chứa XML), PDF để giai đoạn sau, tệp gốc lưu trong cơ sở dữ liệu của bộ dữ liệu.
+- Bảng `einvoice`, `einvoice_line`, `einvoice_tax`, `einvoice_file`. Chống trùng theo chiều, MST người bán, mẫu số, ký hiệu, số (bỏ số 0 đầu). Chỉ nhận hóa đơn có MST người mua trùng MST đơn vị.
+- Kiểm tra khi nạp: lệch tổng (cho phép 2 đồng), thay thế, điều chỉnh, bị thay thế, ngoại tệ, dòng 0 đồng, phí, thuế suất lạ; hiển thị cảnh báo, không chặn. Hóa đơn đã nhập tay (cùng MST, số, ngày) được đánh dấu.
+- Đọc XML: cấm DTD, giới hạn kích thước; chưa xác minh chữ ký số. Thẻ hóa đơn liên quan rỗng không được coi là thay thế, điều chỉnh.
+- Chưa tạo bảng `import_batch` như bản phân tích: người và giờ nạp đã có trong cột audit của `einvoice`. Bảng ghi nhớ khớp hàng, liên kết chứng từ làm ở đợt N2.
+- Quyết định đã chốt cho N2 (D5–D10, D13) nằm trong tài liệu phân tích, ghi ADR khi làm.

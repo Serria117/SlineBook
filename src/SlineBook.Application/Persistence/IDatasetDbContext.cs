@@ -3,6 +3,7 @@ using SlineBook.Domain.Accounts;
 using SlineBook.Domain.Banking;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Datasets;
+using SlineBook.Domain.EInvoices;
 using SlineBook.Domain.Inventory;
 using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
@@ -57,6 +58,10 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
     DbSet<Settlement> Settlements { get; }
 
     DbSet<BankAccount> BankAccounts { get; }
+
+    DbSet<EInvoice> EInvoices { get; }
+
+    DbSet<EInvoiceFile> EInvoiceFiles { get; }
 
     DbSet<PostingRoleSetting> PostingRoleSettings { get; }
 

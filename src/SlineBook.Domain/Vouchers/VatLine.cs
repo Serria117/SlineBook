@@ -16,6 +16,18 @@ public enum VatDirection
 /// Values of one VAT line, as entered. The rate is whatever the user typed; none is built in (global rule 3).
 /// When <see cref="IsVatAmountManual"/> is false the tax amount is recomputed as goods amount × rate, rounded.
 /// </summary>
+/// <summary>How a VAT line is taxed (ADR-055). Only <see cref="Rate"/> carries a rate and a tax amount.</summary>
+public enum VatCategory
+{
+    Rate = 1,
+
+    /// <summary>KCT on the invoice: not subject to VAT.</summary>
+    Exempt = 2,
+
+    /// <summary>KKKNT on the invoice: not declared, not paid.</summary>
+    NotDeclared = 3,
+}
+
 public sealed record VatLineInput(
     VatDirection Direction,
     decimal GoodsAmount,
@@ -28,7 +40,8 @@ public sealed record VatLineInput(
     DateOnly? InvoiceDate = null,
     string? PartnerTaxCode = null,
     DateOnly? FilingPeriodStart = null,
-    Guid? DirectRateId = null);
+    Guid? DirectRateId = null,
+    VatCategory Category = VatCategory.Rate);
 
 /// <summary>
 /// One tax-rate line of an invoice ("dòng thuế"): an invoice may carry several rates, each with its own goods amount
@@ -78,6 +91,8 @@ public sealed class VatLine : Entity
     /// <summary>Rate group of the direct method (<c>vat_direct_rate</c>), when the voucher uses it.</summary>
     public Guid? DirectRateId { get; private set; }
 
+    public VatCategory Category { get; private set; } = VatCategory.Rate;
+
     internal static VatLine Create(Guid voucherId, int lineNo, VatLineInput input, int decimals)
     {
         if (!Enum.IsDefined(input.Direction))
@@ -93,6 +108,16 @@ public sealed class VatLine : Entity
         if (input.VatRatePercent is < 0m or > 100m)
         {
             throw new DomainException("vat.rate_invalid", $"Dòng thuế {lineNo}: thuế suất phải từ 0 đến 100%.");
+        }
+
+        if (!Enum.IsDefined(input.Category))
+        {
+            throw new DomainException("vat.category_invalid", $"Dòng thuế {lineNo}: loại thuế suất không hợp lệ.");
+        }
+
+        if (input.Category != VatCategory.Rate && (input.VatRatePercent != 0m || (input.IsVatAmountManual && input.VatAmount != 0m)))
+        {
+            throw new DomainException("vat.category_has_tax", $"Dòng thuế {lineNo}: dòng KCT, KKKNT không có thuế suất và tiền thuế.");
         }
 
         var vatAmount = input.IsVatAmountManual
@@ -129,6 +154,7 @@ public sealed class VatLine : Entity
             IsDeductible = input.IsDeductible,
             FilingPeriodStart = input.FilingPeriodStart,
             DirectRateId = input.DirectRateId,
+            Category = input.Category,
         };
     }
 

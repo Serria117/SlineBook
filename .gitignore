@@ -501,3 +501,6 @@ login.json
 
 # Reference copies of accounting circulars (kept locally, not committed)
 docs/accounting-regulations/
+
+# Local sample invoices (real company data, never commit)
+/ref/
