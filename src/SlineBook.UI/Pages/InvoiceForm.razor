@@ -99,7 +99,7 @@
                 {
                     <div class="sb-col-5">
                         <SbFormField Label="@InvoiceTexts.OriginalInvoice" Required="true">
-                            <select @bind="_originalId" @bind:after="MarkDirty" disabled="@(!CanEdit)">
+                            <select @bind="_originalId" @bind:after="OnPartnerChanged" disabled="@(!CanEdit)">
                                 <option value="">—</option>
                                 @foreach (var o in _originals)
                                 {
@@ -147,7 +147,7 @@
                 {
                     <div class="sb-col-4">
                         <SbFormField Label="@(IsPurchase ? InvoiceTexts.Supplier : InvoiceTexts.Customer)" Required="true">
-                            <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="MarkDirty"
+                            <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="OnPartnerChanged"
                                         OnCreateNew="@(n => OpenPartnerDialog(n, (IsPurchase ? SlineBook.Domain.Partners.PartnerRoleType.Supplier : SlineBook.Domain.Partners.PartnerRoleType.Customer), v => _partnerText = v))" AllowCreate="CanCreatePartner"
                                         Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
                                         CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
@@ -306,7 +306,7 @@
         </div>
 
         <VatLinesEditor Rows="_vatRows" Direction="@(IsPurchase ? VatDirection.Input : VatDirection.Output)"
-                        DefaultFilingPeriodStart="_filingStart" DefaultInvoiceDate="_invoiceDate"
+                        DefaultFilingPeriodStart="_filingStart" DefaultInvoiceDate="_invoiceDate" DefaultTaxCode="@PartnerTaxCode"
                         DefaultGoodsAmount="@(GoodsTotal - _vatRows.Sum(r => r.GoodsAmount ?? 0m))"
                         Disabled="@(!CanEdit)" OnChanged="MarkDirty" />
 
@@ -696,6 +696,7 @@
             {
                 Direction = IsPurchase ? VatDirection.Input : VatDirection.Output,
                 InvoiceDate = _invoiceDate,
+                PartnerTaxCode = PartnerTaxCode,
                 FilingPeriodStart = _filingStart,
                 GoodsAmount = group.Sum(l => l.Amount ?? 0m),
                 VatRatePercent = group.Key,
@@ -781,6 +782,33 @@
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _partnerDialogApply?.Invoke(PartnerLabel(created));
         _partnerDialogApply = null;
+        OnPartnerChanged();
+    }
+
+    /// <summary>Tax code of the chosen customer or supplier (of the original invoice's partner on an adjustment).</summary>
+    private string? PartnerTaxCode
+    {
+        get
+        {
+            var partner = IsAdjustment
+                ? _options.Partners.FirstOrDefault(p => p.Id == _originals.FirstOrDefault(o => o.Id.ToString() == _originalId)?.PartnerId)
+                : FindPartner(_partnerText);
+            return string.IsNullOrWhiteSpace(partner?.TaxCode) ? null : partner.TaxCode;
+        }
+    }
+
+    /// <summary>The tax code last filled in automatically, so a change of partner replaces it but not a typed one.</summary>
+    private string? _filledTaxCode;
+
+    private void OnPartnerChanged()
+    {
+        var code = PartnerTaxCode;
+        foreach (var row in _vatRows.Where(r => string.IsNullOrWhiteSpace(r.PartnerTaxCode) || r.PartnerTaxCode == _filledTaxCode))
+        {
+            row.PartnerTaxCode = code;
+        }
+
+        _filledTaxCode = code;
         MarkDirty();
     }
 
@@ -901,6 +929,7 @@
             && taxAccount.Number.StartsWith("1332", StringComparison.Ordinal));
         _vatRows.Clear();
         _vatRows.AddRange((v.VatLines ?? []).Select(VatLineRow.From));
+        _filledTaxCode = PartnerTaxCode;
         if (_lines.Count == 0)
         {
             AddLine();

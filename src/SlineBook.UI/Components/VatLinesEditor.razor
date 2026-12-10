@@ -85,6 +85,9 @@
 
     [Parameter] public DateOnly? DefaultInvoiceDate { get; set; }
 
+    /// <summary>Tax code given to a new row: that of the voucher's customer or supplier.</summary>
+    [Parameter] public string? DefaultTaxCode { get; set; }
+
     /// <summary>Goods amount given to a new row (usually what the invoice lines have not yet covered).</summary>
     [Parameter] public decimal? DefaultGoodsAmount { get; set; }
 
@@ -99,6 +102,7 @@
             Direction = Direction,
             GoodsAmount = DefaultGoodsAmount is > 0m ? DefaultGoodsAmount : null,
             InvoiceDate = DefaultInvoiceDate,
+            PartnerTaxCode = DefaultTaxCode,
             FilingPeriodStart = DefaultFilingPeriodStart,
         });
         Changed();
