@@ -22,6 +22,14 @@ public static class EInvoicePosting
     /// <summary>Such invoices are entered by hand for now (D10, D12).</summary>
     public static bool CanGenerate(EInvoiceIssues issues) => (issues & Blocking) == 0;
 
+    /// <summary>A replacement can be generated like any invoice once what it replaces has been dealt with (ADR-061).</summary>
+    public static bool CanGenerate(EInvoice invoice, bool asReplacement) => CanGenerate(
+        asReplacement && invoice.Relation == EInvoiceRelation.Replacement ? invoice.Issues & ~EInvoiceIssues.RelatedInvoice : invoice.Issues);
+
+    /// <summary>An adjustment or replacement with nothing else wrong is handled by the correction screen (ADR-061).</summary>
+    public static bool CanCorrect(EInvoiceRelation relation, EInvoiceIssues issues) =>
+        relation != EInvoiceRelation.None && CanGenerate(issues & ~EInvoiceIssues.RelatedInvoice);
+
     public static IReadOnlyList<EInvoicePostingLine> Lines(IReadOnlyList<EInvoiceLine> lines, IReadOnlyList<EInvoiceTax> taxes, decimal totalBeforeTax)
     {
         var ordered = lines.OrderBy(l => l.LineNo).ToList();

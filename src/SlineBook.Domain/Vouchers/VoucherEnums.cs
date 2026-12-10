@@ -70,6 +70,9 @@ public enum AdjustmentKind
 
     /// <summary>Giảm giá.</summary>
     Allowance = 3,
+
+    /// <summary>Hóa đơn gốc lập sai: ghi giảm thẳng tài khoản của hóa đơn gốc.</summary>
+    Correction = 4,
 }
 
 public enum VoucherStatus

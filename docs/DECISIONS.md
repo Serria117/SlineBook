@@ -316,3 +316,11 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Tài khoản thường dùng: tài khoản xuất hiện ở nhiều dòng ghi nhớ nhất của đối tượng, chưa có thì lấy tài khoản chọn lần trước.
 - Mặt hàng không có tài khoản riêng lấy tài khoản theo loại mặt hàng của chế độ (cùng quy tắc với `SuggestItemAccountsQuery`).
 - Gợi ý theo tên gần giống và tài khoản thường dùng có nhãn trên màn hình duyệt và không được tính là khớp chắc khi lập hàng loạt.
+
+## ADR-061 · Hóa đơn thay thế và điều chỉnh (2026-12-10)
+- Chủ dự án duyệt. Hóa đơn gốc tìm theo MST, ký hiệu, số (hộp thư, rồi dòng thuế trên chứng từ), không thấy thì người dùng chọn.
+- **Điều chỉnh:** phần giảm là chứng từ GM/GB gắn chứng từ gốc đã ghi sổ; phần tăng là chứng từ mua/bán riêng; không đổi tiền thì chỉ liên kết. Hóa đơn vừa giảm vừa tăng sinh cả hai, khi ghi sổ phần giảm gạch vào gốc trước, phần còn lại gạch với chứng từ tăng.
+- **Thay thế:** chứng từ gốc chưa khóa, chưa thanh toán, chưa gạch, chưa điều chỉnh thì thay bằng chứng từ nháp mới (đã ghi sổ phải xác nhận; bỏ ghi sổ, lập mới, rồi xóa cũ). Còn lại chỉ ghi chênh lệch theo từng thuế suất so với dòng thuế của chứng từ gốc.
+- Thêm lý do `AdjustmentKind.Correction` (hóa đơn gốc lập sai): ghi giảm thẳng tài khoản của chứng từ gốc; kỳ kê khai mặc định là kỳ của hóa đơn gốc, lý do khác là kỳ của ngày hạch toán. Căn cứ kỳ kê khai do chủ dự án chốt, chưa đối chiếu văn bản gốc.
+- Bên mua đổi được tài khoản từng dòng (632 khi hàng đã bán), có nhắc khi gốc là tài khoản tồn kho. Bên bán được nhắc kiểm tra ngày hạch toán khi giảm trừ cho hàng bán năm trước.
+- Không lập hàng loạt cho các hóa đơn này.

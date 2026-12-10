@@ -18,6 +18,7 @@ public static class InvoiceTexts
     public const string ReasonDiscount = "Chiết khấu thương mại";
     public const string ReasonReturn = "Hàng bán / hàng mua bị trả lại";
     public const string ReasonAllowance = "Giảm giá";
+    public const string ReasonCorrection = "Hóa đơn gốc lập sai";
     public const string PickOriginal = "Chọn hóa đơn gốc đã ghi sổ.";
     public const string PurchaseReturnAccount = "TK có (để trống = TK của hóa đơn gốc)";
     public const string SalesReturnAccount = "TK nợ (để trống = TK giảm trừ doanh thu)";

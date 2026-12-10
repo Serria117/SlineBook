@@ -119,6 +119,10 @@
                                 {
                                     <button type="button" class="sb-btn sb-btn-primary" disabled="@(!_canImport || _busy)" @onclick="() => _reviewId = context.Id">@EInvoicePageTexts.MakeVoucher</button>
                                 }
+                                else if (EInvoicePosting.CanCorrect(context.Relation, context.Issues))
+                                {
+                                    <button type="button" class="sb-btn sb-btn-primary" disabled="@(!_canImport || _busy)" @onclick="() => _correctId = context.Id">@EInvoicePageTexts.Handle</button>
+                                }
                             }
                         </div>
                     </Template>
@@ -128,7 +132,8 @@
     }
 </div>
 
-<EInvoiceVoucherDialog InvoiceId="_reviewId" OnClose="CloseReviewAsync" />
+<EInvoiceVoucherDialog InvoiceId="_reviewId" OnClose="CloseReviewAsync" AsReplacement="_asReplacement" ReplacedVouchers="_replaced" />
+<EInvoiceCorrectionDialog InvoiceId="_correctId" OnClose="CloseReviewAsync" OnSwap="SwapAsync" />
 
 <SbDialog IsOpen="_batchOpen" IsOpenChanged="v => { if (!v) CloseBatch(); }" Width="760px" Title="@EInvoicePageTexts.Batch">
     <ChildContent>
@@ -273,6 +278,9 @@
     private EInvoiceListItem? _selected;
     private EInvoiceDto? _detail;
     private Guid? _reviewId;
+    private Guid? _correctId;
+    private bool _asReplacement;
+    private IReadOnlyList<Guid>? _replaced;
     private string? _search;
     private DateOnly? _from;
     private DateOnly? _to;
@@ -445,9 +453,21 @@
         await LoadAsync();
     }
 
+    private Task SwapAsync((Guid InvoiceId, IReadOnlyList<Guid> VoucherIds) swap)
+    {
+        _correctId = null;
+        _asReplacement = true;
+        _replaced = swap.VoucherIds;
+        _reviewId = swap.InvoiceId;
+        return Task.CompletedTask;
+    }
+
     private Task CloseReviewAsync()
     {
         _reviewId = null;
+        _correctId = null;
+        _asReplacement = false;
+        _replaced = null;
         return LoadAsync();
     }
 

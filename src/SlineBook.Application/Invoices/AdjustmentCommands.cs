@@ -92,6 +92,35 @@ public sealed class SaveAdjustmentHandler(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var saved = await SaveInTransactionAsync(db, command, cancellationToken);
+            if (saved.IsFailure)
+            {
+                return saved.Error!;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success(new SavedVoucher(saved.Value.Id, saved.Value.Number, saved.Value.RowVersion));
+        }
+        catch (DomainException ex)
+        {
+            return new Error(ex.Code, ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new Error("concurrency", AppMessages.ConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
+        {
+            return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
+        }
+    }
+
+    /// <summary>Saves inside the caller's transaction. The caller has checked permissions and the input.</summary>
+    internal async Task<Result<Voucher>> SaveInTransactionAsync(
+        IDatasetDbContext db, SaveAdjustmentCommand command, CancellationToken cancellationToken)
+    {
+            var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+            var isPurchase = command.Type == VoucherType.PurchaseAdjustment;
             var originalType = isPurchase ? VoucherType.PurchaseInvoice : VoucherType.SalesInvoice;
             var original = await db.Vouchers.AsNoTracking().Include(v => v.Lines)
                 .SingleOrDefaultAsync(v => v.Id == command.OriginalInvoiceId && v.Type == originalType, cancellationToken);
@@ -121,7 +150,8 @@ public sealed class SaveAdjustmentHandler(
             var originalLine = original.Lines.Where(l => l.Kind == VoucherLineKind.Main).OrderBy(l => l.LineNo).First();
             var originalAccount = isPurchase ? originalLine.DebitAccountId : originalLine.CreditAccountId;
             Guid fallback = originalAccount;
-            if (!isPurchase && command.Lines.Any(l => l.AccountId is null))
+            // A correction of a wrong invoice goes straight back to the account the sale used (ADR-061).
+            if (!isPurchase && command.Kind != AdjustmentKind.Correction && command.Lines.Any(l => l.AccountId is null))
             {
                 var role = command.Kind switch
                 {
@@ -190,21 +220,7 @@ public sealed class SaveAdjustmentHandler(
 
             staged.Value.LinkOriginal(original.Id, command.Kind);
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return Result.Success(new SavedVoucher(staged.Value.Id, staged.Value.Number, staged.Value.RowVersion));
-        }
-        catch (DomainException ex)
-        {
-            return new Error(ex.Code, ex.Message);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return new Error("concurrency", AppMessages.ConcurrencyConflict);
-        }
-        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
-        {
-            return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
-        }
+            return Result.Success(staged.Value);
     }
 
     private static async Task<IReadOnlyList<VatLineInput>> PrepareVatLinesAsync(IDatasetDbContext db, SaveAdjustmentCommand command, Guid? partnerId, CancellationToken cancellationToken)

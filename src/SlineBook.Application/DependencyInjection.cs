@@ -153,6 +153,9 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SaveItemCommand, Result<ItemDto>>, SaveItemHandler>();
         services.AddTransient<ICommandHandler<DeleteItemCommand, Result>, DeleteItemHandler>();
         services.AddTransient<IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>>, SuggestItemAccountsHandler>();
+        services.AddTransient<IQueryHandler<GetEInvoiceCorrectionQuery, Result<EInvoiceCorrection>>, GetEInvoiceCorrectionHandler>();
+        services.AddTransient<ICommandHandler<CreateEInvoiceCorrectionCommand, Result<CreatedEInvoiceVouchers>>, CreateEInvoiceCorrectionHandler>();
+        services.AddTransient<ICommandHandler<ReplaceEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>, ReplaceEInvoiceVouchersHandler>();
         services.AddTransient<IQueryHandler<ListOpeningStockQuery, Result<OpeningStockList>>, ListOpeningStockHandler>();
         services.AddTransient<ICommandHandler<SaveOpeningStockCommand, Result>, SaveOpeningStockHandler>();
         services.AddTransient<ICommandHandler<DeleteOpeningStockCommand, Result>, DeleteOpeningStockHandler>();

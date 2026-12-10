@@ -36,7 +36,8 @@ public sealed record CreateEInvoiceVouchersCommand(
     EInvoiceCollapseChoice? Collapse,
     IReadOnlyList<EInvoiceLineChoice> Lines,
     bool RememberAsRetail = false,
-    bool UnassignedIsService = false);
+    bool UnassignedIsService = false,
+    bool AsReplacement = false);
 
 public sealed record CreatedEInvoiceVouchers(IReadOnlyList<string> Numbers);
 
@@ -81,7 +82,7 @@ public sealed class CreateEInvoiceVouchersHandler(
                 return new Error("einvoice.not_found", EInvoiceTexts.NotFound);
             }
 
-            if (!EInvoicePosting.CanGenerate(invoice.Issues))
+            if (!EInvoicePosting.CanGenerate(invoice, command.AsReplacement))
             {
                 return new Error("einvoice.manual_only", EInvoiceTexts.ManualOnly);
             }

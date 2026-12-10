@@ -1,0 +1,381 @@
+@* What an adjustment or replacement invoice does to the books, shown before any voucher is made (ADR-061). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
+@using SlineBook.Application.Opening
+@using SlineBook.Domain.EInvoices
+@using SlineBook.Domain.Vouchers
+@inject IQueryHandler<GetEInvoiceCorrectionQuery, Result<EInvoiceCorrection>> Get
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject ICommandHandler<CreateEInvoiceCorrectionCommand, Result<CreatedEInvoiceVouchers>> Create
+@inject ToastService Toasts
+
+<SbDialog IsOpen="@(InvoiceId is not null)" IsOpenChanged="OnOpenChangedAsync" Width="1080px" Dismissible="false" Title="@Heading">
+    <ChildContent>
+        @if (_loadError is not null)
+        {
+            <div class="sb-error">@_loadError</div>
+        }
+        else if (_data is { } d)
+        {
+            <div class="sb-review-head">
+                <b>@d.Invoice.PartyName</b>
+                <span class="sb-muted">@SbFormat.Date(d.Invoice.InvoiceDate)</span>
+                @if (d.RelatedInvoiceNo is not null)
+                {
+                    <span class="sb-muted">@string.Format(d.IsReplacement ? EInvoicePageTexts.Replaces : EInvoicePageTexts.Adjusts, d.RelatedSeries, d.RelatedInvoiceNo)</span>
+                }
+                <span class="sb-review-total">@EInvoicePageTexts.Total @SbFormat.Number(d.Invoice.TotalAmount, 2)</span>
+            </div>
+
+            <div class="sb-form-grid sb-form-grid-3">
+                <div>
+                    <SbFormField Label="@EInvoicePageTexts.OriginalVoucher">
+                        <select class="sb-input" value="@d.OriginalId" @onchange="e => ChooseAsync((string?)e.Value)">
+                            <option value="">@EInvoicePageTexts.PickVoucher</option>
+                            @foreach (var option in d.Candidates)
+                            {
+                                <option value="@option.Id">@OptionText(option)</option>
+                            }
+                        </select>
+                    </SbFormField>
+                </div>
+                @if (Posts)
+                {
+                    <div>
+                        <SbFormField Label="@EInvoicePageTexts.PostingDate">
+                            <SbDateInput Value="_postingDate" ValueChanged="v => _postingDate = v" />
+                        </SbFormField>
+                    </div>
+                    <div>
+                        <SbFormField Label="@EInvoicePageTexts.FilingPeriod">
+                            <select class="sb-input" @bind="_useOriginalPeriod">
+                                @if (d.OriginalPeriod is { } start)
+                                {
+                                    <option value="@true">@string.Format(EInvoicePageTexts.OriginalPeriodFrom, SbFormat.Date(start))</option>
+                                }
+                                <option value="@false">@EInvoicePageTexts.CurrentPeriod</option>
+                            </select>
+                        </SbFormField>
+                    </div>
+                    @if (d.Decrease.Lines.Count > 0 && !d.IsReplacement)
+                    {
+                        <div>
+                            <SbFormField Label="@EInvoicePageTexts.Reason">
+                                <select class="sb-input" value="@_reason" @onchange="e => OnReason(Enum.Parse<AdjustmentKind>((string)e.Value!))">
+                                    <option value="@AdjustmentKind.Correction">@InvoiceTexts.ReasonCorrection</option>
+                                    <option value="@AdjustmentKind.Discount">@InvoiceTexts.ReasonDiscount</option>
+                                    <option value="@AdjustmentKind.Return">@InvoiceTexts.ReasonReturn</option>
+                                    <option value="@AdjustmentKind.Allowance">@InvoiceTexts.ReasonAllowance</option>
+                                </select>
+                            </SbFormField>
+                        </div>
+                    }
+                }
+            </div>
+
+            @if (d.Mode == EInvoiceCorrectionMode.PickOriginal)
+            {
+                <p>@EInvoicePageTexts.OriginalNotFound</p>
+            }
+            else if (d.Mode == EInvoiceCorrectionMode.LinkOnly)
+            {
+                <p>@EInvoicePageTexts.LinkOnlyHint</p>
+            }
+            else if (d.Mode == EInvoiceCorrectionMode.Replace)
+            {
+                <p>@string.Format(EInvoicePageTexts.SwapHint, ReplacedNumbers)</p>
+                @if (AnyPosted)
+                {
+                    <label class="sb-check">
+                        <input type="checkbox" @bind="_confirmed" /> @string.Format(EInvoicePageTexts.SwapConfirm, ReplacedNumbers)
+                    </label>
+                }
+            }
+            else
+            {
+                if (d.Mode == EInvoiceCorrectionMode.Difference)
+                {
+                    <p>@EInvoicePageTexts.DifferenceHint</p>
+                }
+                if (!_saleSide)
+                {
+                    <label class="sb-check"><input type="checkbox" @bind="_deductible" /> @EInvoicePageTexts.Deductible</label>
+                }
+                <div class="sb-table-wrap">
+                    <table class="sb-table sb-review-lines">
+                        <thead>
+                            <tr>
+                                <th style="width:110px">@EInvoicePageTexts.Change</th>
+                                <th>@EInvoicePageTexts.ItemName</th>
+                                <th class="sb-num" style="width:130px">@EInvoicePageTexts.Amount</th>
+                                <th style="width:80px">@EInvoicePageTexts.Rate</th>
+                                <th style="width:320px">@EInvoicePageTexts.Account</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                <tr>
+                                    <td><span class="sb-badge @(row.IsDecrease ? "sb-badge-warning" : "sb-badge-success")">@(row.IsDecrease ? EInvoicePageTexts.Down : EInvoicePageTexts.Up)</span></td>
+                                    <td>@row.Name</td>
+                                    <td class="sb-num">@SbFormat.Number(row.Amount, 0)</td>
+                                    <td>@row.Rate</td>
+                                    <td><SbComboBox Items="_accountOptions" @bind-Value="row.AccountText" AllowCreate="false" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="sb-muted">
+                    @if (d.Decrease.Lines.Count > 0)
+                    {
+                        <span>@string.Format(EInvoicePageTexts.DownTotal, SbFormat.Number(d.Decrease.Goods, 0), SbFormat.Number(d.Decrease.Tax, 0))</span><br />
+                    }
+                    @if (d.Increase.Lines.Count > 0)
+                    {
+                        <span>@string.Format(EInvoicePageTexts.UpTotal, SbFormat.Number(d.Increase.Goods, 0), SbFormat.Number(d.Increase.Tax, 0))</span>
+                    }
+                </p>
+                @if (NeedsPosting)
+                {
+                    <div class="sb-error">@EInvoicePageTexts.PostOriginalFirst</div>
+                }
+                @if (d.OriginalIsStock && d.Decrease.Lines.Count > 0)
+                {
+                    <p>@EInvoicePageTexts.StockReminder</p>
+                }
+                @if (_saleSide && d.PriorPeriod && d.Decrease.Lines.Count > 0 && _reason != AdjustmentKind.Correction)
+                {
+                    <p>@EInvoicePageTexts.PriorPeriodReminder</p>
+                }
+            }
+
+            @if (_error is not null)
+            {
+                <div class="sb-error">@_error</div>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" disabled="@_busy" @onclick="() => OnClose.InvokeAsync()">@UiText.Close</button>
+        @if (_data is { } data)
+        {
+            @if (data.Mode == EInvoiceCorrectionMode.PickOriginal && data.IsReplacement)
+            {
+                <button type="button" class="sb-btn" @onclick="() => OnSwap.InvokeAsync((data.Invoice.Id, data.ReplaceIds))">@EInvoicePageTexts.MakeAsNormal</button>
+            }
+            @if (data.Mode == EInvoiceCorrectionMode.Replace)
+            {
+                <button type="button" class="sb-btn sb-btn-primary" disabled="@(AnyPosted && !_confirmed)"
+                        @onclick="() => OnSwap.InvokeAsync((data.Invoice.Id, data.ReplaceIds))">@EInvoicePageTexts.Continue</button>
+            }
+            @if (Posts || data.Mode == EInvoiceCorrectionMode.LinkOnly)
+            {
+                <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || NeedsPosting)" @onclick="CreateAsync">
+                    @(data.Mode == EInvoiceCorrectionMode.LinkOnly ? EInvoicePageTexts.Link : EInvoicePageTexts.CreateDrafts)
+                </button>
+            }
+        }
+    </Footer>
+</SbDialog>
+
+@code {
+    private sealed class Row
+    {
+        public bool IsDecrease { get; init; }
+
+        public int LineNo { get; init; }
+
+        public string Name { get; init; } = string.Empty;
+
+        public decimal Amount { get; init; }
+
+        public string Rate { get; init; } = string.Empty;
+
+        public string AccountText { get; set; } = string.Empty;
+    }
+
+    private EInvoiceCorrection? _data;
+    private Guid? _loadedId;
+    private OpeningOptions? _options;
+    private IReadOnlyList<SbComboOption> _accountOptions = [];
+    private Dictionary<string, Guid> _accountIds = [];
+    private Dictionary<Guid, string> _accountTexts = [];
+    private List<Row> _rows = [];
+    private AdjustmentKind _reason = AdjustmentKind.Correction;
+    private DateOnly? _postingDate;
+    private bool _useOriginalPeriod = true;
+    private bool _deductible = true;
+    private bool _confirmed;
+    private bool _saleSide;
+    private bool _busy;
+    private string? _error;
+    private string? _loadError;
+
+    [Parameter] public Guid? InvoiceId { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>The replacement goes on to the ordinary review, which swaps the listed vouchers for new ones.</summary>
+    [Parameter] public EventCallback<(Guid InvoiceId, IReadOnlyList<Guid> VoucherIds)> OnSwap { get; set; }
+
+    private string Heading => _data is null
+        ? EInvoicePageTexts.CorrectionTitle
+        : string.Format(_data.IsReplacement ? EInvoicePageTexts.ReplacementHeading : EInvoicePageTexts.AdjustmentHeading, _data.Invoice.Series, _data.Invoice.InvoiceNo);
+
+    private bool Posts => _data?.Mode is EInvoiceCorrectionMode.Post or EInvoiceCorrectionMode.Difference;
+
+    private bool NeedsPosting => Posts && _data!.Decrease.Lines.Count > 0
+        && _data.Candidates.Any(c => c.Id == _data.OriginalId && !c.IsPosted);
+
+    private bool AnyPosted => _data is not null && _data.Candidates.Any(c => _data.ReplaceIds.Contains(c.Id) && c.IsPosted);
+
+    private string ReplacedNumbers => string.Join(", ", _data!.Candidates.Where(c => _data.ReplaceIds.Contains(c.Id)).Select(c => c.Number));
+
+    private static string OptionText(EInvoiceOriginalVoucher v) => string.Format(
+        EInvoicePageTexts.VoucherOption, v.Number, SbFormat.Date(v.PostingDate), v.InvoiceNo ?? "—", SbFormat.Number(v.Total, 0),
+        v.IsPosted ? EInvoicePageTexts.PostedMark : EInvoicePageTexts.DraftMark, v.IsMatched ? EInvoicePageTexts.MatchedMark : string.Empty);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (InvoiceId == _loadedId)
+        {
+            return;
+        }
+
+        _loadedId = InvoiceId;
+        _data = null;
+        _error = null;
+        _loadError = null;
+        if (InvoiceId is { } id)
+        {
+            var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+            if (options.IsFailure)
+            {
+                _loadError = options.Error!.Message;
+                return;
+            }
+
+            _options = options.Value;
+            await LoadAsync(id, null);
+        }
+    }
+
+    private Task ChooseAsync(string? value) =>
+        InvoiceId is { } id ? LoadAsync(id, Guid.TryParse(value, out var voucher) ? voucher : null) : Task.CompletedTask;
+
+    private async Task LoadAsync(Guid invoiceId, Guid? originalId)
+    {
+        var result = await Get.HandleAsync(new GetEInvoiceCorrectionQuery(invoiceId, originalId));
+        if (result.IsFailure)
+        {
+            _data = null;
+            _loadError = result.Error!.Message;
+            return;
+        }
+
+        var d = result.Value;
+        _data = d;
+        _saleSide = d.Invoice.Direction == EInvoiceDirection.Sale;
+        _reason = AdjustmentKind.Correction;
+        _postingDate = d.PostingDate;
+        _useOriginalPeriod = d.OriginalPeriod is not null;
+        _deductible = d.IsDeductible;
+        _confirmed = false;
+        _error = null;
+        ChooseAccounts();
+        _rows = d.Decrease.Lines.Select(l => RowOf(d.Decrease, l, true))
+            .Concat(d.Increase.Lines.Select(l => RowOf(d.Increase, l, false)))
+            .ToList();
+    }
+
+    private Row RowOf(EInvoiceCorrectionPart part, EInvoiceSignedLine line, bool decrease) => new()
+    {
+        IsDecrease = decrease,
+        LineNo = line.LineNo,
+        Name = line.Name,
+        Amount = line.Amount,
+        Rate = line.VatRateText ?? string.Empty,
+        AccountText = _data?.OriginalAccountId is { } account ? _accountTexts.GetValueOrDefault(account) ?? string.Empty : string.Empty,
+    };
+
+    /// <summary>A purchase may also give back from 632 (goods already sold); a sale uses revenue or deduction accounts.</summary>
+    private void ChooseAccounts()
+    {
+        bool Allowed(OpeningAccountOption a) => _saleSide
+            ? a.Number.StartsWith("511", StringComparison.Ordinal) || a.Number.StartsWith("521", StringComparison.Ordinal)
+            : PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
+                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
+                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false)
+                || a.Number.StartsWith("632", StringComparison.Ordinal);
+
+        var accounts = (_options!.AllAccounts ?? _options.Accounts).Where(Allowed).ToList();
+        _accountOptions = SbComboOptions.FromAccounts(_options, Allowed);
+        _accountIds = accounts.ToDictionary(a => $"{a.Number} – {a.Name}", a => a.Id);
+        _accountTexts = accounts.ToDictionary(a => a.Id, a => $"{a.Number} – {a.Name}");
+    }
+
+    private void OnReason(AdjustmentKind reason)
+    {
+        _reason = reason;
+        _useOriginalPeriod = reason == AdjustmentKind.Correction && _data?.OriginalPeriod is not null;
+        if (!_saleSide)
+        {
+            return;
+        }
+
+        // Left empty, a sale's reduction goes to the deduction account of its reason.
+        foreach (var row in _rows.Where(r => r.IsDecrease))
+        {
+            row.AccountText = reason == AdjustmentKind.Correction && _data?.OriginalAccountId is { } account
+                ? _accountTexts.GetValueOrDefault(account) ?? string.Empty
+                : string.Empty;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_data is not { OriginalId: { } originalId } d || _postingDate is not { } date)
+        {
+            return;
+        }
+
+        var accounts = new List<EInvoiceCorrectionAccount>();
+        foreach (var row in Posts ? _rows : [])
+        {
+            Guid? account = _accountIds.TryGetValue(row.AccountText, out var picked) ? picked : null;
+            if (account is null && !(_saleSide && row.IsDecrease && _reason != AdjustmentKind.Correction))
+            {
+                _error = EInvoicePageTexts.AccountMissing;
+                Toasts.Show(_error, ToastKind.Warning);
+                return;
+            }
+
+            accounts.Add(new EInvoiceCorrectionAccount(row.IsDecrease, row.LineNo, account));
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Create.HandleAsync(new CreateEInvoiceCorrectionCommand(
+                d.Invoice.Id, originalId, _reason, date, _useOriginalPeriod, _deductible, accounts));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                Toasts.Show(_error, ToastKind.Warning);
+                return;
+            }
+
+            var done = d.Mode == EInvoiceCorrectionMode.LinkOnly ? EInvoicePageTexts.LinkedTo : EInvoicePageTexts.Created;
+            Toasts.Show(string.Format(done, string.Join(", ", result.Value.Numbers)), ToastKind.Success);
+            await OnClose.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : OnClose.InvokeAsync();
+}

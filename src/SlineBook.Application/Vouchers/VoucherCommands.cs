@@ -313,13 +313,10 @@ public sealed class PostVoucherHandler(
             db.VoucherHistories.Add(new VoucherHistory(voucher.Id, clock.Now, session.User?.UserName, VoucherTexts.ActionPosted));
             if (original is not null)
             {
-                var originalEntries = await db.LedgerEntries.AsNoTracking().Where(e => e.VoucherId == original.Id).ToListAsync(cancellationToken);
-                var originalIds = originalEntries.Select(e => e.Id).ToList();
-                var settled = await db.Settlements.AsNoTracking()
-                    .Where(x => originalIds.Contains(x.IncreaseEntryId))
-                    .GroupBy(x => x.IncreaseEntryId)
-                    .Select(g => new { g.Key, Sum = g.Sum(x => x.Amount) })
-                    .ToDictionaryAsync(x => x.Key, x => x.Sum, cancellationToken);
+                // The original first; what it no longer owes goes against the increase made by the same correcting invoice.
+                var targets = (await CorrectionSiblings.OfAsync(db, voucher, cancellationToken)).Prepend(original.Id).ToList();
+                var originalEntries = await db.LedgerEntries.AsNoTracking().Where(e => targets.Contains(e.VoucherId)).ToListAsync(cancellationToken);
+                var settled = await CorrectionSiblings.SettledAsync(db, originalEntries, cancellationToken);
                 db.Settlements.AddRange(InvoicePayments.SettleAdjustment(voucher, entries, originalEntries, settled));
             }
 
@@ -333,6 +330,19 @@ public sealed class PostVoucherHandler(
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            if (InvoicePayments.IsInvoice(voucher))
+            {
+                // The reduction of the same correcting invoice may have been posted first.
+                var reductions = await CorrectionSiblings.OfAsync(db, voucher, cancellationToken);
+                foreach (var reduction in await db.Vouchers.AsNoTracking().Where(x => reductions.Contains(x.Id)).ToListAsync(cancellationToken))
+                {
+                    var reductionEntries = await db.LedgerEntries.AsNoTracking().Where(e => e.VoucherId == reduction.Id).ToListAsync(cancellationToken);
+                    var settled = await CorrectionSiblings.SettledAsync(db, [.. entries, .. reductionEntries], cancellationToken);
+                    db.Settlements.AddRange(InvoicePayments.SettleAdjustment(reduction, reductionEntries, entries, settled));
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+            }
+
             var applied = await StockPosting.ApplyAsync(db, resolver, voucher, clock.Now, cancellationToken);
             if (applied.IsFailure)
             {
@@ -350,6 +360,47 @@ public sealed class PostVoucherHandler(
         {
             return new Error("concurrency", AppMessages.ConcurrencyConflict);
         }
+    }
+}
+
+/// <summary>
+/// The other vouchers made from the same correcting invoice (ADR-061): for a reduction the posted increase, for an
+/// increase the posted reduction.
+/// </summary>
+internal static class CorrectionSiblings
+{
+    public static async Task<List<Guid>> OfAsync(IDatasetDbContext db, Voucher voucher, CancellationToken cancellationToken)
+    {
+        var invoices = db.EInvoiceVouchers.Where(l => l.VoucherId == voucher.Id).Select(l => l.EInvoiceId);
+        var others = db.EInvoiceVouchers.Where(l => l.VoucherId != voucher.Id && invoices.Contains(l.EInvoiceId)).Select(l => l.VoucherId);
+        var wanted = voucher.Type switch
+        {
+            VoucherType.PurchaseAdjustment => VoucherType.PurchaseInvoice,
+            VoucherType.SalesAdjustment => VoucherType.SalesInvoice,
+            VoucherType.PurchaseInvoice => VoucherType.PurchaseAdjustment,
+            VoucherType.SalesInvoice => VoucherType.SalesAdjustment,
+            _ => voucher.Type,
+        };
+        return wanted == voucher.Type
+            ? []
+            : await db.Vouchers.AsNoTracking()
+                .Where(x => others.Contains(x.Id) && x.Type == wanted && x.Status == VoucherStatus.Posted)
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>How much of each entry is already settled, on either side.</summary>
+    public static async Task<Dictionary<Guid, decimal>> SettledAsync(
+        IDatasetDbContext db, IReadOnlyList<LedgerEntry> entries, CancellationToken cancellationToken)
+    {
+        var ids = entries.Select(e => e.Id).ToList();
+        var rows = await db.Settlements.AsNoTracking()
+            .Where(x => ids.Contains(x.IncreaseEntryId) || ids.Contains(x.DecreaseEntryId))
+            .Select(x => new { x.IncreaseEntryId, x.DecreaseEntryId, x.Amount })
+            .ToListAsync(cancellationToken);
+        return rows.SelectMany(x => new[] { (Id: x.IncreaseEntryId, x.Amount), (Id: x.DecreaseEntryId, x.Amount) })
+            .GroupBy(x => x.Id)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
     }
 }
 
@@ -429,6 +480,16 @@ public sealed class UnpostVoucherHandler(
             var ownAdjustments = await db.Settlements
                 .Where(x => x.Kind == SettlementKind.Adjustment && entryIds.Contains(x.DecreaseEntryId))
                 .ToListAsync(cancellationToken);
+            // So is what the reduction of the same correcting invoice settled against this increase.
+            var siblings = InvoicePayments.IsInvoice(voucher) ? await CorrectionSiblings.OfAsync(db, voucher, cancellationToken) : [];
+            if (siblings.Count > 0)
+            {
+                var siblingEntries = await db.LedgerEntries.Where(e => siblings.Contains(e.VoucherId)).Select(e => e.Id).ToListAsync(cancellationToken);
+                ownAdjustments.AddRange(await db.Settlements
+                    .Where(x => x.Kind == SettlementKind.Adjustment && entryIds.Contains(x.IncreaseEntryId) && siblingEntries.Contains(x.DecreaseEntryId))
+                    .ToListAsync(cancellationToken));
+            }
+
             db.Settlements.RemoveRange(ownAdjustments);
             var ownIds = ownAdjustments.Select(x => x.Id).ToList();
             if (await db.Settlements.AnyAsync(x => (entryIds.Contains(x.IncreaseEntryId) || entryIds.Contains(x.DecreaseEntryId)) && !ownIds.Contains(x.Id), cancellationToken))

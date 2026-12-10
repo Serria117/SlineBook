@@ -467,7 +467,13 @@ internal static class EInvoiceTexts
     public const string OtherCompany = "Cả người mua và người bán đều không phải đơn vị này.";
     public const string ImportedElsewhere = "Có hóa đơn vừa được nhập ở nơi khác. Hãy nạp lại.";
     public const string NotFound = "Hóa đơn không còn trong hộp thư.";
-    public const string ManualOnly = "Hóa đơn này (thay thế, điều chỉnh, ngoại tệ, có phí, lệch tổng hoặc thuế suất lạ) hiện phải nhập tay.";
+    public const string OriginalRequired = "Hãy chọn chứng từ của hóa đơn gốc.";
+    public const string DifferenceLine = "Chênh lệch theo hóa đơn thay thế số {0}, thuế suất {1}";
+    public const string ReplacementDescription = "Hóa đơn {0} thay thế hóa đơn {1}";
+    public const string AdjustmentDescription = "Hóa đơn {0} điều chỉnh hóa đơn {1}";
+    public const string OldLeftUnposted = "Chứng từ cũ đã bỏ ghi sổ và vẫn còn ở trạng thái nháp.";
+    public const string OldNotDeleted = "Đã lập chứng từ mới {0} nhưng chưa xóa được chứng từ cũ: {1}";
+    public const string ManualOnly = "Không lập được theo cách này: hóa đơn điều chỉnh, thay thế dùng nút Xử lý; hóa đơn ngoại tệ, có phí, lệch tổng hoặc thuế suất lạ phải nhập tay.";
     public const string AlreadyLinked = "Hóa đơn đã gắn với chứng từ. Hãy xóa chứng từ nháp trước.";
     public const string NothingToLink = "Không tìm thấy chứng từ nhập tay nào của hóa đơn này.";
     public const string PartnerExists = "Đã có đối tượng mang mã số thuế này. Hãy chọn đối tượng đó.";

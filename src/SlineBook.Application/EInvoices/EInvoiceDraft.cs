@@ -68,7 +68,7 @@ public sealed record EInvoiceDraft(
     bool UnassignedIsService = false);
 
 /// <summary><see cref="PartnerId"/> is set when the user picks another partner than the one proposed.</summary>
-public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null);
+public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null, bool AsReplacement = false);
 
 public sealed class GetEInvoiceDraftHandler(
     IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock)
@@ -91,7 +91,7 @@ public sealed class GetEInvoiceDraftHandler(
             return new Error("einvoice.not_found", EInvoiceTexts.NotFound);
         }
 
-        if (!EInvoicePosting.CanGenerate(invoice.Issues))
+        if (!EInvoicePosting.CanGenerate(invoice, query.AsReplacement))
         {
             return new Error("einvoice.manual_only", EInvoiceTexts.ManualOnly);
         }

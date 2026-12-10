@@ -32,7 +32,7 @@ internal static class InvoicePayments
         var settlements = new List<Settlement>();
         foreach (var decrease in adjustmentEntries.Where(e => e.Side == decreaseSide && e.PartnerId is not null).OrderBy(e => e.Seq))
         {
-            var remaining = decrease.Amount;
+            var remaining = decrease.Amount - alreadySettled.GetValueOrDefault(decrease.Id);
             for (var i = 0; i < increases.Count && remaining > 0m; i++)
             {
                 var (increase, open) = increases[i];

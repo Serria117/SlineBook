@@ -12,6 +12,7 @@
 @inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListCatalog
 @inject ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>> Create
 @inject IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>> SuggestAccounts
+@inject ICommandHandler<ReplaceEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>> Swap
 @inject ToastService Toasts
 
 <SbDialog IsOpen="@(InvoiceId is not null)" IsOpenChanged="OnOpenChangedAsync" Width="1240px" Dismissible="false"
@@ -295,6 +296,12 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>The invoice is a replacement the correction screen sent on (ADR-061).</summary>
+    [Parameter] public bool AsReplacement { get; set; }
+
+    /// <summary>Vouchers of the replaced invoice, swapped for the new ones.</summary>
+    [Parameter] public IReadOnlyList<Guid>? ReplacedVouchers { get; set; }
+
     private bool IsSale => _draft?.Invoice.Direction == SlineBook.Domain.EInvoices.EInvoiceDirection.Sale;
 
     protected override async Task OnParametersSetAsync()
@@ -369,7 +376,7 @@
             return;
         }
 
-        var result = await GetDraft.HandleAsync(new GetEInvoiceDraftQuery(invoiceId, partnerId));
+        var result = await GetDraft.HandleAsync(new GetEInvoiceDraftQuery(invoiceId, partnerId, AsReplacement));
         if (result.IsFailure)
         {
             _loadError = result.Error!.Message;
@@ -558,7 +565,7 @@
         _busy = true;
         try
         {
-            var result = await Create.HandleAsync(new CreateEInvoiceVouchersCommand(
+            var command = new CreateEInvoiceVouchersCommand(
                 id,
                 _createPartner ? null : partnerId,
                 _createPartner ? new NewEInvoicePartner(_newName ?? string.Empty, _newTaxCode, _newAddress) : null,
@@ -568,7 +575,11 @@
                 collapse,
                 choices,
                 _retail,
-                _unassignedIsService));
+                _unassignedIsService,
+                AsReplacement);
+            var result = ReplacedVouchers is { Count: > 0 } old
+                ? await Swap.HandleAsync(new ReplaceEInvoiceVouchersCommand(command, old))
+                : await Create.HandleAsync(command);
             if (result.IsFailure)
             {
                 _error = result.Error!.Message;
