@@ -201,4 +201,69 @@ public static class UiText
 
     // Create company dialog redesign
     public const string CreateCompanySubtitle = "Khai báo pháp nhân mới để quản lý dữ liệu kế toán";
+
+    // Dataset backup, restore, and delete
+    public const string BackupDataset = "Sao lưu";
+    public const string RestoreDataset = "Phục hồi";
+    public const string DeleteDataset = "Xóa";
+    public const string InfoTitle = "Thông báo";
+    public const string BackingUpDataset = "Đang sao lưu dữ liệu…";
+    public const string BackupSuccess = "Đã sao lưu dữ liệu \"{0}\" thành công.\nTệp: {1}";
+    public const string BackupFileFilter = "Tệp sao lưu SlineBook (*.slinebak)|*.slinebak";
+    public const string BackupDialogTitle = "Chọn nơi lưu tệp sao lưu dữ liệu";
+
+    public const string RestoreDialogTitle = "Phục hồi dữ liệu";
+    public const string RestoreDialogSubtitle = "Khôi phục bộ dữ liệu kế toán từ tệp sao lưu (.slinebak)";
+    public const string RestoreTargetCompany = "Đơn vị đang chọn:";
+    public const string RestoreSelectFile = "Tệp sao lưu (.slinebak)";
+    public const string RestoreChooseFile = "Chọn tệp…";
+    public const string RestoreInspecting = "Đang kiểm tra tệp sao lưu…";
+    public const string RestoreBackupInfo = "Thông tin tệp sao lưu";
+    public const string RestoreOwnerCompany = "Doanh nghiệp chủ dữ liệu:";
+    public const string RestoreOwnerTaxCode = "MST chủ dữ liệu:";
+    public const string RestoreOriginalAlias = "Tên dữ liệu gốc:";
+    public const string RestoreRegime = "Chế độ kế toán:";
+    public const string RestoreBackupDate = "Thời điểm sao lưu:";
+    public const string RestoreModeTitle = "Hình thức phục hồi";
+    public const string RestoreModeNew = "Tạo bộ dữ liệu mới trong đơn vị";
+    public const string RestoreModeOverwrite = "Ghi đè vào bộ dữ liệu hiện có";
+    public const string RestoreNewAliasLabel = "Tên dữ liệu mới";
+    public const string RestoreOverwriteTargetLabel = "Chọn dữ liệu đích cần ghi đè";
+    public const string RestoreOverwriteWarning = "Cảnh báo: toàn bộ dữ liệu hiện tại trong bộ dữ liệu được chọn sẽ bị thay thế hoàn toàn bởi bản sao lưu.";
+    public const string RestoreConfirmOverwrite = "Bạn có chắc chắn muốn ghi đè dữ liệu \"{0}\" bằng bản sao lưu này? Dữ liệu hiện tại của \"{0}\" sẽ bị mất.";
+    public const string RestoreAction = "Phục hồi dữ liệu";
+    public const string RestoringDataset = "Đang phục hồi dữ liệu…";
+    public const string RestoreSuccess = "Đã phục hồi dữ liệu \"{0}\" thành công.";
+
+    public const string DeleteDialogTitle = "Xóa dữ liệu kế toán";
+    public const string DeleteDialogSubtitle = "Xóa vĩnh viễn cơ sở dữ liệu khỏi máy chủ";
+    public const string DeleteWarning = "Thao tác này sẽ xóa vĩnh viễn cơ sở dữ liệu PostgreSQL và không thể hoàn tác. Hãy chắc chắn bạn đã sao lưu trước khi xóa.";
+    public const string DeleteDatasetNameLabel = "Tên dữ liệu:";
+    public const string DeleteDatabaseNameLabel = "Cơ sở dữ liệu:";
+    public const string DeleteConfirmPromptFormat = "Nhập chính xác tên dữ liệu \"{0}\" để xác nhận xóa:";
+    public const string DeleteAction = "Xóa vĩnh viễn";
+    public const string DeletingDataset = "Đang xóa dữ liệu…";
+    public const string DeleteSuccess = "Đã xóa dữ liệu \"{0}\".";
+
+    // Batch backup ("Sao lưu tất cả")
+    public const string BackupAllDatasets = "Sao lưu tất cả";
+    public const string BackupAllTitle = "Sao lưu tất cả dữ liệu";
+    public const string BackupAllSubtitle = "Chọn các bộ dữ liệu cần sao lưu vào một thư mục";
+    public const string BackupAllSelectAll = "Chọn tất cả";
+    public const string BackupAllUnselectAll = "Bỏ chọn tất cả";
+    public const string BackupAllSelectedCountFormat = "Đã chọn {0}/{1} dữ liệu";
+    public const string BackupAllDestinationLabel = "Thư mục lưu tệp sao lưu";
+    public const string BackupAllChooseFolder = "Chọn thư mục…";
+    public const string BackupAllFolderPlaceholder = "Chưa chọn thư mục lưu…";
+    public const string BackupAllNoDatasets = "Chưa có bộ dữ liệu nào để sao lưu.";
+    public const string BackupAllStart = "Sao lưu đã chọn";
+    public const string BackupAllProgressFormat = "Đang sao lưu {0}/{1}: {2}…";
+    public const string BackupAllDoneSuccessFormat = "Đã sao lưu thành công {0}/{1} bộ dữ liệu.";
+    public const string BackupAllDonePartialFormat = "Hoàn tất: thành công {0}/{1}, lỗi {2} bộ dữ liệu.";
+    public const string BackupAllItemPending = "Chờ sao lưu";
+    public const string BackupAllItemRunning = "Đang sao lưu…";
+    public const string BackupAllItemSucceeded = "Thành công";
+    public const string BackupAllItemFailed = "Lỗi";
+    public const string BackupAllCancelled = "Đã hủy sao lưu.";
+    public const string Close = "Đóng";
 }

@@ -84,6 +84,33 @@ public sealed class Dataset : AuditableEntity
 
     public void Archive() => Status = DatasetStatus.Archived;
 
+    /// <summary>Updates metadata of an existing dataset when overwritten by a backup restore.</summary>
+    public void ApplyRestoredMetadata(
+        string regimeCode,
+        string regimeVersion,
+        DateOnly accountingStartDate,
+        int fiscalYearStartMonth,
+        Policies.BusinessSector sectors,
+        Policies.VatMethod vatMethod)
+    {
+        if (fiscalYearStartMonth is < 1 or > 12)
+        {
+            throw new DomainException("dataset.fiscal_month_invalid", "Fiscal year start month must be 1..12.");
+        }
+
+        RegimeCode = string.IsNullOrWhiteSpace(regimeCode)
+            ? throw new ArgumentException("Regime code required.", nameof(regimeCode))
+            : regimeCode;
+        RegimeVersion = string.IsNullOrWhiteSpace(regimeVersion)
+            ? throw new ArgumentException("Regime version required.", nameof(regimeVersion))
+            : regimeVersion;
+        AccountingStartDate = accountingStartDate;
+        FiscalYearStartMonth = fiscalYearStartMonth;
+        Sectors = sectors;
+        VatMethod = vatMethod;
+        Status = DatasetStatus.Ready;
+    }
+
     public static string AliasKeyOf(string alias) => NormalizeAlias(alias).ToUpperInvariant();
 
     public static string NormalizeAlias(string alias)

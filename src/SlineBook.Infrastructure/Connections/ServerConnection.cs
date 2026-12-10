@@ -2,6 +2,8 @@ using SlineBook.Application.Connections;
 
 namespace SlineBook.Infrastructure.Connections;
 
+internal sealed record PgConnectionParams(string Host, int Port, string Username, string Password, string SslMode);
+
 /// <summary>Holds the active server connection for this application session (singleton).</summary>
 public sealed class ServerConnection : IServerConnection
 {
@@ -45,5 +47,16 @@ public sealed class ServerConnection : IServerConnection
         }
 
         return NpgsqlConnectionStrings.Build(Profile, _password!, database);
+    }
+
+    internal PgConnectionParams GetConnectionParams()
+    {
+        if (Profile is null)
+        {
+            throw new InvalidOperationException("No server connection is configured.");
+        }
+
+        var sslMode = Profile.Ssl == SslRequirement.Require ? "require" : "prefer";
+        return new PgConnectionParams(Profile.Host, Profile.Port, Profile.Username, _password ?? string.Empty, sslMode);
     }
 }

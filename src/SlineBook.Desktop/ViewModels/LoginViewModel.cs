@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -87,6 +88,7 @@ public sealed partial class LoginViewModel(
     IQueryHandler<ListDatasetsQuery, Result<IReadOnlyList<CompanyDatasets>>> listDatasets,
     IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>> checkUpgrade,
     ICommandHandler<UpgradeDatasetCommand, Result> upgrade,
+    ICommandHandler<BackupDatasetCommand, Result<BackupDatasetResult>> backupDataset,
     IQueryHandler<OpenDatasetQuery, Result<DatasetSession>> openDataset,
     ICurrentSession session,
     IDialogService dialogs,
@@ -120,17 +122,26 @@ public sealed partial class LoginViewModel(
     private bool _rememberLogin;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(OpenCommand), nameof(AddCompanyCommand), nameof(AddDatasetCommand), nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(SignInCommand),
+        nameof(OpenCommand),
+        nameof(AddCompanyCommand),
+        nameof(AddDatasetCommand),
+        nameof(RefreshCommand),
+        nameof(RestoreDatasetCommand),
+        nameof(BackupDatasetCommand),
+        nameof(DeleteDatasetCommand),
+        nameof(BackupAllDatasetsCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSignedOut), nameof(Greeting), nameof(UserInitials))]
-    [NotifyCanExecuteChangedFor(nameof(AddCompanyCommand), nameof(AddDatasetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddCompanyCommand), nameof(AddDatasetCommand), nameof(RestoreDatasetCommand), nameof(BackupAllDatasetsCommand))]
     private SignedInUser? _user;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectionSummary), nameof(HasSelectedCompany))]
-    [NotifyCanExecuteChangedFor(nameof(AddDatasetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddDatasetCommand), nameof(RestoreDatasetCommand))]
     private CompanyItem? _selectedCompany;
 
     [ObservableProperty]
@@ -215,6 +226,14 @@ public sealed partial class LoginViewModel(
     public Func<CompanyOption?>? RequestAddCompany { get; set; }
 
     public Func<Guid?, CreatedDataset?>? RequestAddDataset { get; set; }
+
+    public Func<DatasetItem, CompanyItem?, string?>? RequestBackupFilePath { get; set; }
+
+    public Func<CompanyItem, IReadOnlyList<DatasetItem>, RestoredDataset?>? RequestRestoreDataset { get; set; }
+
+    public Func<CompanyItem, DatasetItem, bool>? RequestDeleteDataset { get; set; }
+
+    public Action? RequestBackupAll { get; set; }
 
     public event EventHandler<DatasetSession>? DatasetOpened;
 
@@ -478,6 +497,7 @@ public sealed partial class LoginViewModel(
 
         TotalCompanyCount = _allCompanies.Count;
         OnPropertyChanged(nameof(CanQuickAddCompany));
+        BackupAllDatasetsCommand.NotifyCanExecuteChanged();
         ApplyCompanyFilter(selectId);
     }
 
@@ -640,6 +660,93 @@ public sealed partial class LoginViewModel(
             await LoadCompaniesAsync(created.CompanyId);
         }
     }
+
+    private bool CanRestoreDataset() => !IsBusy && IsAdmin && SelectedCompany is not null;
+
+    [RelayCommand(CanExecute = nameof(CanRestoreDataset))]
+    private async Task RestoreDatasetAsync()
+    {
+        if (SelectedCompany is not { } company)
+        {
+            return;
+        }
+
+        if (RequestRestoreDataset?.Invoke(company, _allDatasets.ToList()) is { } restored)
+        {
+            DatasetSearchText = string.Empty;
+            SelectedRegimeFilter = string.Empty;
+            _preferredDatasetId = restored.DatasetId;
+            await LoadCompaniesAsync(restored.CompanyId);
+            ShowMessage(string.Format(CultureInfo.CurrentCulture, UiText.RestoreSuccess, restored.Alias), isError: false);
+            dialogs.Info(string.Format(CultureInfo.CurrentCulture, UiText.RestoreSuccess, restored.Alias), UiText.RestoreDialogTitle);
+        }
+    }
+
+    private bool CanBackupDataset(DatasetItem? item) => !IsBusy && IsAdmin && item is not null && !item.IsProvisioning;
+
+    [RelayCommand(CanExecute = nameof(CanBackupDataset))]
+    private async Task BackupDatasetAsync(DatasetItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var path = RequestBackupFilePath?.Invoke(item, SelectedCompany);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ShowMessage(UiText.BackingUpDataset, isError: false);
+        try
+        {
+            var result = await backupDataset.HandleAsync(new BackupDatasetCommand(item.Id, path));
+            if (result.IsFailure)
+            {
+                ShowMessage(result.Error!.Message);
+                dialogs.Error(result.Error.Message);
+                return;
+            }
+
+            var successMessage = string.Format(CultureInfo.CurrentCulture, UiText.BackupSuccess, result.Value.Alias, result.Value.FilePath);
+            ShowMessage(string.Format(CultureInfo.CurrentCulture, UiText.BackupSuccess, result.Value.Alias, Path.GetFileName(result.Value.FilePath)), isError: false);
+            dialogs.Info(successMessage, UiText.BackupDataset);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Backup of dataset {DatasetId} failed", item.Id);
+            ShowMessage(ex.Message);
+            dialogs.Error(ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanDeleteDataset(DatasetItem? item) => !IsBusy && IsAdmin && item is not null;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteDataset))]
+    private async Task DeleteDatasetAsync(DatasetItem? item)
+    {
+        if (item is null || SelectedCompany is not { } company)
+        {
+            return;
+        }
+
+        if (RequestDeleteDataset?.Invoke(company, item) == true)
+        {
+            await LoadCompaniesAsync(company.Id);
+            ShowMessage(string.Format(CultureInfo.CurrentCulture, UiText.DeleteSuccess, item.Alias), isError: false);
+        }
+    }
+
+    private bool CanBackupAllDatasets() => !IsBusy && IsAdmin && _allCompanies.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanBackupAllDatasets))]
+    private void BackupAllDatasets() => RequestBackupAll?.Invoke();
 
     private bool CanOpen() => !IsBusy && SelectedDataset is not null;
 

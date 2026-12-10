@@ -61,6 +61,23 @@ public static class DatabaseNaming
         throw new InvalidOperationException($"More than {MaxSuffix} datasets already exist for tax code {taxCode.Value}.");
     }
 
+    /// <summary>Generates a unique temporary database name for staging a restore before atomic swap.</summary>
+    public static string NextStagingName(IReadOnlySet<string> existingNames)
+    {
+        ArgumentNullException.ThrowIfNull(existingNames);
+
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var candidate = DatasetPrefix + "tmp_" + RandomPart(8);
+            if (!existingNames.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException("Could not generate a unique staging database name.");
+    }
+
     /// <summary>True when <paramref name="name"/> is a safe PostgreSQL identifier produced by this class.</summary>
     public static bool IsValidDatasetDatabaseName(string name) =>
         name.StartsWith(DatasetPrefix, StringComparison.Ordinal)

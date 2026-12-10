@@ -31,6 +31,9 @@ public interface IDatasetDatabaseManager
 
     Task DropDatabaseAsync(string databaseName, CancellationToken cancellationToken = default);
 
+    /// <summary>Atomically drops <paramref name="targetDatabaseName"/> and renames <paramref name="stagingDatabaseName"/> to it.</summary>
+    Task ReplaceDatabaseAsync(string stagingDatabaseName, string targetDatabaseName, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<string>> GetPendingMigrationsAsync(string databaseName, CancellationToken cancellationToken = default);
 
     /// <summary>Applies pending migrations and records the upgrade in <c>schema_info</c>.</summary>

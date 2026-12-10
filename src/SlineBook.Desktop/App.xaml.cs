@@ -66,6 +66,9 @@ public partial class App : System.Windows.Application
                 services.AddTransient<CreateCompanyViewModel>();
                 services.AddTransient<FirstAdminViewModel>();
                 services.AddTransient<CreateDatasetViewModel>();
+                services.AddTransient<RestoreDatasetViewModel>();
+                services.AddTransient<DeleteDatasetViewModel>();
+                services.AddTransient<BackupAllDatasetsViewModel>();
             })
             .Build();
 

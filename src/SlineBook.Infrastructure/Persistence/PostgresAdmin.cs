@@ -67,6 +67,24 @@ internal static class PostgresAdmin
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public static async Task ReplaceDatabaseAsync(string maintenanceConnectionString, string stagingName, string targetName, CancellationToken cancellationToken)
+    {
+        EnsureSafeIdentifier(stagingName);
+        EnsureSafeIdentifier(targetName);
+        NpgsqlConnection.ClearAllPools();
+        await using var connection = new NpgsqlConnection(maintenanceConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using (var dropCmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{targetName}\" WITH (FORCE)", connection))
+        {
+            await dropCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var renameCmd = new NpgsqlCommand($"ALTER DATABASE \"{stagingName}\" RENAME TO \"{targetName}\"", connection))
+        {
+            await renameCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
     private static void EnsureSafeIdentifier(string name)
     {
         if (name.Length is 0 or > 63 || !name.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_'))

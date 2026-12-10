@@ -39,6 +39,14 @@ public sealed class DatasetDatabaseManager(
         await PostgresAdmin.DropDatabaseAsync(MaintenanceConnectionString, databaseName, cancellationToken);
     }
 
+    public async Task ReplaceDatabaseAsync(string stagingDatabaseName, string targetDatabaseName, CancellationToken cancellationToken = default)
+    {
+        EnsureDatasetName(stagingDatabaseName);
+        EnsureDatasetName(targetDatabaseName);
+        logger.LogWarning("Replacing dataset database {Target} with staging database {Staging}", targetDatabaseName, stagingDatabaseName);
+        await PostgresAdmin.ReplaceDatabaseAsync(MaintenanceConnectionString, stagingDatabaseName, targetDatabaseName, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<string>> GetPendingMigrationsAsync(string databaseName, CancellationToken cancellationToken = default)
     {
         await using var db = contexts.Create(databaseName);

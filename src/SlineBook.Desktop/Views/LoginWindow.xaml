@@ -587,14 +587,18 @@
                     BorderThickness="0,0,0,1" Padding="20,14"
                     Visibility="{Binding HasSelectedCompany, Converter={StaticResource BoolToVis}}">
               <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource SbButton}" VerticalAlignment="Center" Margin="12,0,0,0"
-                        Command="{Binding AddDatasetCommand}"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="+" FontSize="15" FontWeight="Bold" Foreground="{StaticResource SbAccent}" Margin="0,-1,6,0" />
-                    <TextBlock Text="{x:Static d:UiText.AddDataset}" FontWeight="SemiBold" />
-                  </StackPanel>
-                </Button>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
+                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                  <Button Style="{StaticResource SbButton}" Margin="0,0,8,0"
+                          Content="{x:Static d:UiText.RestoreDataset}"
+                          Command="{Binding RestoreDatasetCommand}" />
+                  <Button Style="{StaticResource SbButton}" Command="{Binding AddDatasetCommand}">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="+" FontSize="15" FontWeight="Bold" Foreground="{StaticResource SbAccent}" Margin="0,-1,6,0" />
+                      <TextBlock Text="{x:Static d:UiText.AddDataset}" FontWeight="SemiBold" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
                 <StackPanel>
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding SelectedCompany.Name}" FontSize="16" FontWeight="SemiBold"
@@ -732,11 +736,23 @@
                     </WrapPanel>
 
                     <DockPanel Margin="0,7,0,0">
-                      <TextBlock DockPanel.Dock="Right" FontSize="11.5" Foreground="{StaticResource SbTextMuted}" Margin="12,0,0,0">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0"
+                                  Visibility="{Binding DataContext.IsAdmin, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource SbSubtleButton}" Height="26" Padding="8,0" Margin="0,0,4,0"
+                                Content="{x:Static d:UiText.BackupDataset}"
+                                Command="{Binding DataContext.BackupDatasetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource SbSubtleDangerButton}" Height="26" Padding="8,0"
+                                Content="{x:Static d:UiText.DeleteDataset}"
+                                Command="{Binding DataContext.DeleteDatasetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                      </StackPanel>
+                      <TextBlock DockPanel.Dock="Right" FontSize="11.5" Foreground="{StaticResource SbTextMuted}"
+                                 VerticalAlignment="Center" Margin="12,0,0,0">
                         <Run Text="{x:Static d:UiText.UpdatedAtLabel}" /><Run Text=" " /><Run Text="{Binding LastChangedDate, Mode=OneWay}" />
                       </TextBlock>
                       <TextBlock Text="{Binding DatabaseName}" FontSize="11.5" FontFamily="Consolas, Segoe UI"
-                                 Foreground="{StaticResource SbTextMuted}" TextTrimming="CharacterEllipsis" />
+                                 Foreground="{StaticResource SbTextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                   </StackPanel>
                 </DataTemplate>
@@ -768,6 +784,10 @@
                 BorderThickness="0,1,0,0" Padding="20,12">
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+              <Button Style="{StaticResource SbButton}" Content="{x:Static d:UiText.BackupAllDatasets}"
+                      Command="{Binding BackupAllDatasetsCommand}"
+                      Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                      Margin="0,0,10,0" Height="36" />
               <Button Style="{StaticResource SbButton}" Content="{x:Static d:UiText.Refresh}"
                       Command="{Binding RefreshCommand}" Margin="0,0,10,0" Height="36" />
               <Button Style="{StaticResource SbPrimaryButton}" MinWidth="150" Height="36"
@@ -797,6 +817,9 @@
                   </Style>
                 </TextBlock.Style>
               </TextBlock>
+              <ProgressBar IsIndeterminate="True" Height="3" Margin="0,5,0,0"
+                           Foreground="{StaticResource SbAccent}" Background="Transparent" BorderThickness="0"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
           </DockPanel>
         </Border>

@@ -42,6 +42,10 @@ public static class DependencyInjection
         services.AddTransient<IQueryHandler<ListCompaniesQuery, Result<IReadOnlyList<CompanyOption>>>, ListCompaniesHandler>();
         services.AddTransient<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>, CreateCompanyHandler>();
         services.AddTransient<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>, CreateDatasetHandler>();
+        services.AddTransient<ICommandHandler<BackupDatasetCommand, Result<BackupDatasetResult>>, BackupDatasetHandler>();
+        services.AddTransient<IQueryHandler<InspectDatasetBackupQuery, Result<DatasetBackupInspection>>, InspectDatasetBackupHandler>();
+        services.AddTransient<ICommandHandler<RestoreDatasetCommand, Result<RestoredDataset>>, RestoreDatasetHandler>();
+        services.AddTransient<ICommandHandler<DeleteDatasetCommand, Result>, DeleteDatasetHandler>();
         services.AddTransient<IQueryHandler<CheckDatasetUpgradeQuery, Result<DatasetUpgradeInfo>>, CheckDatasetUpgradeHandler>();
         services.AddTransient<ICommandHandler<UpgradeDatasetCommand, Result>, UpgradeDatasetHandler>();
         services.AddTransient<IQueryHandler<OpenDatasetQuery, Result<DatasetSession>>, OpenDatasetHandler>();

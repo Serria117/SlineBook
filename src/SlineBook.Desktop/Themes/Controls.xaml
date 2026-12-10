@@ -296,6 +296,19 @@
     </Style.Triggers>
   </Style>
 
+  <Style x:Key="SbDangerButton" TargetType="Button" BasedOn="{StaticResource SbButton}">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Background" Value="{StaticResource SbDanger}" />
+    <Setter Property="BorderBrush" Value="{StaticResource SbDanger}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="#912018" />
+        <Setter Property="BorderBrush" Value="#912018" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- Segmented choice (connection kind) -->
   <Style x:Key="SbSegment" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand" />
@@ -443,6 +456,29 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbAccentSoft}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SbSubtleDangerButton" TargetType="Button" BasedOn="{StaticResource SbSubtleButton}">
+    <Setter Property="Foreground" Value="{StaticResource SbDanger}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" CornerRadius="{StaticResource SbRadius}" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource SbDangerSoft}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="Bd" Property="Opacity" Value="0.45" />

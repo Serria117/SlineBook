@@ -1,8 +1,11 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Win32;
+using SlineBook.Application.Datasets;
 using SlineBook.Desktop.Shell;
 using SlineBook.Desktop.ViewModels;
 
@@ -51,6 +54,34 @@ public partial class LoginWindow : Window
         {
             var vm = App.Services.GetRequiredService<CreateDatasetViewModel>();
             return new CreateDatasetWindow(vm, companyId) { Owner = this }.ShowDialog() == true ? vm.Created : null;
+        };
+        viewModel.RequestBackupFilePath = (dataset, company) =>
+        {
+            var defaultName = DatasetBackupFileName.Build(company?.TaxCode, dataset.Alias, DateTimeOffset.Now);
+            var dlg = new SaveFileDialog
+            {
+                Title = UiText.BackupDialogTitle,
+                Filter = UiText.BackupFileFilter,
+                FileName = defaultName,
+                DefaultExt = ".slinebak",
+                AddExtension = true,
+            };
+            return dlg.ShowDialog(this) == true ? dlg.FileName : null;
+        };
+        viewModel.RequestRestoreDataset = (company, existingDatasets) =>
+        {
+            var vm = App.Services.GetRequiredService<RestoreDatasetViewModel>();
+            return new RestoreDatasetWindow(vm, company, existingDatasets) { Owner = this }.ShowDialog() == true ? vm.Restored : null;
+        };
+        viewModel.RequestDeleteDataset = (company, dataset) =>
+        {
+            var vm = App.Services.GetRequiredService<DeleteDatasetViewModel>();
+            return new DeleteDatasetWindow(vm, company, dataset) { Owner = this }.ShowDialog() == true && vm.Deleted;
+        };
+        viewModel.RequestBackupAll = () =>
+        {
+            using var vm = App.Services.GetRequiredService<BackupAllDatasetsViewModel>();
+            new BackupAllDatasetsWindow(vm) { Owner = this }.ShowDialog();
         };
         viewModel.SignedIn += (_, _) => ExpandToWorkspaceSize();
         viewModel.PasswordLoaded += (_, password) =>
@@ -210,6 +241,11 @@ public partial class LoginWindow : Window
 
     private void OnDatasetDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (FindAncestor<Button>(e.OriginalSource as DependencyObject) is not null)
+        {
+            return;
+        }
+
         if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is not null
             && _viewModel.OpenCommand.CanExecute(null))
         {

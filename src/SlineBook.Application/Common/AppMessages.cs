@@ -62,4 +62,21 @@ public static class AppMessages
     public const string TaxLookupAuthFailed = "Xác thực dịch vụ tra cứu MST thất bại. Kiểm tra lại App ID / App Secret và quyền idkit:business:read.";
     public const string TaxLookupRateLimited = "Đã vượt giới hạn lượt tra cứu MST. Vui lòng thử lại sau.";
     public const string TaxLookupNetworkError = "Không kết nối được dịch vụ tra cứu MST. Kiểm tra kết nối mạng và thử lại.";
+
+    public const string BackupFileNotFound = "Không tìm thấy tệp sao lưu.";
+    public const string BackupFileInvalid = "Tệp sao lưu không hợp lệ hoặc bị hỏng.";
+    public const string BackupChecksumMismatch = "Tệp sao lưu không khớp mã kiểm tra toàn vẹn (SHA-256).";
+    public const string PostgresToolsNotFound = "Không tìm thấy công cụ PostgreSQL ({0}). Vui lòng cài đặt PostgreSQL hoặc pgAdmin 4 trên máy này.";
+    public const string BackupDestinationRequired = "Chọn đường dẫn lưu tệp sao lưu.";
+    public const string BackupDatasetNotReady = "Chỉ có thể sao lưu dữ liệu ở trạng thái sẵn sàng.";
+    public const string BackupFailed = "Sao lưu dữ liệu thất bại: {0}";
+    public const string RestoreFailed = "Phục hồi dữ liệu thất bại: {0}";
+    public const string RestoreTargetDatasetNotFound = "Không tìm thấy dữ liệu đích cần ghi đè trong doanh nghiệp đang chọn.";
+    public const string DeleteDatasetFailed = "Xóa dữ liệu thất bại: {0}";
+    public const string BackupTaxCodeMatch = "Khớp mã số thuế doanh nghiệp ({0}). Có thể phục hồi dữ liệu này.";
+    public const string BackupTaxCodeMismatch = "Tệp sao lưu thuộc doanh nghiệp \"{0}\" (MST: {1}), không khớp với doanh nghiệp đang chọn \"{2}\" (MST: {3}). Không thể phục hồi.";
+    public const string BackupHasTaxCodeTargetNone = "Tệp sao lưu thuộc doanh nghiệp \"{0}\" (MST: {1}), trong khi doanh nghiệp đang chọn \"{2}\" chưa khai báo mã số thuế. Không thể phục hồi.";
+    public const string BackupNoTaxCodeTargetHas = "Tệp sao lưu thuộc doanh nghiệp \"{0}\" (chưa có MST), không khớp với doanh nghiệp đang chọn \"{1}\" (MST: {2}). Không thể phục hồi.";
+    public const string BackupNoTaxCodeSameCompany = "Cả hai đều chưa khai báo MST nhưng cùng thuộc một đơn vị gốc. Có thể phục hồi.";
+    public const string BackupNoTaxCodeDifferentCompany = "Doanh nghiệp trong tệp sao lưu và doanh nghiệp đang chọn đều chưa có mã số thuế và không cùng đơn vị gốc, nên không thể xác minh quyền sở hữu để phục hồi.";
 }
