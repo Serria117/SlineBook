@@ -133,7 +133,12 @@ public sealed class GetEInvoiceDraftHandler(IDatasetDbContextFactory dbFactory, 
             var codeKey = ItemMapping.KeyOf(original.SellerItemCode);
             var nameKey = ItemMapping.KeyOf(original.ItemName);
             var mapping = (codeKey.Length == 0 ? null : mappings.FirstOrDefault(m => m.KeyKind == ItemMatchKey.Code && m.Key == codeKey && m.UnitKey == unitKey))
-                ?? mappings.FirstOrDefault(m => m.KeyKind == ItemMatchKey.Name && m.Key == nameKey && m.UnitKey == unitKey);
+                ?? mappings.FirstOrDefault(m => m.KeyKind == ItemMatchKey.Name && m.Key == nameKey && m.UnitKey == unitKey)
+                // A workbook line has no code: find what was remembered by code under the same name.
+                ?? (codeKey.Length > 0 ? null : mappings
+                    .Where(m => m.KeyKind == ItemMatchKey.Code && ItemMapping.KeyOf(m.LastItemName) == nameKey && m.UnitKey == unitKey)
+                    .OrderByDescending(m => m.LastUsedAt)
+                    .FirstOrDefault());
 
             var match = EInvoiceMatch.None;
             Guid? itemId = null;

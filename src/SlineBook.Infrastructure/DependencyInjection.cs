@@ -35,7 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionTester, ConnectionTester>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<AuditInterceptor>();
-        services.AddSingleton<IEInvoiceReader, EInvoiceXmlReader>();
+        services.AddSingleton<IEInvoiceReader, EInvoiceFileReader>();
 
         services.AddSingleton<MasterDbContextFactory>();
         services.AddSingleton<IMasterDbContextFactory>(sp => sp.GetRequiredService<MasterDbContextFactory>());

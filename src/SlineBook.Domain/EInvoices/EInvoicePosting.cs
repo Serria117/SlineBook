@@ -16,7 +16,8 @@ public sealed record EInvoiceVatShare(int Group, VatCategory Category, decimal P
 public static class EInvoicePosting
 {
     private const EInvoiceIssues Blocking = EInvoiceIssues.TotalsMismatch | EInvoiceIssues.RelatedInvoice | EInvoiceIssues.Replaced
-        | EInvoiceIssues.ForeignCurrency | EInvoiceIssues.HasFees | EInvoiceIssues.UnknownVatRate;
+        | EInvoiceIssues.ForeignCurrency | EInvoiceIssues.HasFees | EInvoiceIssues.UnknownVatRate
+        | EInvoiceIssues.Canceled | EInvoiceIssues.MissingDetail;
 
     /// <summary>Such invoices are entered by hand for now (D10, D12).</summary>
     public static bool CanGenerate(EInvoiceIssues issues) => (issues & Blocking) == 0;

@@ -302,3 +302,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Chứng từ bán: nhóm hàng hóa/dịch vụ theo loại mặt hàng, rồi theo TK doanh thu (5111, 5112 là hàng; 5113 là dịch vụ); TK dùng chung thì theo ô "là dịch vụ", được ghi nhớ theo đối tượng.
 - Lập hàng loạt chỉ nhận hóa đơn không cần quyết định gì: đối tượng khớp chắc (hoặc tạo mới theo MST khi người dùng tick), mọi dòng đã ghi nhớ hoặc trùng mã hàng, không có dòng 0 đồng, kỳ chưa khóa. Mỗi hóa đơn một giao dịch; hóa đơn bị bỏ qua có nêu lý do. Vẫn chỉ sinh nháp (D9).
 - Trang "Ghi nhớ khớp hóa đơn": xem, sửa mặt hàng/tài khoản/hệ số, xóa; xóa chỉ làm lần sau phải chọn lại, không đụng chứng từ đã lập.
+
+## ADR-059 · Nhập hóa đơn từ bảng kê Excel của SlineEtax (2026-12-10)
+- Chủ dự án duyệt: Excel là nguồn thứ hai của hộp thư hóa đơn, dùng chung phần khớp và lập chứng từ. Thay cho "gói trao đổi" SlineEtax dự tính ở D4. Đọc bằng ClosedXML đã có, không thêm gói.
+- Đọc theo tên cột ở 4 sheet `DauVao_*`, `DauRa_*`; MST đơn vị lấy ở ô đầu sheet. Excel không có mẫu số, mã hàng, địa chỉ, mã CQT: để trống, không suy đoán.
+- Cùng một hóa đơn nhận theo MST người bán, ký hiệu, số; mẫu số chỉ so khi cả hai nguồn đều có. Nguồn đầy đủ hơn (XML > Excel có dòng hàng > Excel thiếu chi tiết) thay bản chưa lập chứng từ; bản đã lập chứng từ chỉ nhận thêm file XML gốc.
+- Excel không phải hóa đơn gốc nên không lưu vào `einvoice_file`.
+- Hóa đơn đã hủy hoặc thiếu chi tiết vẫn vào hộp thư nhưng không sinh chứng từ (thiếu chi tiết thì không biết thuế suất). Dòng chiết khấu trong Excel ghi âm, lưu dương như XML.

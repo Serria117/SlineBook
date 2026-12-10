@@ -116,7 +116,8 @@ public sealed class EInvoice : AuditableEntity
         {
             Direction = direction,
             SellerTaxCode = Required(NormalizeTaxCode(content.SellerTaxCode), TaxCodeMaxLength, "mã số thuế người bán"),
-            TemplateCode = Required(content.TemplateCode, TemplateMaxLength, "mẫu số hóa đơn"),
+            // A SlineEtax workbook has no template code; it is left empty rather than guessed.
+            TemplateCode = content.FromSpreadsheet ? string.Empty : Required(content.TemplateCode, TemplateMaxLength, "mẫu số hóa đơn"),
             Series = Required(content.Series, SeriesMaxLength, "ký hiệu hóa đơn").ToUpperInvariant(),
             InvoiceNo = Required(NormalizeInvoiceNo(content.InvoiceNo), InvoiceNoMaxLength, "số hóa đơn"),
             InvoiceDate = content.InvoiceDate,
@@ -159,6 +160,9 @@ public sealed class EInvoice : AuditableEntity
 
     /// <summary>A later invoice replaces this one.</summary>
     public void MarkReplaced() => Issues |= EInvoiceIssues.Replaced;
+
+    /// <summary>A later source reports something about this invoice (canceled, replaced).</summary>
+    public void AddIssues(EInvoiceIssues issues) => Issues |= issues;
 
     public void Ignore() => Status = EInvoiceStatus.Ignored;
 

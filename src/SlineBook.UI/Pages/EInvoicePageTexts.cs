@@ -7,13 +7,13 @@ namespace SlineBook.UI;
 public static class EInvoicePageTexts
 {
     public const string Title = "Hộp thư hóa đơn";
-    public const string Import = "Nạp XML/ZIP";
-    public const string FileFilter = "Hóa đơn điện tử (*.xml;*.zip)|*.xml;*.zip";
+    public const string Import = "Nạp hóa đơn";
+    public const string FileFilter = "Hóa đơn: XML, ZIP, Excel SlineEtax|*.xml;*.zip;*.xlsx";
     public const string From = "Từ ngày";
     public const string To = "đến ngày";
     public const string ShowIgnored = "Hiện hóa đơn đã bỏ qua";
     public const string Empty = "Chưa có hóa đơn";
-    public const string EmptyDetail = "Bấm \"Nạp XML/ZIP\" để đưa hóa đơn vào hộp thư.";
+    public const string EmptyDetail = "Bấm \"Nạp hóa đơn\" (XML, ZIP hoặc Excel SlineEtax) để đưa hóa đơn vào hộp thư.";
     public const string Date = "Ngày hóa đơn";
     public const string Series = "Ký hiệu";
     public const string Number = "Số";
@@ -30,7 +30,7 @@ public static class EInvoicePageTexts
     public const string Ignore = "Bỏ qua";
     public const string Restore = "Khôi phục";
     public const string EnteredOn = "Đã có trên chứng từ {0}";
-    public const string ImportSummary = "Đã nạp {0} hóa đơn mua vào, {1} bán ra; {2} hóa đơn đã có từ trước, {3} tệp không nhận.";
+    public const string ImportSummary = "Đã nạp {0} hóa đơn mua vào, {1} bán ra; bổ sung {4}; {2} hóa đơn đã có từ trước, {3} mục không nhận.";
     public const string Batch = "Lập hàng loạt";
     public const string BatchExplain = "Có {0} hóa đơn đang chờ trong danh sách. Chỉ những hóa đơn đã khớp chắc đối tượng và từng dòng mới được lập chứng từ nháp; số còn lại giữ nguyên để duyệt tay.";
     public const string BatchCreatePartners = "Tạo đối tượng mới cho mã số thuế chưa có trong danh mục";
@@ -134,6 +134,16 @@ public static class EInvoicePageTexts
         if (issues.HasFlag(EInvoiceIssues.RelatedInvoice))
         {
             yield return relation == EInvoiceRelation.Replacement ? "Hóa đơn thay thế" : "Hóa đơn điều chỉnh";
+        }
+
+        if (issues.HasFlag(EInvoiceIssues.Canceled))
+        {
+            yield return "Hóa đơn đã hủy";
+        }
+
+        if (issues.HasFlag(EInvoiceIssues.MissingDetail))
+        {
+            yield return "Thiếu chi tiết, hãy tải đủ rồi xuất lại";
         }
 
         if (issues.HasFlag(EInvoiceIssues.TotalsMismatch))

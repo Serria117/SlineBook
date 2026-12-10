@@ -352,7 +352,7 @@
             Toasts.Show(
                 string.Format(
                     EInvoicePageTexts.ImportSummary, SbFormat.Count(summary.Added - summary.AddedSales), SbFormat.Count(summary.AddedSales),
-                    SbFormat.Count(summary.Duplicates), SbFormat.Count(summary.Rejected.Count)),
+                    SbFormat.Count(summary.Duplicates), SbFormat.Count(summary.Rejected.Count), SbFormat.Count(summary.Updated)),
                 summary.Rejected.Count == 0 ? ToastKind.Success : ToastKind.Warning);
             _rejected = summary.Rejected;
             await LoadAsync();

@@ -33,6 +33,8 @@ public enum EInvoiceIssues
     ZeroAmountLine = 16,
     HasFees = 32,
     UnknownVatRate = 64,
+    Canceled = 128,
+    MissingDetail = 256,
 }
 
 public sealed record EInvoiceLineContent(
@@ -75,7 +77,9 @@ public sealed record EInvoiceContent(
     EInvoiceRelatedContent? Related,
     IReadOnlyList<EInvoiceLineContent> Lines,
     IReadOnlyList<EInvoiceTaxContent> Taxes,
-    string? BuyerAddress = null);
+    string? BuyerAddress = null,
+    bool FromSpreadsheet = false,
+    EInvoiceIssues SourceIssues = EInvoiceIssues.None);
 
 /// <summary>Reads the tax rate text of an invoice: "8%", "KCT", "KKKNT" (ADR-055).</summary>
 public static class VatRateText
@@ -109,12 +113,13 @@ public static class EInvoiceChecks
 
     public static EInvoiceIssues Evaluate(EInvoiceContent invoice)
     {
-        var issues = EInvoiceIssues.None;
+        var issues = invoice.SourceIssues;
+        var hasDetail = !issues.HasFlag(EInvoiceIssues.MissingDetail);
         var priced = invoice.Lines.Where(l => l.Nature != EInvoiceLineNature.Note).ToList();
 
         // A discount line carries a positive amount that reduces the total.
         var lineTotal = priced.Sum(l => l.Nature == EInvoiceLineNature.CommercialDiscount ? -Math.Abs(l.Amount) : l.Amount);
-        if (Math.Abs(lineTotal - invoice.TotalBeforeTax) > Tolerance
+        if ((hasDetail && Math.Abs(lineTotal - invoice.TotalBeforeTax) > Tolerance)
             || Math.Abs(invoice.TotalBeforeTax + invoice.TotalTax + invoice.TotalFee - invoice.TotalAmount) > Tolerance
             || (invoice.Taxes.Count > 0 && Math.Abs(invoice.Taxes.Sum(t => t.Amount) - invoice.TotalBeforeTax) > Tolerance))
         {

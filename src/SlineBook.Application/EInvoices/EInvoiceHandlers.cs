@@ -16,7 +16,8 @@ public sealed record ImportEInvoicesCommand(IReadOnlyList<EInvoiceSourceFile> Fi
 
 public sealed record RejectedEInvoice(string FileName, string Reason);
 
-public sealed record ImportEInvoicesResult(int Added, int Duplicates, IReadOnlyList<RejectedEInvoice> Rejected, int AddedSales = 0);
+public sealed record ImportEInvoicesResult(
+    int Added, int Duplicates, IReadOnlyList<RejectedEInvoice> Rejected, int AddedSales = 0, int Updated = 0);
 
 /// <summary>
 /// Puts invoice files into the inbox: purchases and sales of this company, told apart by tax code, each invoice once.
@@ -81,31 +82,115 @@ public sealed class ImportEInvoicesHandler(
         var existing = await db.EInvoices
             .Where(x => sellers.Contains(x.SellerTaxCode))
             .ToListAsync(cancellationToken);
-        var known = existing.ToDictionary(KeyOf);
+        var ids = existing.Select(x => x.Id).ToList();
+        var withOriginal = (await db.EInvoiceFiles.Where(f => ids.Contains(f.EInvoiceId)).Select(f => f.EInvoiceId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var linked = (await db.EInvoiceVouchers.Where(l => ids.Contains(l.EInvoiceId)).Select(l => l.EInvoiceId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var known = existing.ToLookup(x => (x.SellerTaxCode, x.Series, x.InvoiceNo))
+            .ToDictionary(g => g.Key, g => g.ToList());
 
-        var added = new List<EInvoice>();
+        var added = new Dictionary<Guid, EInvoice>();
+        var newFiles = new Dictionary<Guid, EInvoiceFile>();
         var duplicates = 0;
+        var updated = 0;
+
+        // The original XML says more than a spreadsheet, and a spreadsheet with lines more than one without.
+        int Rank(EInvoice x) => withOriginal.Contains(x.Id) ? 2 : x.Issues.HasFlag(EInvoiceIssues.MissingDetail) ? 0 : 1;
+
+        void Attach(EInvoice invoice, ReadEInvoice source)
+        {
+            var file = new EInvoiceFile(invoice.Id, source.FileName, Convert.ToHexString(SHA256.HashData(source.Xml)), source.Xml);
+            db.EInvoiceFiles.Add(file);
+            newFiles[invoice.Id] = file;
+            withOriginal.Add(invoice.Id);
+        }
+
+        void Add(EInvoice invoice, ReadEInvoice source)
+        {
+            db.EInvoices.Add(invoice);
+            added[invoice.Id] = invoice;
+            if (source.Xml.Length > 0)
+            {
+                Attach(invoice, source);
+            }
+        }
+
         foreach (var (source, invoice) in candidates)
         {
-            if (!known.TryAdd(KeyOf(invoice), invoice))
+            var key = (invoice.SellerTaxCode, invoice.Series, invoice.InvoiceNo);
+            if (!known.TryGetValue(key, out var same))
             {
-                duplicates++;
+                known[key] = same = [];
+            }
+
+            // A source without a template code stands for whichever template the series and number have.
+            var match = same.FirstOrDefault(x => x.TemplateCode == invoice.TemplateCode
+                || x.TemplateCode.Length == 0 || invoice.TemplateCode.Length == 0);
+            if (match is null)
+            {
+                same.Add(invoice);
+                Add(invoice, source);
                 continue;
             }
 
-            db.EInvoices.Add(invoice);
-            db.EInvoiceFiles.Add(new EInvoiceFile(invoice.Id, source.FileName, Convert.ToHexString(SHA256.HashData(source.Xml)), source.Xml));
-            added.Add(invoice);
+            match.AddIssues(invoice.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
+            var better = source.Xml.Length > 0 ? 2 : invoice.Issues.HasFlag(EInvoiceIssues.MissingDetail) ? 0 : 1;
+            if (better <= Rank(match))
+            {
+                duplicates++;
+            }
+            else if (linked.Contains(match.Id))
+            {
+                // Vouchers were made from it: keep what was reviewed, only take in the original file.
+                if (source.Xml.Length > 0)
+                {
+                    Attach(match, source);
+                    updated++;
+                }
+                else
+                {
+                    duplicates++;
+                }
+            }
+            else
+            {
+                invoice.AddIssues(match.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
+                if (match.Status == EInvoiceStatus.Ignored)
+                {
+                    invoice.Ignore();
+                }
+
+                if (!added.Remove(match.Id))
+                {
+                    updated++;
+                }
+
+                if (newFiles.Remove(match.Id, out var file))
+                {
+                    db.EInvoiceFiles.Remove(file);
+                }
+
+                db.EInvoices.Remove(match);
+                same.Remove(match);
+                same.Add(invoice);
+                Add(invoice, source);
+                if (existing.Contains(match))
+                {
+                    added.Remove(invoice.Id);
+                }
+            }
         }
 
         // A replacement may arrive before or after the invoice it replaces.
-        foreach (var replacement in known.Values.Where(x => x.Relation == EInvoiceRelation.Replacement && x.RelatedInvoiceNo is not null))
+        var all = known.Values.SelectMany(x => x).ToList();
+        foreach (var replacement in all.Where(x => x.Relation == EInvoiceRelation.Replacement && x.RelatedInvoiceNo is not null))
         {
-            var originalKey = (replacement.SellerTaxCode, replacement.RelatedTemplateCode ?? replacement.TemplateCode,
-                replacement.RelatedSeries ?? replacement.Series, replacement.RelatedInvoiceNo!);
-            if (known.TryGetValue(originalKey, out var original))
+            var originalKey = (replacement.SellerTaxCode, replacement.RelatedSeries ?? replacement.Series, replacement.RelatedInvoiceNo!);
+            var template = replacement.RelatedTemplateCode ?? replacement.TemplateCode;
+            if (known.TryGetValue(originalKey, out var originals))
             {
-                original.MarkReplaced();
+                originals.FirstOrDefault(x => x.TemplateCode == template || x.TemplateCode.Length == 0 || template.Length == 0)?.MarkReplaced();
             }
         }
 
@@ -119,10 +204,9 @@ public sealed class ImportEInvoicesHandler(
         }
 
         return Result.Success(new ImportEInvoicesResult(
-            added.Count, duplicates, rejected, added.Count(x => x.Direction == EInvoiceDirection.Sale)));
+            added.Count, duplicates, rejected, added.Values.Count(x => x.Direction == EInvoiceDirection.Sale), updated));
     }
 
-    private static (string, string, string, string) KeyOf(EInvoice x) => (x.SellerTaxCode, x.TemplateCode, x.Series, x.InvoiceNo);
 }
 
 public sealed record ListEInvoicesQuery(
@@ -226,7 +310,10 @@ public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Aut
             var numbers = byKey[(isSale ? string.Empty : invoice.SellerTaxCode, invoice.InvoiceNo, invoice.InvoiceDate)]
                 .Where(l => string.IsNullOrWhiteSpace(l.InvoiceSeries)
                     || l.InvoiceSeries.Trim().Equals(invoice.Series, StringComparison.OrdinalIgnoreCase)
-                    || l.InvoiceSeries.Trim().Equals(invoice.TemplateCode + invoice.Series, StringComparison.OrdinalIgnoreCase))
+                    || l.InvoiceSeries.Trim().Equals(invoice.TemplateCode + invoice.Series, StringComparison.OrdinalIgnoreCase)
+                    || (invoice.TemplateCode.Length == 0 && l.InvoiceSeries.Trim().Length == invoice.Series.Length + 1
+                        && char.IsDigit(l.InvoiceSeries.Trim()[0])
+                        && l.InvoiceSeries.Trim().EndsWith(invoice.Series, StringComparison.OrdinalIgnoreCase)))
                 .Select(l => l.Number)
                 .Distinct()
                 .ToList();
