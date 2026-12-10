@@ -34,6 +34,10 @@ public static class EInvoicePageTexts
     public const string Invoice = "Số / Ký hiệu";
     public const string CreateShort = "Tạo mới";
     public const string Batch = "Lập hàng loạt";
+    public const string BatchMenu = "Chọn phạm vi lập";
+    public const string BatchAll = "Lập tất cả";
+    public const string BatchSelected = "Lập hóa đơn đã chọn";
+    public const string BatchExplainSelected = "Đã chọn {0} hóa đơn, trong đó {1} hóa đơn đang chờ lập. Chỉ những hóa đơn đã khớp chắc đối tượng và từng dòng mới được lập chứng từ nháp; số còn lại giữ nguyên để duyệt tay.";
     public const string BatchExplain = "Có {0} hóa đơn đang chờ trong danh sách. Chỉ những hóa đơn đã khớp chắc đối tượng và từng dòng mới được lập chứng từ nháp; số còn lại giữ nguyên để duyệt tay.";
     public const string BatchCreatePartners = "Tạo đối tượng mới cho mã số thuế chưa có trong danh mục";
     public const string BatchDone = "Đã lập {1} chứng từ nháp cho {0} hóa đơn; {2} hóa đơn cần duyệt tay.";

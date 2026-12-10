@@ -24,7 +24,8 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
-            <SbToolbarButton Text="@EInvoicePageTexts.Batch" Disabled="@(!_canImport || _busy || _rows.Count == 0)" OnClick="() => _batchOpen = true" />
+            <SbSplitButton Text="@EInvoicePageTexts.Batch" MenuTitle="@EInvoicePageTexts.BatchMenu" Disabled="@(!_canImport || _busy || _rows.Count == 0)"
+                           Items="BatchMenuItems" OnClick="() => OpenBatch(false)" OnItemSelected="key => OpenBatch(key == BatchSelectedKey)" />
             <span class="sb-toolbar-sep"></span>
             <SbToolbarButton Text="@(_selected?.Status == EInvoiceStatus.Ignored ? EInvoicePageTexts.Restore : EInvoicePageTexts.Ignore)"
                              Disabled="@(_selected is null || !_canIgnore || _busy)" OnClick="() => ToggleIgnoredAsync(_selected!)" />
@@ -57,7 +58,8 @@
     }
     else
     {
-        <SbDataGrid TItem="EInvoiceListItem" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync">
+        <SbDataGrid @ref="_grid" TItem="EInvoiceListItem" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync"
+                    MultiSelect="true" CheckedKeysChanged="OnChecked">
             <Columns>
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="104px" />
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Invoice" Value="x => x.InvoiceNo" Width="104px">
@@ -132,7 +134,11 @@
     <ChildContent>
         @if (_batch is null)
         {
-            <p>@string.Format(EInvoicePageTexts.BatchExplain, SbFormat.Count(Pending.Count))</p>
+            <p>
+                @(_batchSelectedOnly
+                    ? string.Format(EInvoicePageTexts.BatchExplainSelected, SbFormat.Count(_checked.Count), SbFormat.Count(BatchIds.Count))
+                    : string.Format(EInvoicePageTexts.BatchExplain, SbFormat.Count(BatchIds.Count)))
+            </p>
             <label><input type="checkbox" checked="@_createPartners" @onchange="e => _createPartners = (bool)e.Value!" /> @EInvoicePageTexts.BatchCreatePartners</label>
         }
         else
@@ -159,7 +165,7 @@
         <button type="button" class="sb-btn" disabled="@_busy" @onclick="CloseBatch">@UiText.Close</button>
         @if (_batch is null)
         {
-            <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || Pending.Count == 0)" @onclick="RunBatchAsync">@EInvoicePageTexts.CreateDrafts</button>
+            <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || BatchIds.Count == 0)" @onclick="RunBatchAsync">@EInvoicePageTexts.CreateDrafts</button>
         }
     </Footer>
 </SbDialog>
@@ -289,12 +295,37 @@
         .Select(x => x.Id)
         .ToList();
 
+    private const string BatchAllKey = "all";
+    private const string BatchSelectedKey = "selected";
+
+    private SbDataGrid<EInvoiceListItem>? _grid;
+    private HashSet<Guid> _checked = [];
+    private bool _batchSelectedOnly;
+
+    private IReadOnlyList<SbSplitItem> BatchMenuItems =>
+    [
+        new(BatchAllKey, EInvoicePageTexts.BatchAll),
+        new(BatchSelectedKey, _checked.Count == 0
+            ? EInvoicePageTexts.BatchSelected
+            : $"{EInvoicePageTexts.BatchSelected} ({SbFormat.Count(_checked.Count)})", _checked.Count == 0),
+    ];
+
+    private List<Guid> BatchIds => _batchSelectedOnly ? Pending.Where(_checked.Contains).ToList() : Pending;
+
+    private void OnChecked(IReadOnlyCollection<object> keys) => _checked = keys.Cast<Guid>().ToHashSet();
+
+    private void OpenBatch(bool selectedOnly)
+    {
+        _batchSelectedOnly = selectedOnly;
+        _batchOpen = true;
+    }
+
     private async Task RunBatchAsync()
     {
         _busy = true;
         try
         {
-            var result = await BatchHandler.HandleAsync(new BatchCreateEInvoiceVouchersCommand(Pending, _createPartners));
+            var result = await BatchHandler.HandleAsync(new BatchCreateEInvoiceVouchersCommand(BatchIds, _createPartners));
             if (result.IsFailure)
             {
                 Toasts.Show(result.Error!.Message, ToastKind.Warning);
@@ -303,6 +334,13 @@
 
             _batch = result.Value;
             await LoadAsync();
+
+            // The ticked invoices have been dealt with.
+            _checked = [];
+            if (_grid is not null)
+            {
+                await _grid.RefreshAsync();
+            }
         }
         finally
         {
@@ -329,6 +367,12 @@
         var result = await ListHandler.HandleAsync(new ListEInvoicesQuery(_search, _from, _to, _includeIgnored, Direction));
         _error = result.IsFailure ? result.Error!.Message : null;
         _rows = result.IsSuccess ? result.Value : [];
+        _selected = _rows.FirstOrDefault(x => x.Id == _selected?.Id);
+        if (_rows.Count == 0)
+        {
+            _checked = [];
+        }
+
         _loading = false;
     }
 

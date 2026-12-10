@@ -42,4 +42,4 @@ public static class GridSort
 }
 
 /// <summary>One entry of the menu of <see cref="SbSplitButton"/>.</summary>
-public sealed record SbSplitItem(string Key, string Text);
+public sealed record SbSplitItem(string Key, string Text, bool Disabled = false);

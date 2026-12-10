@@ -10,7 +10,7 @@
             @foreach (var item in Items)
             {
                 var current = item;
-                <button type="button" role="menuitem" class="sb-split-item" @onclick="() => SelectAsync(current)">@current.Text</button>
+                <button type="button" role="menuitem" class="sb-split-item" disabled="@current.Disabled" @onclick="() => SelectAsync(current)">@current.Text</button>
             }
         </div>
     }

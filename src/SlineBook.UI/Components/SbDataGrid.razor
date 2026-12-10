@@ -85,6 +85,7 @@
     private readonly HashSet<object> _checked = [];
     private readonly List<TItem> _visible = [];
     private Virtualize<TItem>? _virtualize;
+    private IReadOnlyList<TItem>? _shownItems;
     private string? _sortKey;
     private bool _sortDescending;
     private int _totalCount;
@@ -126,7 +127,10 @@
 
     private int ColumnSpan => _columns.Count + (MultiSelect ? 1 : 0);
 
-    private bool AllVisibleSelected => _visible.Count > 0 && _visible.All(i => _checked.Contains(KeyOf(i)));
+    /// <summary>In-memory data is checked as a whole; server data only as far as it has been loaded.</summary>
+    private IReadOnlyList<TItem> Checkable => ItemsProvider is null ? Items ?? [] : _visible;
+
+    private bool AllVisibleSelected => Checkable.Count > 0 && Checkable.All(i => _checked.Contains(KeyOf(i)));
 
     internal void AddColumn(SbGridColumn<TItem> column)
     {
@@ -135,6 +139,31 @@
     }
 
     protected override void OnInitialized() => _sortKey = DefaultSortKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // In-memory rows are read through the same provider, which Virtualize only asks again when told to.
+        if (ItemsProvider is not null || ReferenceEquals(Items, _shownItems))
+        {
+            return;
+        }
+
+        _shownItems = Items;
+        if (_checked.Count > 0)
+        {
+            var present = (Items ?? []).Select(KeyOf).ToHashSet();
+            if (_checked.RemoveWhere(k => !present.Contains(k)) > 0)
+            {
+                await CheckedKeysChanged.InvokeAsync(_checked);
+            }
+        }
+
+        if (_virtualize is not null)
+        {
+            await _virtualize.RefreshDataAsync();
+            StateHasChanged();
+        }
+    }
 
     /// <summary>Reloads data (after a filter or data change). Keeps the sort order; clears checked rows.</summary>
     public async Task RefreshAsync()
@@ -214,14 +243,14 @@
     {
         if (AllVisibleSelected)
         {
-            foreach (var item in _visible)
+            foreach (var item in Checkable)
             {
                 _checked.Remove(KeyOf(item));
             }
         }
         else
         {
-            foreach (var item in _visible)
+            foreach (var item in Checkable)
             {
                 _checked.Add(KeyOf(item));
             }

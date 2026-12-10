@@ -404,6 +404,8 @@ a { color: var(--sb-accent); }
 }
 .sb-split-item { text-align: left; border: 0; background: transparent; padding: 8px 14px; cursor: pointer; font: inherit; color: var(--sb-text); }
 .sb-split-item:hover { background: var(--sb-surface-alt); }
+.sb-grid td.sb-grid-check, .sb-grid th.sb-grid-check { padding-left: 10px; padding-right: 0; text-overflow: clip; text-align: center; }
+.sb-split-item:disabled { color: var(--sb-text-muted); opacity: .6; cursor: default; background: transparent; }
 .sb-combo-create {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 12px; border-top: 1px solid var(--sb-border); cursor: pointer;
