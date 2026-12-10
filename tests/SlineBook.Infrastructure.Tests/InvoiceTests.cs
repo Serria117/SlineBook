@@ -170,6 +170,29 @@ public sealed class InvoiceTests
     }
 
     [Fact]
+    public async Task A_line_discount_is_kept_on_the_voucher_and_only_the_net_amount_is_posted()
+    {
+        await using var ctx = await CreateAsync();
+
+        var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(new SaveInvoiceCommand(
+            null, VoucherType.SalesInvoice, null, Day, Day, Day, ctx.Customer, "Bán có chiết khấu",
+            [new InvoiceLineInput(ctx.Revenue, 900_000m, DiscountRate: 10m, DiscountAmount: 100_000m)],
+            [Vat(VatDirection.Output, 900_000m, 10m)]));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        var posted = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id, true));
+        posted.IsSuccess.ShouldBeTrue(posted.Error?.Message);
+
+        var voucher = (await ctx.RunAsync<GetVoucherQuery, Result<VoucherDto>>(new GetVoucherQuery(saved.Value.Id))).Value;
+        var line = voucher.Lines.Single(l => l.Kind == VoucherLineKind.Main);
+        line.Amount.ShouldBe(900_000m);
+        line.DiscountRate.ShouldBe(10m);
+        line.DiscountAmount.ShouldBe(100_000m);
+        voucher.TotalAmount.ShouldBe(990_000m);
+        // Debits are the receivable only: 900.000 of goods and 90.000 of tax, nothing on 521.
+        (await ctx.CountAsync("select coalesce(sum(amount), 0)::bigint from ledger_entry where side = 'Debit'")).ShouldBe(990_000);
+    }
+
+    [Fact]
     public async Task Invoices_reject_vat_lines_that_do_not_match_the_goods_or_the_direction()
     {
         await using var ctx = await CreateAsync();
