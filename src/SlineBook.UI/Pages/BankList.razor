@@ -17,10 +17,6 @@
 
     <div class="sb-filter-bar">
         <input class="sb-input sb-search" placeholder="@BankTexts.Search" value="@_search" @oninput="OnSearchAsync" />
-        <label class="sb-check">
-            <input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" />
-            @BankTexts.ShowInactive
-        </label>
     </div>
 
     @if (_error is not null)
@@ -68,7 +64,6 @@
     private IReadOnlyList<BankDto> _all = [];
     private IReadOnlyList<BankDto> _rows = [];
     private string _search = string.Empty;
-    private bool _showInactive;
     private bool _loading = true;
     private string? _error;
 
@@ -94,7 +89,6 @@
     {
         var terms = ModuleRegistry.Normalize(_search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _rows = _all
-            .Where(b => _showInactive || b.IsActive)
             .Where(b => terms.All(t => ModuleRegistry.Normalize($"{b.Code} {b.ShortName} {b.Name}").Contains(t, StringComparison.Ordinal)))
             .ToList();
         StateHasChanged();
@@ -107,12 +101,6 @@
     private Task OnSearchAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? string.Empty;
-        return ApplyFilterAsync();
-    }
-
-    private Task ToggleInactiveAsync(ChangeEventArgs e)
-    {
-        _showInactive = e.Value is true;
         return ApplyFilterAsync();
     }
 }
