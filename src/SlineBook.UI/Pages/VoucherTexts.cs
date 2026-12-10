@@ -20,6 +20,8 @@ public static class VoucherPageTexts
     public const string Posted = "Đã ghi sổ";
     public const string Add = "+ Thêm chứng từ";
     public const string Post = "Ghi sổ";
+    public const string SaveDraft = "Lưu nháp";
+    public const string ContinueEntry = "Tiếp tục nhập";
     public const string Unpost = "Bỏ ghi sổ";
     public const string Preview = "Bút toán sẽ ghi sổ";
     public const string History = "Lịch sử";

@@ -12,6 +12,7 @@
 @inject ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>> PostHandler
 @inject ICommandHandler<UnpostVoucherCommand, Result> UnpostHandler
 @inject NewRecordBroker NewRecords
+@inject IJSRuntime JS
 @implements IDisposable
 @inject Authorizer Authorizer
 
@@ -123,15 +124,15 @@
 <SbDialog @bind-IsOpen="_formOpen" Title="@(_formVoucherId is null ? VoucherPageTexts.NewTitle : _formNumber)" Width="@FormWidth" Dismissible="false">
     @if (IsInvoiceType)
     {
-        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialKind="_newKind" StartEditing="_startEditing" OnClose="CloseFormAsync" />
+        <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialKind="_newKind" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="ContinueAsync" OnClose="CloseFormAsync" />
     }
     else if (Type is VoucherType.General or VoucherType.Offset)
     {
-        <VoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" OnClose="CloseFormAsync" />
+        <VoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="() => ContinueAsync(_newKind)" OnClose="CloseFormAsync" />
     }
     else
     {
-        <CashBankVoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" OnClose="CloseFormAsync" />
+        <CashBankVoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="() => ContinueAsync(_newKind)" OnClose="CloseFormAsync" />
     }
 </SbDialog>
 
@@ -144,6 +145,7 @@
     private string? _error;
     private bool _loading = true, _canCreate, _formOpen, _canPost, _canUnpost, _rowBusy;
     private int _formKey;
+    private bool _continueEntry;
     private Guid? _formVoucherId;
     private string? _formNumber;
 
@@ -204,12 +206,24 @@
         if (_canCreate)
         {
             _newKind = kind;
+        _continueEntry = false;
             _startEditing = false;
             _formVoucherId = null;
             _formNumber = null;
             _formKey++;
             _formOpen = true;
         }
+    }
+
+    /// <summary>"Tiếp tục nhập": swaps the saved voucher's form for an empty one, keeping the tick and the kind.</summary>
+    private async Task ContinueAsync(TradeKind kind)
+    {
+        _newKind = kind;
+        _continueEntry = true;
+        _formVoucherId = null;
+        _formKey++;
+        await JS.InvokeVoidAsync("sbScrollDialogsTop");
+        await LoadAsync();
     }
 
     private async Task CloseFormAsync()

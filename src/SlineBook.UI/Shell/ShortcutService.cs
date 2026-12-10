@@ -6,6 +6,7 @@ namespace SlineBook.UI.Shell;
 public enum Shortcut
 {
     Save,
+    SaveDraft,
     Post,
     New,
     Escape,
@@ -45,6 +46,7 @@ public sealed class ShortcutService(IShellService shell, TabContext tab) : IDisp
         var shortcut = name switch
         {
             "save" => Shortcut.Save,
+            "save-draft" => Shortcut.SaveDraft,
             "post" => Shortcut.Post,
             "new" => Shortcut.New,
             _ => Shortcut.Escape,

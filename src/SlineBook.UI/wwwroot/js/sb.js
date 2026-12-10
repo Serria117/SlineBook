@@ -7,7 +7,7 @@ window.sb.shortcuts = {
     document.addEventListener("keydown", (e) => {
       const key = e.key.toLowerCase();
       let name = null;
-      if (e.ctrlKey && !e.altKey && key === "s") name = "save";
+      if (e.ctrlKey && !e.altKey && key === "s") name = e.shiftKey ? "save-draft" : "save";
       else if (e.ctrlKey && !e.altKey && key === "n") name = "new";
       else if (e.ctrlKey && !e.altKey && key === "k") name = "palette";
       else if (e.ctrlKey && !e.altKey && key === "w") name = "close";
@@ -23,6 +23,9 @@ window.sb.shortcuts = {
     }, true);
   }
 };
+
+// A dialog whose form was replaced starts again from the top.
+window.sbScrollDialogsTop = () => document.querySelectorAll(".sb-dialog-body").forEach((el) => { el.scrollTop = 0; });
 
 // Prints one embedded document (a report preview) without the application around it.
 window.sbPrintFrame = (frame) => { frame.contentWindow.focus(); frame.contentWindow.print(); };

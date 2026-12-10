@@ -120,7 +120,7 @@ Mở lại một key đang có thì chỉ kích hoạt tab đó. Component gọi
 
 ### 6.4 Phím tắt
 
-`wwwroot/js/sb.js` bắt phím trong WebView: Ctrl+S (lưu), F9 (ghi sổ), Ctrl+N (thêm), Esc, Ctrl+K (bảng tìm chức năng), Ctrl+W (đóng tab). Ctrl+K/Ctrl+W cũng được gắn ở cửa sổ WPF.
+`wwwroot/js/sb.js` bắt phím trong WebView: Ctrl+S (lưu; trên chứng từ là lưu và ghi sổ), Ctrl+Shift+S (lưu nháp chứng từ), F9 (ghi sổ), Ctrl+N (thêm), Esc, Ctrl+K (bảng tìm chức năng), Ctrl+W (đóng tab). Ctrl+K/Ctrl+W cũng được gắn ở cửa sổ WPF.
 
 ### 6.5 Design system
 

@@ -35,14 +35,25 @@
 
 @{
     RenderFragment actions = @<text>
+        @if (IsNewEntry)
+        {
+            <label class="sb-check" style="margin-right:auto">
+                <input type="checkbox" @bind="_continueEntry" />
+                @VoucherPageTexts.ContinueEntry
+            </label>
+        }
         <SbToolbar>
-            <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
-            <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
-            @if (_posted)
+            <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy || !_canPost)" OnClick="SaveAndPostAsync" />
+            <SbToolbarButton Text="@VoucherPageTexts.SaveDraft" Tooltip="Ctrl+Shift+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
+            @if (!IsNewEntry)
             {
-                <SbToolbarButton Text="@UiText.Edit" Tooltip="@VoucherPageTexts.EditTooltip" Disabled="@(_busy || !_canUnpost || !_canUpdate)" OnClick="EditAsync" />
+                <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
+                @if (_posted)
+                {
+                    <SbToolbarButton Text="@UiText.Edit" Tooltip="@VoucherPageTexts.EditTooltip" Disabled="@(_busy || !_canUnpost || !_canUpdate)" OnClick="EditAsync" />
+                }
+                <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
             }
-            <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
             <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
             <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
         </SbToolbar>
@@ -682,6 +693,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _continueEntry = ContinueEntry;
         _purchaseKind = InitialKind ?? TradeKind.Goods;
         if (HasTradeKind)
         {
@@ -987,13 +999,40 @@
         }
     }
 
-    private async Task PostAsync()
+    private bool _continueEntry;
+
+    /// <summary>Ticked "Tiếp tục nhập", carried over to the next new voucher.</summary>
+    [Parameter] public bool ContinueEntry { get; set; }
+
+    /// <summary>Asks the list to replace this form with an empty one after "Lưu".</summary>
+    [Parameter] public EventCallback<TradeKind> OnContinue { get; set; }
+
+    /// <summary>Adding a voucher that is not posted yet: the footer offers no "Ghi sổ" / "Bỏ ghi sổ".</summary>
+    private bool IsNewEntry => VoucherId is null && !_posted;
+
+    /// <summary>"Lưu": saves and posts; with "Tiếp tục nhập" a new empty voucher follows.</summary>
+    private async Task SaveAndPostAsync()
+    {
+        if (!CanEdit || !_canPost || _busy || !await SaveAsync() || !await PostCoreAsync())
+        {
+            return;
+        }
+
+        if (VoucherId is null && _continueEntry)
+        {
+            await OnContinue.InvokeAsync(_purchaseKind);
+        }
+    }
+
+    private async Task PostAsync() => await PostCoreAsync();
+
+    private async Task<bool> PostCoreAsync()
     {
         if (Tab.IsDirty || _id is null)
         {
             if (!await SaveAsync())
             {
-                return;
+                return false;
             }
         }
 
@@ -1006,7 +1045,7 @@
                 var message = string.Format(VoucherPageTexts.ConfirmWarnings, string.Join('\n', result.Value.Warnings.Select(w => "- " + w.Message)));
                 if (!await Shell.ConfirmAsync(message))
                 {
-                    return;
+                    return false;
                 }
 
                 result = await PostHandler.HandleAsync(new PostVoucherCommand(_id!.Value, true));
@@ -1015,11 +1054,12 @@
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;
-                return;
+                return false;
             }
 
             Toasts.Show(string.Format(VoucherPageTexts.PostedToast, _number), ToastKind.Success);
             await LoadAsync(_id!.Value);
+            return true;
         }
         finally
         {
@@ -1094,8 +1134,9 @@
 
     private Task OnShortcut(Shortcut shortcut) => shortcut switch
     {
-        Shortcut.Save => InvokeAsync(() => SaveAsync()),
-        Shortcut.Post => InvokeAsync(PostAsync),
+        Shortcut.Save => InvokeAsync(SaveAndPostAsync),
+        Shortcut.SaveDraft => InvokeAsync(() => SaveAsync()),
+        Shortcut.Post => InvokeAsync(IsNewEntry ? SaveAndPostAsync : PostAsync),
         Shortcut.Escape => InvokeAsync(CloseClickAsync),
         _ => Task.CompletedTask,
     };
