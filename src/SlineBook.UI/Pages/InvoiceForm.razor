@@ -250,7 +250,13 @@
                             }
                             <th style="width:190px">@AccountHeader</th>
                             <th style="min-width:150px">@VoucherPageTexts.Description</th>
-                            <th style="width:135px" class="num">@VoucherPageTexts.Amount</th>
+                            <th style="width:135px" class="num">@(HasTradeKind ? InvoiceTexts.LineTotal : VoucherPageTexts.Amount)</th>
+                            @if (HasTradeKind)
+                            {
+                                <th style="width:80px" class="num">@InvoiceTexts.DiscountRate</th>
+                                <th style="width:115px" class="num">@InvoiceTexts.DiscountAmount</th>
+                                <th style="width:135px" class="num">@InvoiceTexts.NetAmount</th>
+                            }
                             <th style="width:62px"></th>
                         </tr>
                     </thead>
@@ -289,7 +295,13 @@
                                                 CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                                 </td>
                                 <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
-                                <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
+                                <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => OnLineTotalChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                @if (HasTradeKind)
+                                {
+                                    <td class="num"><SbNumberInput Value="line.DiscountRate" Decimals="2" ValueChanged="v => OnDiscountRateChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                    <td class="num"><SbNumberInput Value="line.DiscountAmount" ValueChanged="v => OnDiscountAmountChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                    <td class="num">@SbFormat.Number(line.Net, 0)</td>
+                                }
                                 <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
                             </tr>
                         }
@@ -297,7 +309,13 @@
                     <tfoot>
                         <tr class="sb-strong">
                             <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0))">@InvoiceTexts.GoodsTotal</td>
-                            <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
+                            <td class="num">@SbFormat.Number(GrossTotal, 0)</td>
+                            @if (HasTradeKind)
+                            {
+                                <td></td>
+                                <td class="num">@SbFormat.Number(DiscountTotal, 0)</td>
+                                <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
+                            }
                             <td></td>
                         </tr>
                     </tfoot>
@@ -351,8 +369,15 @@
                     <div class="sb-summary-head">@InvoiceTexts.SummaryTitle</div>
                     <div class="sb-summary-row">
                         <span>@InvoiceTexts.GoodsTotal</span>
-                        <strong>@SbFormat.Number(GoodsTotal, 0)</strong>
+                        <strong>@SbFormat.Number(GrossTotal, 0)</strong>
                     </div>
+                    @if (DiscountTotal > 0m)
+                    {
+                        <div class="sb-summary-row">
+                            <span>@InvoiceTexts.Discount</span>
+                            <strong>-@SbFormat.Number(DiscountTotal, 0)</strong>
+                        </div>
+                    }
                     <div class="sb-summary-row">
                         <span>@InvoiceTexts.VatTotal</span>
                         <strong>@SbFormat.Number(VatTotal, 0)</strong>
@@ -377,8 +402,15 @@
                 <div class="sb-summary-head">@InvoiceTexts.SummaryTitle</div>
                 <div class="sb-summary-row">
                     <span>@InvoiceTexts.GoodsTotal</span>
-                    <strong>@SbFormat.Number(GoodsTotal, 0)</strong>
+                    <strong>@SbFormat.Number(GrossTotal, 0)</strong>
                 </div>
+                @if (DiscountTotal > 0m)
+                {
+                    <div class="sb-summary-row">
+                        <span>@InvoiceTexts.Discount</span>
+                        <strong>-@SbFormat.Number(DiscountTotal, 0)</strong>
+                    </div>
+                }
                 <div class="sb-summary-row">
                     <span>@InvoiceTexts.VatTotal</span>
                     <strong>@SbFormat.Number(VatTotal, 0)</strong>
@@ -496,7 +528,15 @@
 
         public string Description { get; set; } = string.Empty;
 
+        /// <summary>Line total before discount (what the user enters).</summary>
         public decimal? Amount { get; set; }
+
+        public decimal? DiscountRate { get; set; }
+
+        public decimal? DiscountAmount { get; set; }
+
+        /// <summary>Total after discount: what is posted, taxed and received into stock.</summary>
+        public decimal Net => (Amount ?? 0m) - (DiscountAmount ?? 0m);
 
         public decimal? Quantity { get; set; }
 
@@ -673,12 +713,48 @@
         MarkDirty();
     }
 
+    private void OnLineTotalChanged(LineRow line, decimal? total)
+    {
+        line.Amount = total;
+        ApplyDiscountRate(line);
+        MarkDirty();
+    }
+
+    private void OnDiscountRateChanged(LineRow line, decimal? rate)
+    {
+        line.DiscountRate = rate;
+        if (rate is null)
+        {
+            line.DiscountAmount = null;
+        }
+
+        ApplyDiscountRate(line);
+        MarkDirty();
+    }
+
+    /// <summary>A typed discount amount replaces the percentage.</summary>
+    private void OnDiscountAmountChanged(LineRow line, decimal? amount)
+    {
+        line.DiscountAmount = amount;
+        line.DiscountRate = null;
+        MarkDirty();
+    }
+
+    private static void ApplyDiscountRate(LineRow line)
+    {
+        if (line.DiscountRate is { } rate)
+        {
+            line.DiscountAmount = Math.Round((line.Amount ?? 0m) * rate / 100m, 0, MidpointRounding.AwayFromZero);
+        }
+    }
+
     /// <summary>Amount = quantity × unit price (rounded to VND) whenever both are present; the amount can still be typed over.</summary>
     private static void RecalculateAmount(LineRow line)
     {
         if (line.Quantity is { } quantity && line.UnitPrice is { } price)
         {
             line.Amount = Math.Round(quantity * price, 0, MidpointRounding.AwayFromZero);
+            ApplyDiscountRate(line);
         }
     }
 
@@ -686,7 +762,7 @@
     private void BuildVatRowsFromItems()
     {
         var groups = _lines
-            .Where(l => l.ItemId is not null && (l.Amount ?? 0m) > 0m && _itemsById.TryGetValue(l.ItemId.Value, out var item) && item.DefaultVatRate is not null)
+            .Where(l => l.ItemId is not null && l.Net > 0m && _itemsById.TryGetValue(l.ItemId.Value, out var item) && item.DefaultVatRate is not null)
             .GroupBy(l => _itemsById[l.ItemId!.Value].DefaultVatRate!.Value)
             .OrderBy(g => g.Key);
         var added = 0;
@@ -698,7 +774,7 @@
                 InvoiceDate = _invoiceDate,
                 PartnerTaxCode = PartnerTaxCode,
                 FilingPeriodStart = _filingStart,
-                GoodsAmount = group.Sum(l => l.Amount ?? 0m),
+                GoodsAmount = group.Sum(l => l.Net),
                 VatRatePercent = group.Key,
             };
             row.Recalculate();
@@ -746,7 +822,12 @@
 
     private bool CanEdit => !_posted && (_id is null ? _canCreate : _canUpdate);
 
-    private decimal GoodsTotal => _lines.Sum(l => l.Amount ?? 0m);
+    private decimal GrossTotal => _lines.Sum(l => l.Amount ?? 0m);
+
+    private decimal DiscountTotal => _lines.Sum(l => l.DiscountAmount ?? 0m);
+
+    /// <summary>Goods total after discount.</summary>
+    private decimal GoodsTotal => _lines.Sum(l => l.Net);
 
     private decimal VatTotal => _vatRows.Sum(r => r.VatAmount ?? 0m);
 
@@ -919,7 +1000,9 @@
                 UnitName = l.UnitName ?? string.Empty,
                 WarehouseId = l.WarehouseId is { } wid && wid != mainWarehouse ? wid.ToString() : string.Empty,
                 Description = l.Description ?? string.Empty,
-                Amount = l.Amount,
+                Amount = l.Amount + l.DiscountAmount,
+                DiscountRate = l.DiscountRate,
+                DiscountAmount = l.DiscountAmount > 0m ? l.DiscountAmount : null,
             });
         }
 
@@ -1012,7 +1095,7 @@
             return false;
         }
 
-        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId)>();
+        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId, decimal? DiscountRate, decimal DiscountAmount)>();
         var no = 0;
         foreach (var line in _lines)
         {
@@ -1035,6 +1118,13 @@
                 return false;
             }
 
+            var discount = HasTradeKind ? line.DiscountAmount ?? 0m : 0m;
+            if (discount < 0m || discount >= line.Amount!.Value || (HasTradeKind && line.DiscountRate is < 0m or > 100m))
+            {
+                _formError = string.Format(InvoiceTexts.DiscountInvalid, no);
+                return false;
+            }
+
             Guid? warehouseId = null;
             if (ThroughStock)
             {
@@ -1054,11 +1144,11 @@
                 warehouseId = parsed;
             }
 
-            inputs.Add((account?.Id, line.Amount!.Value, string.IsNullOrWhiteSpace(line.Description) ? null : line.Description.Trim(),
+            inputs.Add((account?.Id, line.Amount!.Value - discount, string.IsNullOrWhiteSpace(line.Description) ? null : line.Description.Trim(),
                 HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null,
                 HasTradeKind ? line.Quantity : null, HasTradeKind ? line.UnitPrice : null,
                 HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null,
-                warehouseId));
+                warehouseId, HasTradeKind ? line.DiscountRate : null, discount));
         }
 
         if (inputs.Count == 0)
@@ -1097,7 +1187,7 @@
                     inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description)).ToList(), vatLines, _isFixedAsset, _rowVersion))
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
-                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId)).ToList(),
+                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount)).ToList(),
                     vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
             if (result.IsFailure)
             {

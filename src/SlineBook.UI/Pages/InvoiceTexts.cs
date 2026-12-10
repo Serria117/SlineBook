@@ -39,6 +39,12 @@ public static class InvoiceTexts
     public const string GrandTotal = "Tổng thanh toán";
     public const string Remaining = "Còn nợ";
     public const string SummaryTitle = "Tổng hợp thanh toán";
+    public const string LineTotal = "Thành tiền";
+    public const string DiscountRate = "% CK";
+    public const string DiscountAmount = "Tiền CK";
+    public const string NetAmount = "Tiền sau CK";
+    public const string Discount = "Chiết khấu";
+    public const string DiscountInvalid = "Dòng {0}: chiết khấu phải từ 0 đến nhỏ hơn thành tiền.";
     public const string PickPartner = "Chọn nhà cung cấp hoặc khách hàng trong danh sách.";
     public const string NeedDates = "Nhập ngày chứng từ và ngày hạch toán.";
     public const string NeedLine = "Nhập ít nhất một dòng hàng hóa, dịch vụ.";

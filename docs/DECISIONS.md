@@ -269,3 +269,8 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
 - Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
 - **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C).
+
+## ADR-054 · Chiết khấu trên dòng chứng từ mua, bán (2026-12-10)
+- Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
+- `voucher_line.amount` là số sau chiết khấu, thêm `discount_rate`, `discount_amount` để hiển thị. Chiết khấu phải nhỏ hơn thành tiền.
+- Chưa làm: chiết khấu tổng cả hóa đơn.

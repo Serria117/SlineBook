@@ -17,7 +17,7 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1951,6 +1951,16 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<decimal?>("DiscountRate")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("discount_rate");
 
                     b.Property<Guid?>("ItemId")
                         .HasColumnType("uuid")

@@ -20,7 +20,9 @@ public sealed record VoucherLineInput(
     decimal? Quantity = null,
     decimal? UnitPrice = null,
     string? UnitName = null,
-    Guid? WarehouseId = null);
+    Guid? WarehouseId = null,
+    decimal? DiscountRate = null,
+    decimal DiscountAmount = 0m);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -65,6 +67,12 @@ public sealed class VoucherLine : Entity
     public decimal? UnitPrice { get; private set; }
 
     public string? UnitName { get; private set; }
+
+    /// <summary>Discount percent as entered; null when the discount was typed as an amount or there is none.</summary>
+    public decimal? DiscountRate { get; private set; }
+
+    /// <summary>Discount shown on the invoice line. <see cref="Amount"/> is already net of it, so postings, VAT and stock use the net.</summary>
+    public decimal DiscountAmount { get; private set; }
 
     public Guid? CostItemId { get; private set; }
 
@@ -121,6 +129,11 @@ public sealed class VoucherLine : Entity
             throw new DomainException("voucher.line_quantity_invalid", $"Dòng {lineNo}: số lượng và đơn giá không được âm.");
         }
 
+        if (input.DiscountAmount < 0m || input.DiscountRate is < 0m or > 100m)
+        {
+            throw new DomainException("voucher.line_discount_invalid", $"Dòng {lineNo}: chiết khấu không hợp lệ.");
+        }
+
         var unitName = input.UnitName?.Trim();
         if (unitName is { Length: > UnitNameMaxLength })
         {
@@ -148,6 +161,8 @@ public sealed class VoucherLine : Entity
             Quantity = input.Quantity,
             UnitPrice = input.UnitPrice,
             UnitName = string.IsNullOrEmpty(unitName) ? null : unitName,
+            DiscountRate = input.DiscountRate,
+            DiscountAmount = input.DiscountAmount,
             CostItemId = input.CostItemId,
             DepartmentId = input.DepartmentId,
             DebitBankAccountId = input.DebitBankAccountId,
