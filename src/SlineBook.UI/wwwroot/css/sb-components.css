@@ -565,6 +565,8 @@ a { color: var(--sb-accent); }
 .sb-invoice-totals { display: grid; grid-template-columns: auto auto; justify-content: end; gap: 4px 32px; margin-top: 12px; padding-right: 8px; text-align: right; font-variant-numeric: tabular-nums; }
 .sb-review-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 12px 0; }
 .sb-review-options .sb-check { margin-left: 0; }
+.sb-review-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sb-review-bulk-account { width: 360px; }
 .sb-review-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--sb-font-size-sm); color: var(--sb-text-muted); }
 .sb-review-sub .sb-check { margin-left: 0; color: var(--sb-text); }
 .sb-table.sb-review-lines { table-layout: fixed; width: 100%; min-width: 980px; }

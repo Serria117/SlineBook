@@ -33,6 +33,10 @@ public static class EInvoicePageTexts
     public const string ImportSummary = "Đã nạp {0} hóa đơn mua vào, {1} bán ra; bổ sung {4}; {2} hóa đơn đã có từ trước, {3} mục không nhận.";
     public const string Invoice = "Số / Ký hiệu";
     public const string CreateShort = "Tạo mới";
+    public const string CommonAccount = "Tài khoản chung";
+    public const string ApplyAll = "Áp cho tất cả dòng";
+    public const string ApplyTicked = "Áp cho {0} dòng đã chọn";
+    public const string TickAll = "Chọn tất cả dòng";
     public const string Batch = "Lập hàng loạt";
     public const string BatchMenu = "Chọn phạm vi lập";
     public const string BatchAll = "Lập tất cả";

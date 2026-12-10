@@ -102,10 +102,29 @@
             }
             else
             {
+                @if (_rows.Count > 1)
+                {
+                    <div class="sb-review-bulk">
+                        <span>@EInvoicePageTexts.CommonAccount</span>
+                        <div class="sb-review-bulk-account">
+                            <SbComboBox Items="_accountOptions" @bind-Value="_bulkAccount" AllowCreate="false" />
+                        </div>
+                        <button type="button" class="sb-btn" disabled="@(!_accountIds.ContainsKey(_bulkAccount))" @onclick="ApplyAccount">
+                            @(TickedCount == 0 ? EInvoicePageTexts.ApplyAll : string.Format(EInvoicePageTexts.ApplyTicked, TickedCount))
+                        </button>
+                    </div>
+                }
                 <div class="sb-table-wrap">
                     <table class="sb-table sb-review-lines">
                         <thead>
                             <tr>
+                                @if (_rows.Count > 1)
+                                {
+                                    <th style="width:40px">
+                                        <input type="checkbox" aria-label="@EInvoicePageTexts.TickAll" title="@EInvoicePageTexts.TickAll"
+                                               checked="@(TickedCount == _rows.Count)" @onchange="e => TickAll((bool)e.Value!)" />
+                                    </th>
+                                }
                                 <th>@EInvoicePageTexts.ItemName</th>
                                 <th class="num" style="width:70px">@EInvoicePageTexts.Quantity</th>
                                 <th class="num" style="width:110px">@EInvoicePageTexts.Amount</th>
@@ -119,6 +138,10 @@
                             @foreach (var row in _rows)
                             {
                                 <tr>
+                                    @if (_rows.Count > 1)
+                                    {
+                                        <td><input type="checkbox" @bind="row.Ticked" aria-label="@row.Line.ItemName" /></td>
+                                    }
                                     <td>
                                         <div>@row.Line.ItemName</div>
                                         <div class="sb-muted">@row.Line.SellerItemCode @row.Line.UnitName @row.Line.VatRateText</div>
@@ -236,6 +259,8 @@
 
         public string AccountText { get; set; } = string.Empty;
 
+        public bool Ticked { get; set; }
+
         public decimal? Factor { get; set; } = 1m;
     }
 
@@ -254,6 +279,7 @@
     private DateOnly? _postingDate;
     private bool _deductible = true;
     private bool _retail;
+    private string _bulkAccount = string.Empty;
     private bool _unassignedIsService;
     private bool _saleChoices;
     private OpeningOptions? _options;
@@ -373,6 +399,7 @@
         _collapse = d.Collapse;
         _collapseDescription = d.CollapseDescription;
         _collapseAccount = AccountText(d.DefaultAccountId);
+        _bulkAccount = string.Empty;
         _warehouseId = (d.RememberedDefault ? d.WarehouseId : _warehouses.FirstOrDefault()?.Id)?.ToString() ?? string.Empty;
         _rows = d.Lines.Select(line => new Row
         {
@@ -394,6 +421,28 @@
         {
             await LoadDraftAsync(id, partnerId);
         }
+    }
+
+    private int TickedCount => _rows.Count(r => r.Ticked);
+
+    private void TickAll(bool ticked)
+    {
+        foreach (var row in _rows)
+        {
+            row.Ticked = ticked;
+        }
+    }
+
+    /// <summary>Gives one account to the ticked lines, or to every line when none is ticked. The lines stay separate.</summary>
+    private void ApplyAccount()
+    {
+        var some = TickedCount > 0;
+        foreach (var row in _rows.Where(r => !some || r.Ticked))
+        {
+            row.AccountText = _bulkAccount;
+        }
+
+        TickAll(false);
     }
 
     private async Task OnModeAsync(Row row, LineMode mode)
