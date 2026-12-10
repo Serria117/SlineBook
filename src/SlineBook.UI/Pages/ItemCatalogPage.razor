@@ -27,10 +27,6 @@
 
     <div class="sb-filter-bar">
         <input class="sb-input sb-search" placeholder="@ItemPageTexts.SearchPlaceholder" value="@_search" @oninput="OnSearchAsync" />
-        <label class="sb-check">
-            <input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" />
-            @UiText.ShowInactive
-        </label>
     </div>
 
     @if (_error is not null)
@@ -90,7 +86,7 @@
     private List<ItemDto> _rows = [];
     private ItemDto? _selected, _editing;
     private string _search = string.Empty;
-    private bool _showInactive = true, _loading = true, _canManage, _dialogOpen, _readOnly;
+    private bool _loading = true, _canManage, _dialogOpen, _readOnly;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
@@ -103,7 +99,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        var result = await ListHandler.HandleAsync(new ListItemsQuery(_search, _showInactive));
+        var result = await ListHandler.HandleAsync(new ListItemsQuery(_search));
         _loading = false;
         if (result.IsFailure)
         {
@@ -124,12 +120,6 @@
     private Task OnSearchAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? string.Empty;
-        return LoadAsync();
-    }
-
-    private Task ToggleInactiveAsync(ChangeEventArgs e)
-    {
-        _showInactive = e.Value is true;
         return LoadAsync();
     }
 

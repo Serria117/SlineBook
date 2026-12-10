@@ -30,10 +30,6 @@
 
     <div class="sb-filter-bar">
         <input class="sb-input sb-search" placeholder="@BankAccountPageTexts.Search" value="@_search" @oninput="OnSearchAsync" />
-        <label class="sb-check">
-            <input type="checkbox" checked="@_showInactive" @onchange="ToggleInactiveAsync" />
-            @UiText.ShowInactive
-        </label>
     </div>
 
     @if (_error is not null)
@@ -167,7 +163,7 @@
     private Form? _form;
     private string _search = string.Empty;
     private string? _error, _formError, _errBank, _errNumber, _errGl;
-    private bool _showInactive, _loading = true, _dialogOpen, _saving, _canManage;
+    private bool _loading = true, _dialogOpen, _saving, _canManage;
 
     private sealed class Form
     {
@@ -230,7 +226,6 @@
     {
         var terms = ModuleRegistry.Normalize(_search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _rows = _all
-            .Where(b => _showInactive || b.IsActive || terms.Length > 0)
             .Where(b => terms.All(t => ModuleRegistry.Normalize($"{b.Code} {b.BankCode} {b.BankName} {b.AccountNumber} {b.AccountHolder} {b.Branch} {b.GlAccountNumber} {b.GlAccountName}").Contains(t, StringComparison.Ordinal)))
             .ToList();
         _selected = _selected is null ? null : _rows.FirstOrDefault(r => r.Id == _selected.Id);
@@ -240,13 +235,6 @@
     private Task OnSearchAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? string.Empty;
-        ApplyFilter();
-        return Task.CompletedTask;
-    }
-
-    private Task ToggleInactiveAsync(ChangeEventArgs e)
-    {
-        _showInactive = e.Value is true;
         ApplyFilter();
         return Task.CompletedTask;
     }
