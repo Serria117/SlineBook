@@ -27,6 +27,7 @@
 @inject Authorizer Authorizer
 @inject IShellService Shell
 @inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListWarehouses
 @inject ToastService Toasts
 @inject ShortcutService Shortcuts
 @inject TabContext Tab
@@ -139,6 +140,31 @@
             </label>
         }
 
+        @if (UsesStock)
+        {
+            <div class="sb-actions sb-pad">
+                <label class="sb-checkbox">
+                    <input type="checkbox" checked="@_noStock" disabled="@(!CanEdit)" @onchange="e => { _noStock = (bool)e.Value!; MarkDirty(); }" />
+                    @StockPageTexts.NoStock
+                </label>
+                @if (!_noStock)
+                {
+                    <label>@StockPageTexts.Warehouse</label>
+                    <select class="sb-input" disabled="@(!CanEdit)" value="@_warehouseId" @onchange="e => { _warehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
+                        <option value="">@StockPageTexts.ChooseWarehouse</option>
+                        @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == _warehouseId))
+                        {
+                            <option value="@w.Id" selected="@(w.Id.ToString() == _warehouseId)">@w.Name</option>
+                        }
+                    </select>
+                    @if (_warehouses.Count == 0)
+                    {
+                        <span class="sb-muted">@StockPageTexts.NoWarehouseHint</span>
+                    }
+                }
+            </div>
+        }
+
         <div class="sb-section-header sb-mt">@(IsPurchase ? InvoiceTexts.PurchaseLines : InvoiceTexts.SalesLines)</div>
         <div class="sb-table-wrap">
             <table class="sb-table">
@@ -151,6 +177,10 @@
                             <th style="width:80px">@ItemPageTexts.Unit</th>
                             <th style="width:110px" class="num">@ItemPageTexts.Quantity</th>
                             <th style="width:140px" class="num">@ItemPageTexts.UnitPrice</th>
+                        }
+                        @if (ThroughStock)
+                        {
+                            <th style="width:150px">@StockPageTexts.Warehouse</th>
                         }
                         <th style="width:320px">@AccountHeader</th>
                         <th>@VoucherPageTexts.Description</th>
@@ -175,6 +205,18 @@
                                 <td class="num"><SbNumberInput Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
                                 <td class="num"><SbNumberInput Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
                             }
+                            @if (ThroughStock)
+                            {
+                                <td>
+                                    <select class="sb-input" disabled="@(!CanEdit)" value="@line.WarehouseId" @onchange="e => { line.WarehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
+                                        <option value="">@StockPageTexts.SameWarehouse</option>
+                                        @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == line.WarehouseId))
+                                        {
+                                            <option value="@w.Id" selected="@(w.Id.ToString() == line.WarehouseId)">@w.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                            }
                             <td>
                                 <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
                                             Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
@@ -188,7 +230,7 @@
                 </tbody>
                 <tfoot>
                     <tr class="sb-strong">
-                        <td colspan="@(HasTradeKind ? 7 : 2)">@InvoiceTexts.GoodsTotal</td>
+                        <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0))">@InvoiceTexts.GoodsTotal</td>
                         <td class="num">@SbFormat.Number(GoodsTotal, 0)</td>
                         <td></td>
                     </tr>
@@ -357,6 +399,9 @@
         public decimal? UnitPrice { get; set; }
 
         public string UnitName { get; set; } = string.Empty;
+
+        /// <summary>Warehouse of this line when it differs from the voucher's; empty follows the voucher.</summary>
+        public string WarehouseId { get; set; } = string.Empty;
     }
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
@@ -409,6 +454,23 @@
                 ? _purchaseFixedAssetOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true))
                 : _purchaseGoodsOptions ??= SbComboOptions.FromAccounts(_options, a => PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false));
         }
+    }
+
+    private List<CatalogItemDto> _warehouses = [];
+    private string _warehouseId = string.Empty;
+    private bool _noStock;
+
+    /// <summary>Goods purchases and sales can go through a warehouse; services and fixed assets never do.</summary>
+    private bool UsesStock => HasTradeKind && _purchaseKind == TradeKind.Goods && !_isFixedAsset;
+
+    private bool ThroughStock => UsesStock && !_noStock;
+
+    private async Task LoadWarehousesAsync()
+    {
+        var result = await ListWarehouses.HandleAsync(new ListCatalogItemsQuery("warehouses", null, true));
+        _warehouses = result.IsSuccess ? result.Value.ToList() : [];
+        _warehouseId = _warehouses.FirstOrDefault(w => w.IsActive)?.Id.ToString() ?? string.Empty;
+        _noStock = _warehouses.Count == 0;
     }
 
     private Dictionary<Guid, ItemDto> _itemsById = [];
@@ -624,6 +686,7 @@
         if (HasTradeKind)
         {
             await LoadItemsAsync();
+            await LoadWarehousesAsync();
         }
 
         _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
@@ -704,6 +767,10 @@
         var partner = _options.Partners.FirstOrDefault(p => p.Id == v.PartnerId);
         _partnerText = partner is null ? string.Empty : PartnerLabel(partner);
         _lines.Clear();
+        var mainWarehouse = v.Lines.Where(l => l.Kind == VoucherLineKind.Main && l.WarehouseId != null)
+            .GroupBy(l => l.WarehouseId!.Value).OrderByDescending(g => g.Count()).Select(g => (Guid?)g.Key).FirstOrDefault();
+        _noStock = mainWarehouse is null;
+        _warehouseId = mainWarehouse?.ToString() ?? _warehouses.FirstOrDefault(w => w.IsActive)?.Id.ToString() ?? string.Empty;
         foreach (var l in v.Lines.Where(l => l.Kind == VoucherLineKind.Main))
         {
             // An adjustment books the opposite way round from its invoice.
@@ -717,6 +784,7 @@
                 Quantity = l.Quantity,
                 UnitPrice = l.UnitPrice,
                 UnitName = l.UnitName ?? string.Empty,
+                WarehouseId = l.WarehouseId is { } wid && wid != mainWarehouse ? wid.ToString() : string.Empty,
                 Description = l.Description ?? string.Empty,
                 Amount = l.Amount,
             });
@@ -810,7 +878,7 @@
             return false;
         }
 
-        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName)>();
+        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId)>();
         var no = 0;
         foreach (var line in _lines)
         {
@@ -833,10 +901,30 @@
                 return false;
             }
 
+            Guid? warehouseId = null;
+            if (ThroughStock)
+            {
+                var chosen = string.IsNullOrEmpty(line.WarehouseId) ? _warehouseId : line.WarehouseId;
+                if (!Guid.TryParse(chosen, out var parsed))
+                {
+                    _formError = StockPageTexts.NeedWarehouse;
+                    return false;
+                }
+
+                if (line.ItemId is null || line.Quantity is not > 0m)
+                {
+                    _formError = string.Format(StockPageTexts.NeedItemAndQuantity, no);
+                    return false;
+                }
+
+                warehouseId = parsed;
+            }
+
             inputs.Add((account?.Id, line.Amount!.Value, string.IsNullOrWhiteSpace(line.Description) ? null : line.Description.Trim(),
                 HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null,
                 HasTradeKind ? line.Quantity : null, HasTradeKind ? line.UnitPrice : null,
-                HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null));
+                HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null,
+                warehouseId));
         }
 
         if (inputs.Count == 0)
@@ -875,7 +963,7 @@
                     inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description)).ToList(), vatLines, _isFixedAsset, _rowVersion))
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
-                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName)).ToList(),
+                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId)).ToList(),
                     vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
             if (result.IsFailure)
             {

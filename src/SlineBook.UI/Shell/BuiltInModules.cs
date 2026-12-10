@@ -325,6 +325,20 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuReports,
         };
+        yield return new ModuleDefinition("stock-report", StockPageTexts.ReportTitle, "rep", UiText.GroupReportsSystem, typeof(StockReportPage), Permissions.VoucherView,
+            ["nhập xuất tồn", "thẻ kho", "tồn kho", "giá xuất kho", "kho"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuReports,
+            Sectors = BusinessSector.Trade | BusinessSector.Manufacturing | BusinessSector.Construction,
+        };
+        yield return new ModuleDefinition("opening-stock", StockPageTexts.OpeningTitle, "box", UiText.GroupReportsSystem, typeof(OpeningStockPage), Permissions.VoucherView,
+            ["tồn đầu kỳ", "tồn kho", "kho"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            Sectors = BusinessSector.Trade | BusinessSector.Manufacturing | BusinessSector.Construction,
+        };
         yield return new ModuleDefinition("opening-balances", OpeningPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(OpeningBalances), Permissions.VoucherView)
         {
             Order = order++,

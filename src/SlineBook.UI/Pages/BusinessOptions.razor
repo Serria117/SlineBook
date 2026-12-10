@@ -2,6 +2,7 @@
 @using System.Globalization
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
+@using SlineBook.Application.Inventory
 @using SlineBook.Application.Policies
 @using SlineBook.Application.Security
 @using SlineBook.Domain.Datasets
@@ -12,6 +13,8 @@
 @inject ICommandHandler<ChangePolicyCommand, Result> ChangePolicy
 @inject ICommandHandler<SaveVatDirectRateCommand, Result<Guid>> SaveRate
 @inject ICommandHandler<SetVatDirectRateActiveCommand, Result> SetRateActive
+@inject IQueryHandler<GetStockSettingsQuery, Result<StockSettingsDto>> GetStockSettings
+@inject ICommandHandler<SetStockSettingsCommand, Result> SetStockSettings
 @inject Authorizer Authorizer
 @inject ToastService Toasts
 @inject IShellService Shell
@@ -74,6 +77,15 @@
             {
                 <div class="sb-actions"><button class="sb-btn sb-btn-primary" @onclick="SaveProfileAsync">@UiText.Save</button></div>
             }
+        </section>
+
+        <section class="sb-card">
+            <h2>@StockPageTexts.Warehouse</h2>
+            <label class="sb-check">
+                <input type="checkbox" disabled="@(!_canChange)" checked="@_allowNegativeStock" @onchange="SaveStockSettingsAsync" />
+                @StockPageTexts.AllowNegative
+            </label>
+            <div class="sb-muted">@StockPageTexts.AllowNegativeHint</div>
         </section>
 
         <section class="sb-card">
@@ -235,6 +247,30 @@
 </SbDialog>
 
 @code {
+    private bool _allowNegativeStock;
+
+    private async Task LoadStockSettingsAsync()
+    {
+        var stock = await GetStockSettings.HandleAsync(new GetStockSettingsQuery());
+        _allowNegativeStock = stock.IsSuccess && stock.Value.AllowNegativeStock;
+    }
+
+    private async Task SaveStockSettingsAsync(ChangeEventArgs e)
+    {
+        var allow = e.Value is true;
+        var result = await SetStockSettings.HandleAsync(new SetStockSettingsCommand(allow));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+        }
+        else
+        {
+            Toasts.Show(StockPageTexts.NegativeSaved, ToastKind.Success);
+        }
+
+        await LoadStockSettingsAsync();
+    }
+
     private BusinessSettingsDto? _settings;
     private string? _error;
     private bool _canChange;
@@ -288,6 +324,7 @@
         }
 
         _error = null;
+        await LoadStockSettingsAsync();
         _settings = result.Value;
         _sectors = _settings.Sectors;
         _quantityDecimals = _settings.QuantityDecimals;

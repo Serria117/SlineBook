@@ -1,0 +1,213 @@
+@* Opening stock by warehouse and item at the accounting start date. Add and edit in a modal. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.Inventory
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Catalogs
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListOpeningStockQuery, Result<OpeningStockList>> ListHandler
+@inject ICommandHandler<SaveOpeningStockCommand, Result> SaveHandler
+@inject ICommandHandler<DeleteOpeningStockCommand, Result> DeleteHandler
+@inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListWarehouses
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@StockPageTexts.OpeningTitle</h1>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.AddNew" Primary="true" Disabled="@(!_canManage)" OnClick="() => Open(null)" />
+            <span class="sb-toolbar-sep"></span>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_list is null)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else
+    {
+        @if (_list.StockTotal != _list.AccountTotal)
+        {
+            <div class="sb-error">@string.Format(StockPageTexts.Mismatch, SbFormat.Number(_list.StockTotal, 0), SbFormat.Number(_list.AccountTotal, 0))</div>
+        }
+        @if (_list.Rows.Count == 0)
+        {
+            <SbEmptyState Title="@StockPageTexts.OpeningEmpty" Text="@StockPageTexts.OpeningEmptyDetail" Icon="list" />
+        }
+        else
+        {
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th>@StockPageTexts.Warehouse</th>
+                            <th>@StockPageTexts.ItemCode</th>
+                            <th>@StockPageTexts.ItemName</th>
+                            <th>@StockPageTexts.Unit</th>
+                            <th class="num">@StockPageTexts.Quantity</th>
+                            <th class="num">@StockPageTexts.Value</th>
+                            <th style="width:160px"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _list.Rows)
+                        {
+                            <tr @key="row.Id">
+                                <td>@row.WarehouseName</td>
+                                <td class="sb-strong">@row.ItemCode</td>
+                                <td>@row.ItemName</td>
+                                <td>@row.UnitName</td>
+                                <td class="num">@row.Quantity.ToString("#,##0.####", SbFormat.Culture)</td>
+                                <td class="num">@SbFormat.Number(row.Amount, 0)</td>
+                                <td class="num">
+                                    <button type="button" class="sb-btn" disabled="@(!_canManage)" @onclick="() => Open(row)">@UiText.Edit</button>
+                                    <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canManage)" @onclick="() => DeleteAsync(row)">@UiText.Delete</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="5">@StockPageTexts.Total</td>
+                            <td class="num">@SbFormat.Number(_list.StockTotal, 0)</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_dialogOpen" Title="@(_editing is null ? StockPageTexts.OpeningNew : StockPageTexts.OpeningEdit)" Width="560px">
+    <ChildContent>
+        <div class="sb-form-grid">
+            <SbFormField Label="@StockPageTexts.Warehouse" Required="true">
+                <select @bind="_warehouseId" disabled="@(_editing is not null)">
+                    <option value="">@StockPageTexts.ChooseWarehouse</option>
+                    @foreach (var w in _warehouses)
+                    {
+                        <option value="@w.Id">@w.Name</option>
+                    }
+                </select>
+            </SbFormField>
+            <SbFormField Label="@StockPageTexts.Item" Required="true">
+                <SbComboBox Items="_itemOptions" @bind-Value="_itemId" Disabled="@(_editing is not null)"
+                            CodeHeader="@StockPageTexts.ItemCode" NameHeader="@StockPageTexts.ItemName" CodeWidth="110px" />
+            </SbFormField>
+            <SbFormField Label="@StockPageTexts.Quantity" Required="true">
+                <SbNumberInput Value="_quantity" ValueChanged="v => _quantity = v" />
+            </SbFormField>
+            <SbFormField Label="@StockPageTexts.Value" Required="true">
+                <SbNumberInput Value="_amount" ValueChanged="v => _amount = v" />
+            </SbFormField>
+            @if (_formError is not null)
+            {
+                <div class="sb-field-error">@_formError</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="() => _dialogOpen = false">@UiText.Cancel</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private OpeningStockList? _list;
+    private List<CatalogItemDto> _warehouses = [];
+    private IReadOnlyList<SbComboOption> _itemOptions = [];
+    private OpeningStockDto? _editing;
+    private string _warehouseId = string.Empty, _itemId = string.Empty;
+    private decimal? _quantity, _amount;
+    private string? _error, _formError;
+    private bool _canManage, _dialogOpen, _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.Require(PermissionCodes.OpeningManage) is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await ListHandler.HandleAsync(new ListOpeningStockQuery());
+        _error = result.IsFailure ? result.Error!.Message : null;
+        _list = result.IsSuccess ? result.Value : null;
+    }
+
+    private async Task Open(OpeningStockDto? row)
+    {
+        var warehouses = await ListWarehouses.HandleAsync(new ListCatalogItemsQuery("warehouses", null, true));
+        _warehouses = warehouses.IsSuccess ? warehouses.Value.ToList() : [];
+        var items = await ListItems.HandleAsync(new ListItemsQuery(null, true));
+        _itemOptions = items.IsSuccess
+            ? items.Value.Where(i => i.Kind != ItemKind.Service && (i.IsActive || i.Id == row?.ItemId))
+                .Select(i => new SbComboOption(i.Id.ToString(), i.Code, i.Name, displayText: i.Code + " – " + i.Name)).ToList()
+            : [];
+        _editing = row;
+        _warehouseId = row?.WarehouseId.ToString() ?? _warehouses.FirstOrDefault(w => w.IsActive)?.Id.ToString() ?? string.Empty;
+        _itemId = row?.ItemId.ToString() ?? string.Empty;
+        _quantity = row?.Quantity;
+        _amount = row?.Amount;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Guid.TryParse(_itemId, out var itemId) || !Guid.TryParse(_warehouseId, out var warehouseId))
+        {
+            _formError = StockPageTexts.NeedItem;
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var result = await SaveHandler.HandleAsync(new SaveOpeningStockCommand(
+                _editing?.Id, itemId, warehouseId, _quantity ?? 0m, _amount ?? 0m, _editing?.RowVersion ?? 0));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return;
+            }
+
+            _dialogOpen = false;
+            Toasts.Show(UiText.Saved, ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(OpeningStockDto row)
+    {
+        if (!await Shell.ConfirmAsync(string.Format(StockPageTexts.ConfirmDeleteOpening, row.ItemCode, row.WarehouseName), StockPageTexts.OpeningTitle))
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteOpeningStockCommand(row.Id));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        await LoadAsync();
+    }
+}

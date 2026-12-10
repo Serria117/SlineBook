@@ -1,0 +1,235 @@
+@* "Nhập - xuất - tồn" by item and warehouse; "Thẻ kho" of a row opens in a modal. Period-average cost is calculated here. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.Inventory
+@using SlineBook.Application.Security
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<StockSummaryQuery, Result<IReadOnlyList<StockSummaryRow>>> SummaryHandler
+@inject IQueryHandler<StockCardQuery, Result<StockCard>> CardHandler
+@inject ICommandHandler<CalculateStockCostCommand, Result<StockCostResult>> CalculateHandler
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListWarehouses
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@StockPageTexts.ReportTitle</h1>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@StockPageTexts.CalculateCost" Disabled="@(!_canCalculate || _busy)" OnClick="CalculateAsync" />
+        </SbToolbar>
+    </div>
+
+    <div class="sb-filter-bar">
+        <label>@StockPageTexts.From</label>
+        <SbDateInput Value="_from" ValueChanged="d => _from = d" />
+        <label>@StockPageTexts.To</label>
+        <SbDateInput Value="_to" ValueChanged="d => _to = d" />
+        <select class="sb-input" @bind="_warehouseId">
+            <option value="">@StockPageTexts.AllWarehouses</option>
+            @foreach (var w in _warehouses)
+            {
+                <option value="@w.Id">@w.Name</option>
+            }
+        </select>
+        <button type="button" class="sb-btn sb-btn-primary" @onclick="LoadAsync">@StockPageTexts.View</button>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@StockPageTexts.ReportEmpty" Text="@StockPageTexts.ReportEmptyDetail" Icon="list" />
+    }
+    else
+    {
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2">@StockPageTexts.Warehouse</th>
+                        <th rowspan="2">@StockPageTexts.ItemCode</th>
+                        <th rowspan="2">@StockPageTexts.ItemName</th>
+                        <th rowspan="2">@StockPageTexts.Unit</th>
+                        <th colspan="2" class="num">@StockPageTexts.Opening</th>
+                        <th colspan="2" class="num">@StockPageTexts.Receipt</th>
+                        <th colspan="2" class="num">@StockPageTexts.Issue</th>
+                        <th colspan="2" class="num">@StockPageTexts.Closing</th>
+                        <th rowspan="2"></th>
+                    </tr>
+                    <tr>
+                        @for (var i = 0; i < 4; i++)
+                        {
+                            <th class="num">@StockPageTexts.Quantity</th>
+                            <th class="num">@StockPageTexts.Value</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <td>@row.WarehouseName</td>
+                            <td class="sb-strong">@row.ItemCode</td>
+                            <td>@row.ItemName @if (row.HasProvisionalCost) { <span class="sb-badge sb-badge-muted">@StockPageTexts.Provisional</span> }</td>
+                            <td>@row.UnitName</td>
+                            <td class="num">@Qty(row.OpeningQuantity)</td>
+                            <td class="num">@SbFormat.Number(row.OpeningAmount, 0)</td>
+                            <td class="num">@Qty(row.ReceiptQuantity)</td>
+                            <td class="num">@SbFormat.Number(row.ReceiptAmount, 0)</td>
+                            <td class="num">@Qty(row.IssueQuantity)</td>
+                            <td class="num">@SbFormat.Number(row.IssueAmount, 0)</td>
+                            <td class="num">@Qty(row.ClosingQuantity)</td>
+                            <td class="num">@SbFormat.Number(row.ClosingAmount, 0)</td>
+                            <td class="num"><button type="button" class="sb-btn" @onclick="() => OpenCardAsync(row)">@StockPageTexts.Card</button></td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sb-strong">
+                        <td colspan="4">@StockPageTexts.Total</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.OpeningAmount), 0)</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.ReceiptAmount), 0)</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.IssueAmount), 0)</td>
+                        <td></td>
+                        <td class="num">@SbFormat.Number(_rows.Sum(r => r.ClosingAmount), 0)</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_cardOpen" Title="@_cardTitle" Width="1000px">
+    <ChildContent>
+        @if (_card is not null)
+        {
+            <div class="sb-table-wrap">
+                <table class="sb-table">
+                    <thead>
+                        <tr>
+                            <th>@StockPageTexts.Date</th>
+                            <th>@StockPageTexts.VoucherNumber</th>
+                            <th>@StockPageTexts.Description</th>
+                            <th class="num">@StockPageTexts.Receipt</th>
+                            <th class="num">@StockPageTexts.Value</th>
+                            <th class="num">@StockPageTexts.Issue</th>
+                            <th class="num">@StockPageTexts.Value</th>
+                            <th class="num">@StockPageTexts.Balance</th>
+                            <th class="num">@StockPageTexts.Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="sb-strong">
+                            <td colspan="7">@StockPageTexts.Opening</td>
+                            <td class="num">@Qty(_card.OpeningQuantity)</td>
+                            <td class="num">@SbFormat.Number(_card.OpeningAmount, 0)</td>
+                        </tr>
+                        @foreach (var row in _card.Rows)
+                        {
+                            <tr>
+                                <td>@row.Date.ToString("dd/MM/yyyy", SbFormat.Culture)</td>
+                                <td>@row.VoucherNumber</td>
+                                <td>@row.Description @if (row.IsCostProvisional) { <span class="sb-badge sb-badge-muted">@StockPageTexts.Provisional</span> }</td>
+                                <td class="num">@Qty(row.ReceiptQuantity)</td>
+                                <td class="num">@SbFormat.Number(row.ReceiptAmount, 0)</td>
+                                <td class="num">@Qty(row.IssueQuantity)</td>
+                                <td class="num">@SbFormat.Number(row.IssueAmount, 0)</td>
+                                <td class="num">@Qty(row.BalanceQuantity)</td>
+                                <td class="num">@SbFormat.Number(row.BalanceAmount, 0)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn sb-btn-primary" @onclick="() => _cardOpen = false">@UiText.Close</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private IReadOnlyList<StockSummaryRow> _rows = [];
+    private List<CatalogItemDto> _warehouses = [];
+    private DateOnly? _from, _to;
+    private string _warehouseId = string.Empty, _cardTitle = string.Empty;
+    private string? _error;
+    private StockCard? _card;
+    private bool _cardOpen, _canCalculate, _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canCalculate = Authorizer.Require(PermissionCodes.VoucherPost) is null;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _from = new DateOnly(today.Year, today.Month, 1);
+        _to = _from.Value.AddMonths(1).AddDays(-1);
+        var warehouses = await ListWarehouses.HandleAsync(new ListCatalogItemsQuery("warehouses", null, true));
+        _warehouses = warehouses.IsSuccess ? warehouses.Value.ToList() : [];
+        await LoadAsync();
+    }
+
+    private static string Qty(decimal value) => value.ToString("#,##0.####", SbFormat.Culture);
+
+    private async Task LoadAsync()
+    {
+        if (_from is not { } from || _to is not { } to)
+        {
+            return;
+        }
+
+        var result = await SummaryHandler.HandleAsync(new StockSummaryQuery(from, to, Guid.TryParse(_warehouseId, out var id) ? id : null));
+        _error = result.IsFailure ? result.Error!.Message : null;
+        _rows = result.IsSuccess ? result.Value : [];
+    }
+
+    private async Task OpenCardAsync(StockSummaryRow row)
+    {
+        var result = await CardHandler.HandleAsync(new StockCardQuery(row.ItemId, row.WarehouseId, _from!.Value, _to!.Value));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Error);
+            return;
+        }
+
+        _card = result.Value;
+        _cardTitle = string.Format(StockPageTexts.CardTitle, row.ItemCode + " – " + row.ItemName, row.WarehouseName);
+        _cardOpen = true;
+    }
+
+    /// <summary>Calculates the month of the "to" date.</summary>
+    private async Task CalculateAsync()
+    {
+        if (_to is not { } to || !await Shell.ConfirmAsync(string.Format(StockPageTexts.ConfirmCalculate, to.Month, to.Year), StockPageTexts.CalculateCost))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await CalculateHandler.HandleAsync(new CalculateStockCostCommand(to.Year, to.Month));
+            if (result.IsFailure)
+            {
+                Toasts.Show(result.Error!.Message, ToastKind.Error);
+                return;
+            }
+
+            Toasts.Show(string.Format(StockPageTexts.Calculated, result.Value.Issues), ToastKind.Success);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
