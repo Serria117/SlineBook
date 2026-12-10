@@ -70,6 +70,12 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<EInvoiceFile> EInvoiceFiles => Set<EInvoiceFile>();
 
+    public DbSet<EInvoiceVoucher> EInvoiceVouchers => Set<EInvoiceVoucher>();
+
+    public DbSet<ItemMapping> ItemMappings => Set<ItemMapping>();
+
+    public DbSet<PartnerImportDefault> PartnerImportDefaults => Set<PartnerImportDefault>();
+
     public DbSet<PostingRoleSetting> PostingRoleSettings => Set<PostingRoleSetting>();
 
     public Task<CodeSequence?> LockCodeSequenceAsync(string entityType, CancellationToken cancellationToken = default) =>
@@ -362,6 +368,49 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(f => f.Content).IsRequired();
             b.HasIndex(f => f.EInvoiceId);
             b.HasOne<EInvoice>().WithMany().HasForeignKey(f => f.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EInvoiceVoucher>(b =>
+        {
+            b.ToTable("einvoice_voucher");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(15);
+            b.HasIndex(x => new { x.EInvoiceId, x.VoucherId }).IsUnique();
+            b.HasOne<EInvoice>().WithMany().HasForeignKey(x => x.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Remembered choices are only hints: they go away with the partner, item or account they point at.
+        modelBuilder.Entity<ItemMapping>(b =>
+        {
+            b.ToTable("item_mapping");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
+            b.Property(x => x.KeyKind).HasConversion<string>().HasMaxLength(10);
+            b.Property(x => x.Key).HasMaxLength(ItemMapping.KeyMaxLength).IsRequired();
+            b.Property(x => x.UnitKey).HasMaxLength(ItemMapping.UnitKeyMaxLength).IsRequired();
+            b.Property(x => x.UnitFactor).HasPrecision(18, 6);
+            b.Property(x => x.LastItemName).HasMaxLength(ItemMapping.ItemNameMaxLength).IsRequired();
+            b.HasIndex(x => new { x.PartnerId, x.Direction, x.KeyKind, x.Key, x.UnitKey }).IsUnique();
+            b.HasOne<Partner>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PartnerImportDefault>(b =>
+        {
+            b.ToTable("partner_import_default");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
+            b.Property(x => x.SellerTaxCode).HasMaxLength(EInvoice.TaxCodeMaxLength).IsRequired();
+            b.HasIndex(x => new { x.PartnerId, x.Direction }).IsUnique();
+            b.HasIndex(x => new { x.Direction, x.SellerTaxCode });
+            b.HasOne<Partner>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.SetNull);
+            b.HasOne<CatalogItem>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<StockMovement>(b =>

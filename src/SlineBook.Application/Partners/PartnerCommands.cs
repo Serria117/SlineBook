@@ -143,7 +143,7 @@ public sealed class SavePartnerHandler(
         }
     }
 
-    private static async Task<Result<Partner>> CreateAsync(IDatasetDbContext db, SavePartnerCommand command, CancellationToken cancellationToken)
+    internal static async Task<Result<Partner>> CreateAsync(IDatasetDbContext db, SavePartnerCommand command, CancellationToken cancellationToken)
     {
         var firstRole = command.Roles.Count > 0 ? command.Roles[0].Role : PartnerRoleType.Customer;
         var sequence = await db.LockCodeSequenceAsync(CodeSequence.ForRole(firstRole), cancellationToken);

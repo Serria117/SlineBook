@@ -1,3 +1,4 @@
+using SlineBook.Application.EInvoices;
 using SlineBook.Domain.EInvoices;
 
 namespace SlineBook.UI;
@@ -47,6 +48,54 @@ public static class EInvoicePageTexts
     public const string Discount = "Chiết khấu";
     public const string Amount = "Thành tiền";
     public const string Rate = "Thuế suất";
+
+    public const string ReviewTitle = "Lập chứng từ từ hóa đơn";
+    public const string MakeVoucher = "Lập chứng từ";
+    public const string Link = "Liên kết";
+    public const string Linked = "Đã gắn chứng từ {0}";
+    public const string LinkDone = "Đã gắn hóa đơn với chứng từ.";
+    public const string Partner = "Nhà cung cấp";
+    public const string CreatePartner = "Tạo đối tượng mới từ hóa đơn";
+    public const string PartnerName = "Tên đối tượng";
+    public const string PostingDate = "Ngày hạch toán";
+    public const string PeriodMoved = "Kỳ của hóa đơn đã khóa sổ, ngày được chuyển sang kỳ mở.";
+    public const string Warehouse = "Kho nhập (dòng hàng hóa)";
+    public const string NoWarehouse = "Không qua kho";
+    public const string Collapse = "Gộp cả hóa đơn thành một dòng";
+    public const string Description = "Diễn giải";
+    public const string Account = "TK Nợ";
+    public const string Mode = "Cách ghi";
+    public const string ModeAccount = "Chỉ ghi tài khoản";
+    public const string ModeExisting = "Mặt hàng có sẵn";
+    public const string ModeNew = "Tạo mặt hàng mới";
+    public const string Item = "Mặt hàng";
+    public const string Factor = "Hệ số";
+    public const string NewCode = "Mã hàng";
+    public const string NameChanged = "Tên khác lần trước";
+    public const string HasSuggestions = "Có mặt hàng gần giống, chọn \"Mặt hàng có sẵn\" để xem.";
+    public const string Skipped = "Bỏ qua {0} dòng không có tiền (khuyến mại, 0 đồng).";
+    public const string CreateDrafts = "Tạo chứng từ nháp";
+    public const string Created = "Đã tạo chứng từ nháp {0}.";
+    public const string PickPartner = "Chọn nhà cung cấp, hoặc đánh dấu tạo mới.";
+    public const string PickDate = "Nhập ngày hạch toán.";
+    public const string PickAccount = "Chọn TK Nợ cho mọi dòng.";
+    public const string PickItem = "Chọn mặt hàng cho các dòng \"Mặt hàng có sẵn\".";
+
+    public static string PartnerHint(EInvoiceMatch match, int candidates) => match switch
+    {
+        EInvoiceMatch.Remembered => "Theo lần nhập trước.",
+        EInvoiceMatch.TaxCode => "Trùng mã số thuế.",
+        EInvoiceMatch.SeveralTaxCode => $"Có {candidates} đối tượng trùng mã số thuế, hãy chọn một.",
+        EInvoiceMatch.Branch => "Có đối tượng cùng 10 số đầu (chi nhánh hoặc công ty mẹ). Chọn đối tượng đó hoặc tạo mới.",
+        _ => "Chưa có đối tượng nào mang mã số thuế này.",
+    };
+
+    public static string? MatchBadge(EInvoiceMatch match) => match switch
+    {
+        EInvoiceMatch.Remembered => "Đã ghi nhớ",
+        EInvoiceMatch.SameName => "Trùng tên, hãy xem",
+        _ => null,
+    };
 
     public static string Nature(int? nature) => nature switch
     {

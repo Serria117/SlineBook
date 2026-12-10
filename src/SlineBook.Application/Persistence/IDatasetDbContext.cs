@@ -63,6 +63,12 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<EInvoiceFile> EInvoiceFiles { get; }
 
+    DbSet<EInvoiceVoucher> EInvoiceVouchers { get; }
+
+    DbSet<ItemMapping> ItemMappings { get; }
+
+    DbSet<PartnerImportDefault> PartnerImportDefaults { get; }
+
     DbSet<PostingRoleSetting> PostingRoleSettings { get; }
 
     /// <summary>Transactions (code numbering, group default changes).</summary>

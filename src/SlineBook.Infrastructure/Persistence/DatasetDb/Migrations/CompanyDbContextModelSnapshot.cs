@@ -787,6 +787,165 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.ToTable("einvoice_tax", (string)null);
                 });
 
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceVoucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("e_invoice_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einvoice_voucher");
+
+                    b.HasIndex("VoucherId")
+                        .HasDatabaseName("ix_einvoice_voucher_voucher_id");
+
+                    b.HasIndex("EInvoiceId", "VoucherId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_einvoice_voucher_e_invoice_id_voucher_id");
+
+                    b.ToTable("einvoice_voucher", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.ItemMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("KeyKind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("key_kind");
+
+                    b.Property<string>("LastItemName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("last_item_name");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<decimal>("UnitFactor")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("unit_factor");
+
+                    b.Property<string>("UnitKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("unit_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_mapping");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_item_mapping_account_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_item_mapping_item_id");
+
+                    b.HasIndex("PartnerId", "Direction", "KeyKind", "Key", "UnitKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_item_mapping_partner_id_direction_key_kind_key_unit_key");
+
+                    b.ToTable("item_mapping", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.PartnerImportDefault", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<bool>("Collapse")
+                        .HasColumnType("boolean")
+                        .HasColumnName("collapse");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<string>("SellerTaxCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("seller_tax_code");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_partner_import_default");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_partner_import_default_account_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_partner_import_default_warehouse_id");
+
+                    b.HasIndex("Direction", "SellerTaxCode")
+                        .HasDatabaseName("ix_partner_import_default_direction_seller_tax_code");
+
+                    b.HasIndex("PartnerId", "Direction")
+                        .IsUnique()
+                        .HasDatabaseName("ix_partner_import_default_partner_id_direction");
+
+                    b.ToTable("partner_import_default", (string)null);
+                });
+
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2446,6 +2605,68 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_einvoice_tax_einvoice_e_invoice_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.EInvoiceVoucher", b =>
+                {
+                    b.HasOne("SlineBook.Domain.EInvoices.EInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("EInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einvoice_voucher_einvoice_e_invoice_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einvoice_voucher_vouchers_voucher_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.ItemMapping", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_mapping_account_account_id");
+
+                    b.HasOne("SlineBook.Domain.Catalogs.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_item_mapping_item_item_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_mapping_partner_partner_id");
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.PartnerImportDefault", b =>
+                {
+                    b.HasOne("SlineBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_partner_import_default_account_account_id");
+
+                    b.HasOne("SlineBook.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_partner_import_default_partner_partner_id");
+
+                    b.HasOne("SlineBook.Domain.Catalogs.CatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_partner_import_default_catalog_item_warehouse_id");
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>

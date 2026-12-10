@@ -286,3 +286,12 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Đọc XML: cấm DTD, giới hạn kích thước; chưa xác minh chữ ký số. Thẻ hóa đơn liên quan rỗng không được coi là thay thế, điều chỉnh.
 - Chưa tạo bảng `import_batch` như bản phân tích: người và giờ nạp đã có trong cột audit của `einvoice`. Bảng ghi nhớ khớp hàng, liên kết chứng từ làm ở đợt N2.
 - Quyết định đã chốt cho N2 (D5–D10, D13) nằm trong tài liệu phân tích, ghi ADR khi làm.
+
+## ADR-057 · Sinh chứng từ mua nháp từ hộp thư hóa đơn, đợt N2 (2026-12-10, D5, D7, D8, D9, D10, D13)
+- Chủ dự án chốt: chỉ sinh nháp; đối tượng có MST được chọn sẵn để tạo, mặt hàng luôn phải duyệt; ĐVT khác nhau dùng hệ số quy đổi; khuyến mại và dòng 0 đồng bỏ qua kèm cảnh báo; thay thế, điều chỉnh nhập tay; cho gộp cả hóa đơn thành một dòng và ghi nhớ.
+- Hóa đơn lệch tổng, ngoại tệ, có phí, thuế suất lạ cũng chưa sinh tự động.
+- Số tiền lấy theo hóa đơn, không tính lại từ số lượng × đơn giá; chênh lệch làm tròn dồn vào dòng lớn nhất. Dòng chiết khấu riêng trừ vào dòng trước đó cùng thuế suất (cột Tiền CK). Tiền thuế theo hóa đơn, bật "sửa tay" khi khác phép tính.
+- Mỗi nhóm hàng hóa, dịch vụ, TSCĐ một chứng từ; nhóm suy ra từ loại mặt hàng và TK Nợ. Chứng từ dịch vụ chỉ nhận mặt hàng loại dịch vụ.
+- Khớp đối tượng: ghi nhớ theo MST, rồi MST trùng đúng một; trùng nhiều hoặc chỉ trùng 10 số đầu thì người dùng chọn. Khớp hàng: ghi nhớ theo mã người bán, rồi theo tên (cùng ĐVT), rồi tên trùng hoàn toàn; tên gần giống chỉ gợi ý.
+- Bảng `item_mapping`, `partner_import_default`, `einvoice_voucher`. Đối tượng, mặt hàng, chứng từ, liên kết và ghi nhớ lưu trong một giao dịch (`SaveInvoiceHandler.SaveInTransactionAsync`). Xóa chứng từ nháp thì hóa đơn trở lại chờ xử lý.
+- Chưa làm: màn hình quản lý các dòng ghi nhớ (đợt N3).

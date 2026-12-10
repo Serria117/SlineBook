@@ -133,7 +133,8 @@ public sealed record EInvoiceListItem(
     EInvoiceIssues Issues,
     EInvoiceRelation Relation,
     EInvoiceStatus Status,
-    string? EnteredOnVouchers);
+    string? EnteredOnVouchers,
+    string? LinkedVouchers);
 
 public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
     : IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>
@@ -171,16 +172,23 @@ public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Aut
             .OrderByDescending(x => x.InvoiceDate).ThenBy(x => x.SellerName).ThenBy(x => x.InvoiceNo)
             .ToListAsync(cancellationToken);
         var entered = await EnteredByHandAsync(db, rows, cancellationToken);
+        var ids = rows.Select(x => x.Id).ToList();
+        var linked = (await db.EInvoiceVouchers.AsNoTracking()
+                .Where(l => ids.Contains(l.EInvoiceId))
+                .Join(db.Vouchers, l => l.VoucherId, v => v.Id, (l, v) => new { l.EInvoiceId, v.Number })
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => x.EInvoiceId)
+            .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.Number).Order(StringComparer.Ordinal)));
 
         return Result.Success<IReadOnlyList<EInvoiceListItem>>(rows
             .Select(x => new EInvoiceListItem(
                 x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.SellerTaxCode, x.SellerName,
-                x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, entered.GetValueOrDefault(x.Id)))
+                x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, entered.GetValueOrDefault(x.Id), linked.GetValueOrDefault(x.Id)))
             .ToList());
     }
 
     /// <summary>Purchase vouchers that already carry the invoice, so it is not entered a second time.</summary>
-    private static async Task<Dictionary<Guid, string>> EnteredByHandAsync(
+    internal static async Task<Dictionary<Guid, string>> EnteredByHandAsync(
         IDatasetDbContext db, List<EInvoice> invoices, CancellationToken cancellationToken)
     {
         if (invoices.Count == 0)
@@ -268,15 +276,18 @@ public sealed class GetEInvoiceHandler(IDatasetDbContextFactory dbFactory, Autho
             return new Error("einvoice.not_found", EInvoiceTexts.NotFound);
         }
 
-        return Result.Success(new EInvoiceDto(
+        return Result.Success(ToDto(x));
+    }
+
+    internal static EInvoiceDto ToDto(EInvoice x) =>
+        new(
             x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.SellerTaxCode, x.SellerName, x.SellerAddress,
             x.PaymentMethodText, x.Currency, x.ExchangeRate, x.TotalBeforeTax, x.TotalTax, x.TotalFee, x.TotalAmount,
             x.Issues, x.Relation, x.RelatedSeries, x.RelatedInvoiceNo, x.Status,
             x.Lines.OrderBy(l => l.LineNo)
                 .Select(l => new EInvoiceLineDto(l.LineNo, l.Nature, l.SellerItemCode, l.ItemName, l.UnitName, l.Quantity, l.UnitPrice, l.DiscountAmount, l.Amount, l.VatRateText))
                 .ToList(),
-            x.Taxes.OrderBy(t => t.LineNo).Select(t => new EInvoiceTaxDto(t.VatRateText, t.Amount, t.TaxAmount)).ToList()));
-    }
+            x.Taxes.OrderBy(t => t.LineNo).Select(t => new EInvoiceTaxDto(t.VatRateText, t.Amount, t.TaxAmount)).ToList());
 }
 
 public sealed record SetEInvoiceIgnoredCommand(Guid Id, bool Ignored);
@@ -332,6 +343,11 @@ public sealed class DeleteEInvoiceHandler(IDatasetDbContextFactory dbFactory, Au
             return Result.Failure(new Error("einvoice.not_found", EInvoiceTexts.NotFound));
         }
 
+        if (await db.EInvoiceVouchers.AnyAsync(l => l.EInvoiceId == invoice.Id, cancellationToken))
+        {
+            return Result.Failure(new Error("einvoice.already_linked", EInvoiceTexts.AlreadyLinked));
+        }
+
         db.EInvoices.Remove(invoice);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -346,4 +362,15 @@ internal static class EInvoiceTexts
     public const string OtherCompany = "Mã số thuế người mua không phải của đơn vị này.";
     public const string ImportedElsewhere = "Có hóa đơn vừa được nhập ở nơi khác. Hãy nạp lại.";
     public const string NotFound = "Hóa đơn không còn trong hộp thư.";
+    public const string ManualOnly = "Hóa đơn này (thay thế, điều chỉnh, ngoại tệ, có phí, lệch tổng hoặc thuế suất lạ) hiện phải nhập tay.";
+    public const string AlreadyLinked = "Hóa đơn đã gắn với chứng từ. Hãy xóa chứng từ nháp trước.";
+    public const string NothingToLink = "Không tìm thấy chứng từ nhập tay nào của hóa đơn này.";
+    public const string PartnerExists = "Đã có đối tượng mang mã số thuế này. Hãy chọn đối tượng đó.";
+    public const string AccountRequired = "Mỗi dòng phải có tài khoản ghi Nợ.";
+    public const string FactorInvalid = "Hệ số quy đổi phải lớn hơn 0.";
+    public const string ItemNotFound = "Mặt hàng đã chọn không còn trong danh mục.";
+    public const string ItemCodeTaken = "Mã hàng \"{0}\" đã có trong danh mục.";
+    public const string ItemKindMismatch = "\"{0}\" không phải dịch vụ nên không ghi vào TK {1}. Chọn tài khoản kho, hoặc ghi thẳng tài khoản (không gắn mặt hàng).";
+    public const string CodeTaken = "Có mã vừa được dùng ở nơi khác. Hãy thử lại.";
+    public const string VoucherDescription = "Mua theo hóa đơn {0} số {1}";
 }

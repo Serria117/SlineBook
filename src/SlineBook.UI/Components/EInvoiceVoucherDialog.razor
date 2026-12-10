@@ -1,0 +1,447 @@
+@* Review of an inbox invoice before draft purchase vouchers are made from it (ADR-057). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
+@using SlineBook.Application.Opening
+@using SlineBook.Domain.Catalogs
+@using SlineBook.Domain.Vouchers
+@inject IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>> GetDraft
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListCatalog
+@inject ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>> Create
+@inject ToastService Toasts
+
+<SbDialog IsOpen="@(InvoiceId is not null)" IsOpenChanged="OnOpenChangedAsync" Width="1240px" Dismissible="false"
+          Title="@(_draft is null ? EInvoicePageTexts.ReviewTitle : string.Format(EInvoicePageTexts.DetailTitle, _draft.Invoice.TemplateCode + _draft.Invoice.Series, _draft.Invoice.InvoiceNo))">
+    <ChildContent>
+        @if (_loadError is not null)
+        {
+            <div class="sb-error">@_loadError</div>
+        }
+        else if (_draft is { } d)
+        {
+            <div class="sb-mb">
+                <b>@d.Invoice.SellerName</b> · @EInvoicePageTexts.TaxCode @d.Invoice.SellerTaxCode · @SbFormat.Date(d.Invoice.InvoiceDate)
+                · @EInvoicePageTexts.Total @SbFormat.Number(d.Invoice.TotalAmount, 2)
+            </div>
+
+            <div class="sb-form-grid sb-form-grid-2">
+                <SbFormField Label="@EInvoicePageTexts.Partner">
+                    <SbComboBox Items="_partnerOptions" Value="@_partnerText" ValueChanged="OnPartnerAsync" Disabled="@_createPartner" AllowCreate="false" />
+                    <label><input type="checkbox" checked="@_createPartner" @onchange="e => _createPartner = (bool)e.Value!" /> @EInvoicePageTexts.CreatePartner</label>
+                    <div class="sb-muted">@EInvoicePageTexts.PartnerHint(d.PartnerMatch, d.PartnerCandidates.Count)</div>
+                </SbFormField>
+                <SbFormField Label="@EInvoicePageTexts.PostingDate">
+                    <SbDateInput Value="_postingDate" ValueChanged="v => _postingDate = v" />
+                    @if (d.PeriodMoved)
+                    {
+                        <div class="sb-text-warning">@EInvoicePageTexts.PeriodMoved</div>
+                    }
+                </SbFormField>
+                @if (_createPartner)
+                {
+                    <SbFormField Label="@EInvoicePageTexts.PartnerName">
+                        <input class="sb-input" @bind="_newName" maxlength="400" />
+                    </SbFormField>
+                    <SbFormField Label="@EInvoicePageTexts.TaxCode">
+                        <input class="sb-input" @bind="_newTaxCode" maxlength="20" />
+                    </SbFormField>
+                    <SbFormField Label="@EInvoicePageTexts.Address">
+                        <input class="sb-input" @bind="_newAddress" maxlength="500" />
+                    </SbFormField>
+                }
+                <SbFormField Label="@EInvoicePageTexts.Warehouse">
+                    <select class="sb-input" @bind="_warehouseId">
+                        <option value="">@EInvoicePageTexts.NoWarehouse</option>
+                        @foreach (var warehouse in _warehouses)
+                        {
+                            <option value="@warehouse.Id.ToString()">@warehouse.Name</option>
+                        }
+                    </select>
+                </SbFormField>
+            </div>
+
+            <div class="sb-mb">
+                <label><input type="checkbox" checked="@_deductible" @onchange="e => _deductible = (bool)e.Value!" /> @VatLineTexts.Deductible</label>
+                <label><input type="checkbox" checked="@_collapse" @onchange="e => _collapse = (bool)e.Value!" /> @EInvoicePageTexts.Collapse</label>
+            </div>
+
+            @if (_collapse)
+            {
+                <div class="sb-form-grid sb-form-grid-2">
+                    <SbFormField Label="@EInvoicePageTexts.Description">
+                        <input class="sb-input" @bind="_collapseDescription" maxlength="255" />
+                    </SbFormField>
+                    <SbFormField Label="@EInvoicePageTexts.Account">
+                        <SbComboBox Items="_accountOptions" @bind-Value="_collapseAccount" AllowCreate="false" />
+                    </SbFormField>
+                </div>
+            }
+            else
+            {
+                <div class="sb-table-wrap">
+                    <table class="sb-table">
+                        <thead>
+                            <tr>
+                                <th>@EInvoicePageTexts.ItemName</th>
+                                <th class="num">@EInvoicePageTexts.Quantity</th>
+                                <th class="num">@EInvoicePageTexts.Amount</th>
+                                <th style="width:150px">@EInvoicePageTexts.Mode</th>
+                                <th style="width:280px">@EInvoicePageTexts.Item</th>
+                                <th style="width:90px">@EInvoicePageTexts.Factor</th>
+                                <th style="width:220px">@EInvoicePageTexts.Account</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                <tr>
+                                    <td>
+                                        <div>@row.Line.ItemName</div>
+                                        <div class="sb-muted">@row.Line.SellerItemCode @row.Line.UnitName @row.Line.VatRateText</div>
+                                        @if (EInvoicePageTexts.MatchBadge(row.Line.Match) is { } badge)
+                                        {
+                                            <span class="sb-badge @(row.Line.Match == EInvoiceMatch.Remembered ? "sb-badge-success" : "sb-badge-warning")">@badge</span>
+                                        }
+                                        @if (row.Line.NameChanged)
+                                        {
+                                            <span class="sb-badge sb-badge-warning">@EInvoicePageTexts.NameChanged</span>
+                                        }
+                                    </td>
+                                    <td class="num">@SbFormat.Number(row.Line.Quantity, 6)</td>
+                                    <td class="num">
+                                        <div>@SbFormat.Number(row.Line.Amount, 0)</div>
+                                        @if (row.Line.DiscountAmount > 0m)
+                                        {
+                                            <div class="sb-muted">@EInvoicePageTexts.Discount @SbFormat.Number(row.Line.DiscountAmount, 0)</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <select class="sb-input" value="@row.Mode" @onchange="e => row.Mode = Enum.Parse<LineMode>((string)e.Value!)">
+                                            <option value="@LineMode.Account">@EInvoicePageTexts.ModeAccount</option>
+                                            <option value="@LineMode.Existing">@EInvoicePageTexts.ModeExisting</option>
+                                            <option value="@LineMode.New">@EInvoicePageTexts.ModeNew</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        @if (row.Mode == LineMode.Existing)
+                                        {
+                                            <SbComboBox Items="_itemOptions" Value="@row.ItemText" ValueChanged="v => OnItem(row, v)" AllowCreate="false" />
+                                            @foreach (var id in row.Line.SuggestedItemIds)
+                                            {
+                                                if (_items.TryGetValue(id, out var suggested))
+                                                {
+                                                    <button type="button" class="sb-btn" @onclick="() => OnItem(row, ItemText(suggested))">@suggested.Name</button>
+                                                }
+                                            }
+                                        }
+                                        else if (row.Mode == LineMode.New)
+                                        {
+                                            <input class="sb-input" @bind="row.NewCode" maxlength="50" placeholder="@EInvoicePageTexts.NewCode" />
+                                            <input class="sb-input" @bind="row.NewName" maxlength="255" />
+                                            <select class="sb-input" value="@row.NewKind" @onchange="e => row.NewKind = Enum.Parse<ItemKind>((string)e.Value!)">
+                                                @foreach (var kind in Enum.GetValues<ItemKind>())
+                                                {
+                                                    <option value="@kind">@ItemPageTexts.KindName(kind)</option>
+                                                }
+                                            </select>
+                                        }
+                                        else if (row.Line.SuggestedItemIds.Count > 0)
+                                        {
+                                            <span class="sb-muted">@EInvoicePageTexts.HasSuggestions</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (row.Mode != LineMode.Account)
+                                        {
+                                            <SbNumberInput Value="row.Factor" Decimals="6" ValueChanged="v => row.Factor = v" />
+                                        }
+                                    </td>
+                                    <td><SbComboBox Items="_accountOptions" @bind-Value="row.AccountText" AllowCreate="false" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (d.SkippedLines > 0)
+            {
+                <div class="sb-text-warning">@string.Format(EInvoicePageTexts.Skipped, d.SkippedLines)</div>
+            }
+        }
+        else
+        {
+            <div class="sb-muted">@UiText.Loading</div>
+        }
+    </ChildContent>
+    <Footer>
+        @if (_error is not null)
+        {
+            <span class="sb-text-danger">@_error</span>
+        }
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" disabled="@_busy" @onclick="() => OnClose.InvokeAsync()">@UiText.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_draft is null || _busy)" @onclick="CreateAsync">@EInvoicePageTexts.CreateDrafts</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private enum LineMode
+    {
+        Account,
+        Existing,
+        New,
+    }
+
+    private sealed class Row
+    {
+        public required EInvoiceDraftLine Line { get; init; }
+
+        public LineMode Mode { get; set; }
+
+        public string ItemText { get; set; } = string.Empty;
+
+        public string NewCode { get; set; } = string.Empty;
+
+        public string NewName { get; set; } = string.Empty;
+
+        public ItemKind NewKind { get; set; } = ItemKind.Goods;
+
+        public string AccountText { get; set; } = string.Empty;
+
+        public decimal? Factor { get; set; } = 1m;
+    }
+
+    private Guid? _loadedId;
+    private EInvoiceDraft? _draft;
+    private List<Row> _rows = [];
+    private Dictionary<Guid, ItemDto> _items = [];
+    private Dictionary<string, Guid> _accountIds = [];
+    private Dictionary<Guid, string> _accountTexts = [];
+    private Dictionary<string, Guid> _partnerIds = [];
+    private IReadOnlyList<SbComboOption> _partnerOptions = [], _accountOptions = [], _itemOptions = [];
+    private List<CatalogItemDto> _warehouses = [];
+    private string _partnerText = string.Empty;
+    private bool _createPartner;
+    private string? _newName, _newTaxCode, _newAddress;
+    private DateOnly? _postingDate;
+    private bool _deductible = true;
+    private bool _collapse;
+    private string _collapseDescription = string.Empty;
+    private string _collapseAccount = string.Empty;
+    private string _warehouseId = string.Empty;
+    private string? _error, _loadError;
+    private bool _busy;
+
+    /// <summary>The invoice under review; null keeps the dialog closed.</summary>
+    [Parameter] public Guid? InvoiceId { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (InvoiceId == _loadedId)
+        {
+            return;
+        }
+
+        _loadedId = InvoiceId;
+        _draft = null;
+        _error = _loadError = null;
+        _deductible = true;
+        if (InvoiceId is { } id)
+        {
+            await LoadChoicesAsync();
+            await LoadDraftAsync(id, null);
+        }
+    }
+
+    private async Task LoadChoicesAsync()
+    {
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        var items = await ListItems.HandleAsync(new ListItemsQuery(null, false));
+        var warehouses = await ListCatalog.HandleAsync(new ListCatalogItemsQuery("warehouses", null, false));
+        if (options.IsFailure)
+        {
+            _loadError = options.Error!.Message;
+            return;
+        }
+
+        static bool Purchasable(OpeningAccountOption a) =>
+            PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
+            || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
+            || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false);
+
+        var accounts = (options.Value.AllAccounts ?? options.Value.Accounts).Where(Purchasable).ToList();
+        _accountOptions = SbComboOptions.FromAccounts(options.Value, Purchasable);
+        _accountIds = accounts.ToDictionary(a => $"{a.Number} – {a.Name}", a => a.Id);
+        _accountTexts = accounts.ToDictionary(a => a.Id, a => $"{a.Number} – {a.Name}");
+        _partnerOptions = SbComboOptions.FromPartners(options.Value.Partners);
+        _partnerIds = options.Value.Partners.ToDictionary(p => $"{p.Code} – {p.Name}", p => p.Id);
+        _items = items.IsSuccess ? items.Value.ToDictionary(i => i.Id) : [];
+        _itemOptions = _items.Values.OrderBy(i => i.Code)
+            .Select(i => new SbComboOption(ItemText(i), i.Code, i.Name, meta: i.UnitName))
+            .ToList();
+        _warehouses = warehouses.IsSuccess ? warehouses.Value.ToList() : [];
+    }
+
+    private static string ItemText(ItemDto item) => $"{item.Code} – {item.Name}";
+
+    private string AccountText(Guid? id) => id is { } value ? _accountTexts.GetValueOrDefault(value) ?? string.Empty : string.Empty;
+
+    private async Task LoadDraftAsync(Guid invoiceId, Guid? partnerId)
+    {
+        if (_loadError is not null)
+        {
+            return;
+        }
+
+        var result = await GetDraft.HandleAsync(new GetEInvoiceDraftQuery(invoiceId, partnerId));
+        if (result.IsFailure)
+        {
+            _loadError = result.Error!.Message;
+            return;
+        }
+
+        // Picking another partner reloads what is remembered about the lines, but keeps how the partner was proposed.
+        var d = partnerId is not null && _draft is not null
+            ? result.Value with { PartnerMatch = _draft.PartnerMatch, PartnerCandidates = _draft.PartnerCandidates }
+            : result.Value;
+        _draft = d;
+        _partnerText = _partnerIds.FirstOrDefault(p => p.Value == d.PartnerId).Key ?? string.Empty;
+        _createPartner = d.PartnerId is null && d.PartnerMatch == EInvoiceMatch.None;
+        _newName = d.Invoice.SellerName;
+        _newTaxCode = d.Invoice.SellerTaxCode;
+        _newAddress = d.Invoice.SellerAddress;
+        _postingDate = d.PostingDate;
+        _collapse = d.Collapse;
+        _collapseDescription = d.CollapseDescription;
+        _collapseAccount = AccountText(d.DefaultAccountId);
+        _warehouseId = (d.RememberedDefault ? d.WarehouseId : _warehouses.FirstOrDefault()?.Id)?.ToString() ?? string.Empty;
+        _rows = d.Lines.Select(line => new Row
+        {
+            Line = line,
+            // New items are never chosen for the user (D5).
+            Mode = line.ItemId is not null ? LineMode.Existing : LineMode.Account,
+            ItemText = line.ItemId is { } itemId && _items.TryGetValue(itemId, out var item) ? ItemText(item) : string.Empty,
+            NewCode = line.SuggestedCode,
+            NewName = line.ItemName.ReplaceLineEndings(" "),
+            AccountText = AccountText(line.AccountId),
+            Factor = line.UnitFactor,
+        }).ToList();
+    }
+
+    private async Task OnPartnerAsync(string text)
+    {
+        _partnerText = text;
+        if (InvoiceId is { } id && _partnerIds.TryGetValue(text, out var partnerId) && partnerId != _draft?.PartnerId)
+        {
+            await LoadDraftAsync(id, partnerId);
+        }
+    }
+
+    private void OnItem(Row row, string text)
+    {
+        row.ItemText = text;
+        var item = _items.Values.FirstOrDefault(i => ItemText(i) == text);
+        if (item?.PurchaseAccountId is { } account && AccountText(account) is { Length: > 0 } accountText)
+        {
+            row.AccountText = accountText;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_draft is null || InvoiceId is not { } id)
+        {
+            return;
+        }
+
+        _error = null;
+        Guid? partnerId = _partnerIds.TryGetValue(_partnerText, out var picked) ? picked : null;
+        if (!_createPartner && partnerId is null)
+        {
+            _error = EInvoicePageTexts.PickPartner;
+            return;
+        }
+
+        if (_postingDate is not { } postingDate)
+        {
+            _error = EInvoicePageTexts.PickDate;
+            return;
+        }
+
+        var choices = new List<EInvoiceLineChoice>();
+        EInvoiceCollapseChoice? collapse = null;
+        if (_collapse)
+        {
+            if (!_accountIds.TryGetValue(_collapseAccount, out var account))
+            {
+                _error = EInvoicePageTexts.PickAccount;
+                return;
+            }
+
+            collapse = new EInvoiceCollapseChoice(account, _collapseDescription);
+        }
+        else
+        {
+            foreach (var row in _rows)
+            {
+                if (!_accountIds.TryGetValue(row.AccountText, out var account))
+                {
+                    _error = EInvoicePageTexts.PickAccount;
+                    return;
+                }
+
+                Guid? itemId = null;
+                if (row.Mode == LineMode.Existing)
+                {
+                    itemId = _items.Values.FirstOrDefault(i => ItemText(i) == row.ItemText)?.Id;
+                    if (itemId is null)
+                    {
+                        _error = EInvoicePageTexts.PickItem;
+                        return;
+                    }
+                }
+
+                choices.Add(new EInvoiceLineChoice(
+                    row.Line.LineNo,
+                    itemId,
+                    row.Mode == LineMode.New ? new NewEInvoiceItem(row.NewCode, row.NewName, row.NewKind) : null,
+                    account,
+                    row.Mode == LineMode.Account ? 1m : row.Factor ?? 0m));
+            }
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Create.HandleAsync(new CreateEInvoiceVouchersCommand(
+                id,
+                _createPartner ? null : partnerId,
+                _createPartner ? new NewEInvoicePartner(_newName ?? string.Empty, _newTaxCode, _newAddress) : null,
+                postingDate,
+                _deductible,
+                Guid.TryParse(_warehouseId, out var warehouse) ? warehouse : null,
+                collapse,
+                choices));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                Toasts.Show(_error, ToastKind.Warning);
+                return;
+            }
+
+            Toasts.Show(string.Format(EInvoicePageTexts.Created, string.Join(", ", result.Value.Numbers)), ToastKind.Success);
+            await OnClose.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : OnClose.InvokeAsync();
+}

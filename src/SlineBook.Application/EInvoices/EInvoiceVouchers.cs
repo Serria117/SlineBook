@@ -1,0 +1,464 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using SlineBook.Application.Abstractions;
+using SlineBook.Application.Common;
+using SlineBook.Application.Invoices;
+using SlineBook.Application.Partners;
+using SlineBook.Application.Persistence;
+using SlineBook.Application.Security;
+using SlineBook.Application.Vouchers;
+using SlineBook.Domain.Catalogs;
+using SlineBook.Domain.Common;
+using SlineBook.Domain.EInvoices;
+using SlineBook.Domain.Partners;
+using SlineBook.Domain.Vouchers;
+using PermissionCodes = SlineBook.Domain.Security.Permissions;
+
+namespace SlineBook.Application.EInvoices;
+
+public sealed record NewEInvoicePartner(string Name, string? TaxCode, string? Address);
+
+public sealed record NewEInvoiceItem(string Code, string Name, ItemKind Kind);
+
+/// <summary>The user's choice for one line: an item (existing or new) or only an account.</summary>
+public sealed record EInvoiceLineChoice(int LineNo, Guid? ItemId, NewEInvoiceItem? NewItem, Guid AccountId, decimal UnitFactor = 1m);
+
+/// <summary>The whole invoice as one line on one account (D13).</summary>
+public sealed record EInvoiceCollapseChoice(Guid AccountId, string Description);
+
+public sealed record CreateEInvoiceVouchersCommand(
+    Guid InvoiceId,
+    Guid? PartnerId,
+    NewEInvoicePartner? NewPartner,
+    DateOnly PostingDate,
+    bool IsDeductible,
+    Guid? WarehouseId,
+    EInvoiceCollapseChoice? Collapse,
+    IReadOnlyList<EInvoiceLineChoice> Lines);
+
+public sealed record CreatedEInvoiceVouchers(IReadOnlyList<string> Numbers);
+
+/// <summary>
+/// Makes draft purchase vouchers from an inbox invoice (D9: never posted), one per kind of purchase (goods, services,
+/// fixed assets). New partner, items, vouchers, links and the remembered choices are saved together or not at all.
+/// </summary>
+public sealed class CreateEInvoiceVouchersHandler(
+    IDatasetDbContextFactory dbFactory,
+    Authorizer authorizer,
+    ICurrentSession session,
+    IClock clock,
+    PostingAccountResolver resolver) : ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>
+{
+    private sealed record Row(int Group, Guid AccountId, decimal Amount, decimal DiscountAmount, string? VatRateText, string Description, Item? Item, string? UnitName, decimal? Quantity, decimal? UnitPrice);
+
+    public async Task<Result<CreatedEInvoiceVouchers>> HandleAsync(CreateEInvoiceVouchersCommand command, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherCreate) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        if (command.NewPartner is not null && authorizer.Require(PermissionCodes.PartnerCreate) is { } noPartner)
+        {
+            return noPartner;
+        }
+
+        if (command.Collapse is null && command.Lines.Any(l => l.NewItem is not null) && authorizer.Require(PermissionCodes.CatalogManage) is { } noCatalog)
+        {
+            return noCatalog;
+        }
+
+        await using var db = dbFactory.Create();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var invoice = await db.EInvoices.Include(x => x.Lines).Include(x => x.Taxes)
+                .SingleOrDefaultAsync(x => x.Id == command.InvoiceId, cancellationToken);
+            if (invoice is null)
+            {
+                return new Error("einvoice.not_found", EInvoiceTexts.NotFound);
+            }
+
+            if (!EInvoicePosting.CanGenerate(invoice.Issues))
+            {
+                return new Error("einvoice.manual_only", EInvoiceTexts.ManualOnly);
+            }
+
+            if (await db.EInvoiceVouchers.AnyAsync(l => l.EInvoiceId == invoice.Id, cancellationToken))
+            {
+                return new Error("einvoice.already_linked", EInvoiceTexts.AlreadyLinked);
+            }
+
+            var partner = await PartnerAsync(db, command, cancellationToken);
+            if (partner.IsFailure)
+            {
+                return partner.Error!;
+            }
+
+            var posting = EInvoicePosting.Lines(invoice.Lines, invoice.Taxes, invoice.TotalBeforeTax);
+            var rows = await RowsAsync(db, command, invoice, posting, cancellationToken);
+            if (rows.IsFailure)
+            {
+                return rows.Error!;
+            }
+
+            var groups = rows.Value.Select(r => r.Group).Distinct().Order().ToList();
+            var shares = EInvoicePosting.Vat(
+                command.Collapse is null
+                    ? rows.Value.Select(r => (r.Group, r.Amount, r.VatRateText)).ToList()
+                    : posting.Select(l => (groups[0], l.Amount, l.VatRateText)).ToList(),
+                invoice.Taxes,
+                invoice.TotalTax);
+
+            var save = new SaveInvoiceHandler(dbFactory, authorizer, session, clock, resolver);
+            var numbers = new List<string>();
+            foreach (var group in groups)
+            {
+                var kind = group == 1 ? TradeKind.Services : TradeKind.Goods;
+                var saved = await save.SaveInTransactionAsync(
+                    db,
+                    new SaveInvoiceCommand(
+                        null,
+                        VoucherType.PurchaseInvoice,
+                        null,
+                        command.PostingDate,
+                        command.PostingDate,
+                        invoice.InvoiceDate,
+                        partner.Value.Id,
+                        string.Format(CultureInfo.InvariantCulture, EInvoiceTexts.VoucherDescription, invoice.TemplateCode + invoice.Series, invoice.InvoiceNo),
+                        rows.Value.Where(r => r.Group == group)
+                            .Select(r => new InvoiceLineInput(
+                                r.AccountId, r.Amount, r.Description, ItemId: r.Item?.Id, ItemName: Cut(r.Item?.Name ?? r.Description, VoucherLine.ItemNameMaxLength),
+                                Quantity: r.Quantity, UnitPrice: r.UnitPrice, UnitName: Cut(r.UnitName, VoucherLine.UnitNameMaxLength),
+                                WarehouseId: r.Item is { Kind: not ItemKind.Service } && group == 0 ? command.WarehouseId : null,
+                                DiscountAmount: r.DiscountAmount))
+                            .ToList(),
+                        shares.Where(s => s.Group == group)
+                            .Select(s => new VatLineInput(
+                                VatDirection.Input, s.GoodsAmount, s.Percent, s.VatAmount, s.IsManual, command.IsDeductible,
+                                Cut(invoice.Series, VatLine.SeriesMaxLength), invoice.InvoiceNo, invoice.InvoiceDate, invoice.SellerTaxCode,
+                                Category: s.Category))
+                            .ToList(),
+                        IsFixedAsset: group == 2,
+                        TradeKind: kind),
+                    cancellationToken);
+                if (saved.IsFailure)
+                {
+                    return saved.Error!;
+                }
+
+                db.EInvoiceVouchers.Add(new EInvoiceVoucher(invoice.Id, saved.Value.Invoice.Id, EInvoiceLinkKind.Generated));
+                numbers.Add(saved.Value.Invoice.Number);
+            }
+
+            await RememberAsync(db, command, invoice, partner.Value.Id, rows.Value, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success(new CreatedEInvoiceVouchers(numbers));
+        }
+        catch (DomainException ex)
+        {
+            return new Error(ex.Code, ex.Message);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
+        {
+            return new Error("einvoice.duplicate_key", EInvoiceTexts.CodeTaken);
+        }
+    }
+
+    private async Task<Result<Partner>> PartnerAsync(IDatasetDbContext db, CreateEInvoiceVouchersCommand command, CancellationToken cancellationToken)
+    {
+        var supplier = new PartnerRoleSettings(PartnerRoleType.Supplier);
+        if (command.NewPartner is { } info)
+        {
+            if (TaxCodeCheck.Validate(info.TaxCode) is { } taxError)
+            {
+                return new Error("partner.tax_code_format", taxError);
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.TaxCode)
+                && (await PartnerDuplicates.FindAsync(db, info.TaxCode, null, cancellationToken)).Count > 0)
+            {
+                return new Error("einvoice.partner_exists", EInvoiceTexts.PartnerExists);
+            }
+
+            var create = new SavePartnerCommand(
+                null, null, true, PartnerKind.Organization,
+                new PartnerInfo(info.Name, TaxCode: info.TaxCode, Address: Cut(info.Address, 500)), [supplier]);
+            var created = await SavePartnerHandler.CreateAsync(db, create, cancellationToken);
+            if (created.IsFailure)
+            {
+                return created.Error!;
+            }
+
+            created.Value.SetRoles([supplier], new Dictionary<Guid, PartnerGroup>());
+            await db.SaveChangesAsync(cancellationToken);
+            return created;
+        }
+
+        var partner = await db.Partners.Include(p => p.Roles).SingleOrDefaultAsync(p => p.Id == command.PartnerId, cancellationToken);
+        if (partner is null)
+        {
+            return new Error("invoice.partner_required", VoucherTexts.InvoicePartnerRequired);
+        }
+
+        if (!partner.HasRole(PartnerRoleType.Supplier))
+        {
+            if (authorizer.Require(PermissionCodes.PartnerUpdate) is { } noUpdate)
+            {
+                return noUpdate;
+            }
+
+            var settings = partner.Roles
+                .Select(r => new PartnerRoleSettings(r.Role, r.GroupId, r.AccountCode, r.PaymentTermDays, r.CreditLimit, r.EmployeeInChargeId))
+                .Append(supplier)
+                .ToList();
+            partner.SetRoles(settings, await PartnerValidation.GroupsAsync(db, settings, cancellationToken));
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return Result.Success(partner);
+    }
+
+    /// <summary>
+    /// The voucher rows, creating the new items. The group is the voucher they go to: 0 goods, 1 services,
+    /// 2 fixed assets, decided by the item's kind and the account.
+    /// </summary>
+    private static async Task<Result<List<Row>>> RowsAsync(
+        IDatasetDbContext db, CreateEInvoiceVouchersCommand command, EInvoice invoice,
+        IReadOnlyList<EInvoicePostingLine> posting, CancellationToken cancellationToken)
+    {
+        var accounts = await db.Accounts.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
+        int? GroupOf(Guid accountId, Item? item)
+        {
+            if (!accounts.TryGetValue(accountId, out var number))
+            {
+                return null;
+            }
+
+            if (item?.Kind == ItemKind.Service)
+            {
+                return 1;
+            }
+
+            if (PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, true))
+            {
+                return 2;
+            }
+
+            return PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, false) ? 0 : 1;
+        }
+
+        if (command.Collapse is { } collapse)
+        {
+            var group = GroupOf(collapse.AccountId, null);
+            return group is null
+                ? new Error("einvoice.account_required", EInvoiceTexts.AccountRequired)
+                : Result.Success(new List<Row>
+                {
+                    new(group.Value, collapse.AccountId, posting.Sum(l => l.Amount), 0m, null,
+                        Cut(collapse.Description, VoucherLine.DescriptionMaxLength) ?? invoice.SellerName, null, null, null, null),
+                });
+        }
+
+        var source = invoice.Lines.ToDictionary(l => l.LineNo);
+        var choices = command.Lines.ToDictionary(l => l.LineNo);
+        var unitIds = await db.CatalogItems.Where(u => u.CatalogType == "units").ToListAsync(cancellationToken);
+        var newItems = new Dictionary<string, Item>();
+        var rows = new List<Row>();
+        foreach (var line in posting)
+        {
+            var original = source[line.LineNo];
+            if (!choices.TryGetValue(line.LineNo, out var choice) || !accounts.TryGetValue(choice.AccountId, out var accountNumber))
+            {
+                return new Error("einvoice.account_required", EInvoiceTexts.AccountRequired);
+            }
+
+            if (choice.UnitFactor <= 0m)
+            {
+                return new Error("einvoice.factor_invalid", EInvoiceTexts.FactorInvalid);
+            }
+
+            Item? item = null;
+            if (choice.NewItem is { } newItem)
+            {
+                // Two lines given the same new code are one item.
+                var code = Item.NormalizeCode(newItem.Code);
+                if (!newItems.TryGetValue(code, out item))
+                {
+                    if (await db.Items.AnyAsync(x => x.CodeNormalized == code, cancellationToken))
+                    {
+                        return new Error("item.code_taken", string.Format(CultureInfo.InvariantCulture, EInvoiceTexts.ItemCodeTaken, newItem.Code));
+                    }
+
+                    var unit = UnitFor(db, unitIds, original.UnitName);
+                    item = Item.Create(newItem.Code, Cut(newItem.Name, Item.NameMaxLength) ?? string.Empty, newItem.Kind, unit?.Id,
+                        choice.AccountId, null, DefaultRate(line.VatRateText), null);
+                    db.Items.Add(item);
+                    newItems[code] = item;
+                }
+            }
+            else if (choice.ItemId is { } itemId)
+            {
+                item = await db.Items.SingleOrDefaultAsync(x => x.Id == itemId, cancellationToken);
+                if (item is null)
+                {
+                    return new Error("item.not_found", EInvoiceTexts.ItemNotFound);
+                }
+            }
+
+            // With a factor the voucher counts in the item's unit; the money does not change.
+            var factor = choice.UnitFactor;
+            var unitName = factor != 1m && item?.UnitId is { } unitId ? unitIds.FirstOrDefault(u => u.Id == unitId)?.Name : original.UnitName;
+            var group = GroupOf(choice.AccountId, item)!.Value;
+
+            // A services voucher only takes service items (the entry form shows no others).
+            if (group == 1 && item is not null && item.Kind != ItemKind.Service)
+            {
+                return new Error("einvoice.item_kind", string.Format(CultureInfo.InvariantCulture, EInvoiceTexts.ItemKindMismatch, item.Name, accountNumber));
+            }
+
+            rows.Add(new Row(
+                group, choice.AccountId, line.Amount, line.DiscountAmount, line.VatRateText,
+                Cut(original.ItemName.ReplaceLineEndings(" "), VoucherLine.ItemNameMaxLength) ?? invoice.SellerName,
+                item, unitName,
+                original.Quantity is >= 0m ? original.Quantity * factor : null,
+                original.UnitPrice is >= 0m ? Math.Round(original.UnitPrice.Value / factor, 6, MidpointRounding.AwayFromZero) : null));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success(rows);
+    }
+
+    private static CatalogItem? UnitFor(IDatasetDbContext db, List<CatalogItem> units, string? name)
+    {
+        var key = ItemMapping.UnitKeyOf(name);
+        if (key.Length == 0)
+        {
+            return null;
+        }
+
+        var unit = units.FirstOrDefault(u => ItemMapping.UnitKeyOf(u.Name) == key);
+        if (unit is null)
+        {
+            var text = Cut(name, CatalogItem.CodeMaxLength)!;
+            if (units.Any(u => u.CodeNormalized == CatalogItem.NormalizeCode(text)))
+            {
+                return null;
+            }
+
+            unit = CatalogItem.Create("units", text, text);
+            db.CatalogItems.Add(unit);
+            units.Add(unit);
+        }
+
+        return unit;
+    }
+
+    private async Task RememberAsync(
+        IDatasetDbContext db, CreateEInvoiceVouchersCommand command, EInvoice invoice, Guid partnerId,
+        List<Row> rows, CancellationToken cancellationToken)
+    {
+        var defaults = await db.PartnerImportDefaults
+            .SingleOrDefaultAsync(d => d.PartnerId == partnerId && d.Direction == invoice.Direction, cancellationToken);
+        if (defaults is null)
+        {
+            defaults = new PartnerImportDefault(partnerId, invoice.Direction);
+            db.PartnerImportDefaults.Add(defaults);
+        }
+
+        // The default account is the one that took the most money and had no item (items carry their own).
+        var account = command.Collapse?.AccountId
+            ?? rows.Where(r => r.Item is null).GroupBy(r => r.AccountId).OrderByDescending(g => g.Sum(r => r.Amount)).Select(g => (Guid?)g.Key).FirstOrDefault()
+            ?? defaults.AccountId;
+        defaults.Remember(invoice.SellerTaxCode, account, command.WarehouseId, command.Collapse is not null);
+
+        if (command.Collapse is not null)
+        {
+            return;
+        }
+
+        var mappings = await db.ItemMappings
+            .Where(m => m.PartnerId == partnerId && m.Direction == invoice.Direction)
+            .ToListAsync(cancellationToken);
+        var source = invoice.Lines.ToDictionary(l => l.LineNo);
+        var choices = command.Lines.ToDictionary(l => l.LineNo);
+        var posting = EInvoicePosting.Lines(invoice.Lines, invoice.Taxes, invoice.TotalBeforeTax);
+        for (var i = 0; i < posting.Count; i++)
+        {
+            var original = source[posting[i].LineNo];
+            var unitKey = ItemMapping.UnitKeyOf(original.UnitName);
+            foreach (var (kind, key) in new[]
+            {
+                (ItemMatchKey.Code, ItemMapping.KeyOf(original.SellerItemCode)),
+                (ItemMatchKey.Name, ItemMapping.KeyOf(original.ItemName)),
+            })
+            {
+                if (key.Length == 0)
+                {
+                    continue;
+                }
+
+                var mapping = mappings.FirstOrDefault(m => m.KeyKind == kind && m.Key == key && m.UnitKey == unitKey);
+                if (mapping is null)
+                {
+                    mapping = new ItemMapping(partnerId, invoice.Direction, kind, key, unitKey);
+                    db.ItemMappings.Add(mapping);
+                    mappings.Add(mapping);
+                }
+
+                mapping.Remember(rows[i].Item?.Id, rows[i].AccountId, choices[posting[i].LineNo].UnitFactor, original.ItemName, clock.Now);
+            }
+        }
+    }
+
+    private static decimal? DefaultRate(string? text) =>
+        VatRateText.TryParse(text, out var category, out var percent) && category == VatCategory.Rate ? percent : null;
+
+    private static string? Cut(string? value, int maxLength)
+    {
+        var text = value?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text.Length <= maxLength ? text : text[..maxLength];
+    }
+}
+
+/// <summary>Ties an invoice to the purchase vouchers that were already entered by hand for it.</summary>
+public sealed record LinkEInvoiceCommand(Guid Id);
+
+public sealed class LinkEInvoiceHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+    : ICommandHandler<LinkEInvoiceCommand, Result>
+{
+    public async Task<Result> HandleAsync(LinkEInvoiceCommand command, CancellationToken cancellationToken = default)
+    {
+        if (authorizer.Require(PermissionCodes.VoucherUpdate) is { } forbidden)
+        {
+            return Result.Failure(forbidden);
+        }
+
+        await using var db = dbFactory.Create();
+        var invoice = await db.EInvoices.SingleOrDefaultAsync(x => x.Id == command.Id, cancellationToken);
+        if (invoice is null)
+        {
+            return Result.Failure(new Error("einvoice.not_found", EInvoiceTexts.NotFound));
+        }
+
+        var found = await ListEInvoicesHandler.EnteredByHandAsync(db, [invoice], cancellationToken);
+        if (!found.TryGetValue(invoice.Id, out var numbers) || await db.EInvoiceVouchers.AnyAsync(l => l.EInvoiceId == invoice.Id, cancellationToken))
+        {
+            return Result.Failure(new Error("einvoice.nothing_to_link", EInvoiceTexts.NothingToLink));
+        }
+
+        var names = numbers.Split(", ");
+        var vouchers = await db.Vouchers.AsNoTracking()
+            .Where(v => v.Type == VoucherType.PurchaseInvoice && names.Contains(v.Number))
+            .Select(v => v.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var voucherId in vouchers)
+        {
+            db.EInvoiceVouchers.Add(new EInvoiceVoucher(invoice.Id, voucherId, EInvoiceLinkKind.Linked));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}

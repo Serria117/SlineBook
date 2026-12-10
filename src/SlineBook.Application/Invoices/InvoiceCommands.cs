@@ -83,6 +83,40 @@ public sealed class SaveInvoiceHandler(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var saved = await SaveInTransactionAsync(db, command, cancellationToken);
+            if (saved.IsFailure)
+            {
+                return saved.Error!;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            var (invoice, vatLines) = saved.Value;
+            var warnings = command.Type == VoucherType.PurchaseInvoice
+                ? await DuplicateInvoiceWarningsAsync(db, invoice.Id, command.PartnerId, vatLines, cancellationToken)
+                : [];
+            return Result.Success(new SavedVoucher(invoice.Id, invoice.Number, invoice.RowVersion, warnings));
+        }
+        catch (DomainException ex)
+        {
+            return new Error(ex.Code, ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new Error("concurrency", AppMessages.ConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
+        {
+            return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
+        }
+    }
+
+    /// <summary>
+    /// The whole save inside the caller's transaction, so other work (an imported e-invoice) can be committed with it.
+    /// The caller has checked the permission and handles domain and database exceptions.
+    /// </summary>
+    internal async Task<Result<(Voucher Invoice, IReadOnlyList<VatLineInput> VatLines)>> SaveInTransactionAsync(
+        IDatasetDbContext db, SaveInvoiceCommand command, CancellationToken cancellationToken)
+    {
             var isPurchase = command.Type == VoucherType.PurchaseInvoice;
             var roles = new List<PostingRole> { isPurchase ? PostingRole.PayableSupplier : PostingRole.ReceivableCustomer };
             if (command.VatLines.Any(v => v.VatAmount > 0m || v.GoodsAmount > 0m))
@@ -174,22 +208,7 @@ public sealed class SaveInvoiceHandler(
                 await db.SaveChangesAsync(cancellationToken);
             }
 
-            await transaction.CommitAsync(cancellationToken);
-            var warnings = isPurchase ? await DuplicateInvoiceWarningsAsync(db, invoice.Id, command.PartnerId, vatLines, cancellationToken) : [];
-            return Result.Success(new SavedVoucher(invoice.Id, invoice.Number, invoice.RowVersion, warnings));
-        }
-        catch (DomainException ex)
-        {
-            return new Error(ex.Code, ex.Message);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return new Error("concurrency", AppMessages.ConcurrencyConflict);
-        }
-        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
-        {
-            return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
-        }
+            return Result.Success<(Voucher, IReadOnlyList<VatLineInput>)>((invoice, vatLines));
     }
 
     private static string KindLabel(bool isPurchase, TradeKind kind, bool isFixedAsset) => isPurchase

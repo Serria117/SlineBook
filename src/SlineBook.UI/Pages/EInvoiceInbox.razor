@@ -10,6 +10,7 @@
 @inject ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>> ImportHandler
 @inject ICommandHandler<SetEInvoiceIgnoredCommand, Result> IgnoreHandler
 @inject ICommandHandler<DeleteEInvoiceCommand, Result> DeleteHandler
+@inject ICommandHandler<LinkEInvoiceCommand, Result> LinkHandler
 @inject Authorizer Authorizer
 @inject IShellService Shell
 @inject ToastService Toasts
@@ -72,6 +73,10 @@
                         {
                             <span class="sb-badge sb-badge-muted">@EInvoicePageTexts.Ignored</span>
                         }
+                        else if (context.LinkedVouchers is not null)
+                        {
+                            <span class="sb-badge sb-badge-success">@string.Format(EInvoicePageTexts.Linked, context.LinkedVouchers)</span>
+                        }
                         else if (context.EnteredOnVouchers is not null)
                         {
                             <span class="sb-badge sb-badge-muted">@string.Format(EInvoicePageTexts.EnteredOn, context.EnteredOnVouchers)</span>
@@ -86,14 +91,25 @@
                         }
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="230px" Align="ColumnAlign.Right">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="330px" Align="ColumnAlign.Right">
                     <Template>
                         <div class="sb-row-actions" @onclick:stopPropagation="true">
                             <button type="button" class="sb-btn" @onclick="() => OpenAsync(context)">@UiText.View</button>
+                            @if (context.LinkedVouchers is null && context.Status == EInvoiceStatus.New)
+                            {
+                                if (context.EnteredOnVouchers is not null)
+                                {
+                                    <button type="button" class="sb-btn" disabled="@(!_canIgnore || _busy)" @onclick="() => LinkAsync(context)">@EInvoicePageTexts.Link</button>
+                                }
+                                else if (EInvoicePosting.CanGenerate(context.Issues))
+                                {
+                                    <button type="button" class="sb-btn sb-btn-primary" disabled="@(!_canImport || _busy)" @onclick="() => _reviewId = context.Id">@EInvoicePageTexts.MakeVoucher</button>
+                                }
+                            }
                             <button type="button" class="sb-btn" disabled="@(!_canIgnore || _busy)" @onclick="() => ToggleIgnoredAsync(context)">
                                 @(context.Status == EInvoiceStatus.Ignored ? EInvoicePageTexts.Restore : EInvoicePageTexts.Ignore)
                             </button>
-                            <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canDelete || _busy)" @onclick="() => DeleteAsync(context)">@UiText.Delete</button>
+                            <button type="button" class="sb-btn sb-btn-danger" disabled="@(!_canDelete || _busy || context.LinkedVouchers is not null)" @onclick="() => DeleteAsync(context)">@UiText.Delete</button>
                         </div>
                     </Template>
                 </SbGridColumn>
@@ -101,6 +117,8 @@
         </SbDataGrid>
     }
 </div>
+
+<EInvoiceVoucherDialog InvoiceId="_reviewId" OnClose="CloseReviewAsync" />
 
 <SbDialog IsOpen="@(_detail is not null)" IsOpenChanged="open => { if (!open) _detail = null; }" Width="1100px"
           Title="@(_detail is null ? null : string.Format(EInvoicePageTexts.DetailTitle, _detail.TemplateCode + _detail.Series, _detail.InvoiceNo))">
@@ -195,6 +213,7 @@
     private IReadOnlyList<RejectedEInvoice> _rejected = [];
     private EInvoiceListItem? _selected;
     private EInvoiceDto? _detail;
+    private Guid? _reviewId;
     private string? _search;
     private DateOnly? _from;
     private DateOnly? _to;
@@ -286,6 +305,19 @@
             Toasts.Show(result.Error!.Message, ToastKind.Warning);
         }
 
+        await LoadAsync();
+    }
+
+    private Task CloseReviewAsync()
+    {
+        _reviewId = null;
+        return LoadAsync();
+    }
+
+    private async Task LinkAsync(EInvoiceListItem row)
+    {
+        var result = await LinkHandler.HandleAsync(new LinkEInvoiceCommand(row.Id));
+        Toasts.Show(result.IsSuccess ? EInvoicePageTexts.LinkDone : result.Error!.Message, result.IsSuccess ? ToastKind.Success : ToastKind.Warning);
         await LoadAsync();
     }
 
