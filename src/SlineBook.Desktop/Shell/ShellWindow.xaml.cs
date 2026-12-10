@@ -206,7 +206,7 @@ public partial class ShellWindow : Window
         }
 
         var hasUnsaved = _shell.Tabs.Tabs.Any(t => t.IsDirty);
-        var message = string.Format(hasUnsaved ? UiText.ConfirmChangeFiscalYearUnsaved : UiText.ConfirmChangeFiscalYear, year);
+        var message = string.Format(System.Globalization.CultureInfo.CurrentCulture, hasUnsaved ? UiText.ConfirmChangeFiscalYearUnsaved : UiText.ConfirmChangeFiscalYear, year);
         if (!await _shell.ConfirmAsync(message, UiText.ChangeFiscalYear.TrimEnd('…')))
         {
             return;
