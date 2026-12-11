@@ -123,7 +123,14 @@
                         }
                         else if (context.LinkedVouchers is not null)
                         {
-                            <span class="sb-badge sb-badge-success">@string.Format(EInvoicePageTexts.Linked, context.LinkedVouchers)</span>
+                            <div class="sb-voucher-links" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true">
+                                @foreach (var voucher in context.Vouchers ?? [])
+                                {
+                                    <button type="button" class="sb-badge sb-badge-success sb-voucher-link" title="@EInvoicePageTexts.OpenVoucher" @onclick="() => _voucher = voucher">
+                                        @string.Format(EInvoicePageTexts.Linked, voucher.Number)
+                                    </button>
+                                }
+                            </div>
                         }
                         else if (context.EnteredOnVouchers is not null)
                         {
@@ -212,6 +219,8 @@
 
 <EInvoiceViewDialog Detail="_detail" OnClose="() => _detail = null" />
 
+<LinkedVoucherDialog Voucher="_voucher" OnClose="CloseVoucherAsync" />
+
 <SbDialog IsOpen="@(_rejected.Count > 0)" IsOpenChanged="open => { if (!open) _rejected = []; }" Width="760px" Title="@EInvoicePageTexts.RejectedTitle">
     <ChildContent>
         <div class="sb-issue-list sb-table-wrap">
@@ -239,6 +248,14 @@
     private IReadOnlyList<RejectedEInvoice> _rejected = [];
     private EInvoiceListItem? _selected;
     private EInvoiceDto? _detail;
+    private EInvoiceLinkedVoucher? _voucher;
+
+    private async Task CloseVoucherAsync()
+    {
+        // The voucher may have been posted, changed or deleted in the dialog.
+        _voucher = null;
+        await LoadAsync();
+    }
     private Guid? _reviewId;
     private Guid? _correctId;
     private bool _asReplacement;

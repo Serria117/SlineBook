@@ -8,3 +8,8 @@
 /* List grids mark every second row themselves (SbDataGrid). :where keeps hover and selection on top. */
 .sb-grid tbody tr:where(.sb-row-alt) td { background: #F3F5F7; }
 .sb-grid tbody tr:where(.sb-row-alt) td.sb-grid-sticky-right { background: #F3F5F7; }
+
+/* A badge that opens the voucher it names. */
+.sb-voucher-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+button.sb-voucher-link { font: inherit; font-size: var(--sb-font-size-sm); cursor: pointer; }
+button.sb-voucher-link:hover { text-decoration: underline; }

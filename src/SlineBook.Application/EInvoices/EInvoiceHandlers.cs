@@ -305,7 +305,11 @@ public sealed record EInvoiceListItem(
     EInvoiceStatus Status,
     EInvoiceSourceKind SourceKind,
     string? EnteredOnVouchers,
-    string? LinkedVouchers);
+    string? LinkedVouchers,
+    IReadOnlyList<EInvoiceLinkedVoucher>? Vouchers = null);
+
+/// <summary>A voucher made from or attached to an e-invoice.</summary>
+public sealed record EInvoiceLinkedVoucher(Guid Id, string Number, VoucherType Type);
 
 public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
     : IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>
@@ -346,16 +350,18 @@ public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Aut
         var ids = rows.Select(x => x.Id).ToList();
         var linked = (await db.EInvoiceVouchers.AsNoTracking()
                 .Where(l => ids.Contains(l.EInvoiceId))
-                .Join(db.Vouchers, l => l.VoucherId, v => v.Id, (l, v) => new { l.EInvoiceId, v.Number })
+                .Join(db.Vouchers, l => l.VoucherId, v => v.Id, (l, v) => new { l.EInvoiceId, v.Id, v.Number, v.Type })
                 .ToListAsync(cancellationToken))
             .GroupBy(x => x.EInvoiceId)
-            .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.Number).Order(StringComparer.Ordinal)));
+            .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Number, StringComparer.Ordinal).Select(x => new EInvoiceLinkedVoucher(x.Id, x.Number, x.Type)).ToList());
 
         return Result.Success<IReadOnlyList<EInvoiceListItem>>(rows
             .Select(x => new EInvoiceListItem(
                 x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.PartyTaxCode, x.PartyName,
                 x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, x.SourceKind,
-                entered.GetValueOrDefault(x.Id), linked.GetValueOrDefault(x.Id)))
+                entered.GetValueOrDefault(x.Id),
+                linked.TryGetValue(x.Id, out var vouchers) ? string.Join(", ", vouchers.Select(v => v.Number)) : null,
+                linked.GetValueOrDefault(x.Id)))
             .ToList());
     }
 

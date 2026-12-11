@@ -72,7 +72,8 @@ public static class EInvoicePageTexts
     public const string ReviewTitle = "Lập chứng từ từ hóa đơn";
     public const string MakeVoucher = "Lập chứng từ";
     public const string Link = "Liên kết";
-    public const string Linked = "Đã gắn chứng từ {0}";
+    public const string Linked = "Đã lập chứng từ {0}";
+    public const string OpenVoucher = "Xem chứng từ";
     public const string LinkDone = "Đã gắn hóa đơn với chứng từ.";
     public const string CreatePartner = "Tạo đối tượng mới từ hóa đơn";
     public const string PartnerName = "Tên đối tượng";

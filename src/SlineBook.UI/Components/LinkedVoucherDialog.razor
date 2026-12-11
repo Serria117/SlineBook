@@ -1,0 +1,34 @@
+@* Opens one voucher in the same form its own list uses. *@
+@using SlineBook.Application.EInvoices
+@using SlineBook.Domain.Vouchers
+@using SlineBook.UI.Pages
+
+<SbDialog IsOpen="@(Voucher is not null)" IsOpenChanged="open => { if (!open) OnClose.InvokeAsync(); }" Title="@Voucher?.Number"
+          Width="@(Voucher is { } w && IsInvoice(w.Type) ? "1400px" : "1160px")" Dismissible="false">
+    @if (Voucher is { } v)
+    {
+        @if (IsInvoice(v.Type))
+        {
+            <InvoiceForm @key="v.Id" VoucherId="v.Id" Type="v.Type" OnClose="() => OnClose.InvokeAsync()" />
+        }
+        else if (v.Type is VoucherType.General or VoucherType.Offset)
+        {
+            <VoucherForm @key="v.Id" VoucherId="v.Id" Type="v.Type" IsDialog="true" OnClose="() => OnClose.InvokeAsync()" />
+        }
+        else
+        {
+            <CashBankVoucherForm @key="v.Id" VoucherId="v.Id" Type="v.Type" IsDialog="true" OnClose="() => OnClose.InvokeAsync()" />
+        }
+    }
+</SbDialog>
+
+@code {
+    [Parameter]
+    public EInvoiceLinkedVoucher? Voucher { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private static bool IsInvoice(VoucherType type) =>
+        type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice or VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment;
+}
