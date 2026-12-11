@@ -584,6 +584,18 @@ a { color: var(--sb-accent); }
 .sb-review-head .sb-review-total { margin-left: auto; font-weight: 700; }
 .sb-review-head .sb-review-address { flex-basis: 100%; }
 .sb-invoice-totals { display: grid; grid-template-columns: auto auto; justify-content: end; gap: 4px 32px; margin-top: 12px; padding-right: 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.sb-einvoice-view { display: flex; flex-direction: column; gap: 14px; }
+.sb-einvoice-view-meta { display: flex; flex-wrap: wrap; gap: 4px 32px; }
+.sb-einvoice-view-party { border-bottom: 1px dashed var(--sb-border); padding-bottom: 10px; }
+.sb-einvoice-view-party h4 { margin: 0 0 6px; color: var(--sb-accent); text-transform: uppercase; font-size: 13px; }
+.sb-einvoice-view-party dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
+.sb-einvoice-view-party dd, .sb-einvoice-view-totals dd { margin: 0; }
+.sb-einvoice-view-sums { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 40px; }
+.sb-einvoice-view-rates { width: auto; min-width: 440px; border: 1px solid var(--sb-border); }
+.sb-einvoice-view-totals { display: grid; grid-template-columns: 1fr auto; gap: 6px 32px; flex: 1; max-width: 460px; margin: 0; font-variant-numeric: tabular-nums; }
+.sb-einvoice-view-totals dd { text-align: right; font-weight: 600; }
+.sb-einvoice-view-totals .total { border-top: 1px solid var(--sb-border); padding-top: 8px; font-weight: 700; color: var(--sb-danger); }
+.sb-einvoice-view-words { border: 1px solid var(--sb-border); border-radius: 8px; padding: 10px 14px; font-style: italic; }
 .sb-review-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 12px 0; }
 .sb-review-options .sb-check { margin-left: 0; }
 .sb-review-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }

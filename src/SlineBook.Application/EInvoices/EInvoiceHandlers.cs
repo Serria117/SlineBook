@@ -438,7 +438,10 @@ public sealed record EInvoiceDto(
     EInvoiceDirection Direction,
     string PartyTaxCode,
     string PartyName,
-    string? PartyAddress);
+    string? PartyAddress,
+    string? BuyerTaxCode = null,
+    string? BuyerName = null,
+    string? BuyerAddress = null);
 
 public sealed class GetEInvoiceHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
     : IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>
@@ -470,7 +473,7 @@ public sealed class GetEInvoiceHandler(IDatasetDbContextFactory dbFactory, Autho
                 .Select(l => new EInvoiceLineDto(l.LineNo, l.Nature, l.SellerItemCode, l.ItemName, l.UnitName, l.Quantity, l.UnitPrice, l.DiscountAmount, l.Amount, l.VatRateText))
                 .ToList(),
             x.Taxes.OrderBy(t => t.LineNo).Select(t => new EInvoiceTaxDto(t.VatRateText, t.Amount, t.TaxAmount)).ToList(),
-            x.Direction, x.PartyTaxCode, x.PartyName, x.PartyAddress);
+            x.Direction, x.PartyTaxCode, x.PartyName, x.PartyAddress, x.BuyerTaxCode, x.BuyerName, x.BuyerAddress);
 }
 
 public sealed record SetEInvoiceIgnoredCommand(Guid Id, bool Ignored);

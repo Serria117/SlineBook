@@ -1,0 +1,152 @@
+@* One e-invoice as the invoice itself reads: both parties, its lines, tax by rate and totals. *@
+@using SlineBook.Application.EInvoices
+@using SlineBook.Domain.Common
+@using SlineBook.Domain.EInvoices
+@using SlineBook.UI.Pages
+
+<SbDialog IsOpen="@(Detail is not null)" IsOpenChanged="open => { if (!open) OnClose.InvokeAsync(); }" Width="1100px"
+          Title="@(Detail is null ? null : string.Format(EInvoicePageTexts.DetailTitle, Detail.TemplateCode + Detail.Series, Detail.InvoiceNo))">
+    <ChildContent>
+        @if (Detail is { } d)
+        {
+            var showDiscount = d.Lines.Any(l => l.DiscountAmount != 0m);
+            <div class="sb-einvoice-view">
+                <div class="sb-einvoice-view-meta">
+                    <span>@EInvoiceViewTexts.InvoiceDate: <b>@SbFormat.Date(d.InvoiceDate)</b></span>
+                    @if (!string.IsNullOrEmpty(d.PaymentMethodText))
+                    {
+                        <span>@EInvoiceViewTexts.PaymentMethod: <b>@d.PaymentMethodText</b></span>
+                    }
+                </div>
+                @Party(EInvoiceViewTexts.Seller, d.SellerName, d.SellerTaxCode, d.SellerAddress)
+                @Party(EInvoiceViewTexts.Buyer, d.BuyerName, d.BuyerTaxCode, d.BuyerAddress)
+                <div class="sb-table-wrap">
+                    <table class="sb-table">
+                        <thead>
+                            <tr>
+                                <th>@EInvoicePageTexts.LineNo</th>
+                                <th>@EInvoiceViewTexts.Nature</th>
+                                <th>@EInvoicePageTexts.ItemName</th>
+                                <th>@EInvoicePageTexts.Unit</th>
+                                <th class="num">@EInvoicePageTexts.Quantity</th>
+                                <th class="num">@EInvoicePageTexts.UnitPrice</th>
+                                @if (showDiscount)
+                                {
+                                    <th class="num">@EInvoicePageTexts.Discount</th>
+                                }
+                                <th>@EInvoiceViewTexts.Rate</th>
+                                <th class="num">@EInvoicePageTexts.Amount (@d.Currency)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in d.Lines)
+                            {
+                                <tr>
+                                    <td>@line.LineNo</td>
+                                    <td>@EInvoiceViewTexts.NatureName(line.Nature)</td>
+                                    <td>
+                                        @line.ItemName
+                                        @if (!string.IsNullOrEmpty(line.SellerItemCode))
+                                        {
+                                            <div class="sb-muted">@line.SellerItemCode</div>
+                                        }
+                                    </td>
+                                    <td>@line.UnitName</td>
+                                    <td class="num">@SbFormat.Number(line.Quantity, 6)</td>
+                                    <td class="num">@SbFormat.Number(line.UnitPrice, 6)</td>
+                                    @if (showDiscount)
+                                    {
+                                        <td class="num">@(line.DiscountAmount == 0m ? null : SbFormat.Number(line.DiscountAmount, 2))</td>
+                                    }
+                                    <td>@line.VatRateText</td>
+                                    <td class="num"><b>@SbFormat.Number(line.Amount, 2)</b></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="sb-einvoice-view-sums">
+                    <table class="sb-table sb-einvoice-view-rates">
+                        <thead>
+                            <tr>
+                                <th>@EInvoiceViewTexts.Rate</th>
+                                <th class="num">@EInvoiceViewTexts.BeforeTaxByRate</th>
+                                <th class="num">@EInvoiceViewTexts.TaxByRate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rate in Rates(d))
+                            {
+                                <tr>
+                                    <td>@rate.VatRateText</td>
+                                    <td class="num">@SbFormat.Number(rate.Amount, 2)</td>
+                                    <td class="num">@SbFormat.Number(rate.TaxAmount, 2)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <dl class="sb-einvoice-view-totals">
+                        <dt>@EInvoiceViewTexts.Goods</dt><dd>@Money(d.TotalBeforeTax, d)</dd>
+                        <dt>@EInvoiceViewTexts.Tax</dt><dd>@Money(d.TotalTax, d)</dd>
+                        <dt>
+                            @EInvoiceViewTexts.TradeDiscount
+                            @if (TradeDiscount(d) != 0m)
+                            {
+                                <span class="sb-muted">@EInvoiceViewTexts.DiscountIncluded</span>
+                            }
+                        </dt>
+                        <dd>@Money(TradeDiscount(d), d)</dd>
+                        <dt>@EInvoiceViewTexts.Fee</dt><dd>@Money(d.TotalFee, d)</dd>
+                        <dt class="total">@EInvoiceViewTexts.Total</dt><dd class="total">@Money(d.TotalAmount, d)</dd>
+                    </dl>
+                </div>
+                @if (d.Currency == "VND")
+                {
+                    <div class="sb-einvoice-view-words">@EInvoiceViewTexts.InWords: <b>@VietnameseNumberWords.Read(d.TotalAmount) @EInvoiceViewTexts.Dong</b></div>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" @onclick="() => OnClose.InvokeAsync()">@UiText.Close</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    [Parameter]
+    public EInvoiceDto? Detail { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private static RenderFragment Party(string title, string? name, string? taxCode, string? address) => __builder =>
+    {
+        <section class="sb-einvoice-view-party">
+            <h4>@title</h4>
+            <dl>
+                <dt>@EInvoiceViewTexts.Name</dt><dd><b>@name</b></dd>
+                <dt>@EInvoiceViewTexts.TaxCode</dt><dd><b>@taxCode</b></dd>
+                <dt>@EInvoiceViewTexts.Address</dt><dd>@address</dd>
+            </dl>
+        </section>
+    };
+
+    private static string Money(decimal value, EInvoiceDto d) => $"{SbFormat.Number(value, 2)} {d.Currency}";
+
+    /// <summary>The invoice's own summary; a source without one is summed from the lines that carry money.</summary>
+    private static IReadOnlyList<EInvoiceTaxDto> Rates(EInvoiceDto d) => d.Taxes.Count > 0
+        ? d.Taxes
+        : d.Lines.Where(l => l.Nature is not (EInvoiceLineNature.Note or EInvoiceLineNature.Promotion) && !string.IsNullOrWhiteSpace(l.VatRateText))
+            .GroupBy(l => l.VatRateText!)
+            .Select(g =>
+            {
+                var amount = g.Sum(l => l.Nature == EInvoiceLineNature.CommercialDiscount ? -Math.Abs(l.Amount) : l.Amount);
+                var percent = VatRateText.TryParse(g.Key, out _, out var p) ? p : 0m;
+                return new EInvoiceTaxDto(g.Key, amount, Math.Round(amount * percent / 100m, 0, MidpointRounding.AwayFromZero));
+            })
+            .ToList();
+
+    private static decimal TradeDiscount(EInvoiceDto d) => d.Lines.Sum(l =>
+        l.Nature == EInvoiceLineNature.CommercialDiscount ? Math.Abs(l.Amount) : l.DiscountAmount);
+}
