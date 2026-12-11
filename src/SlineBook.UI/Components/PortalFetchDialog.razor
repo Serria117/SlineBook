@@ -1,0 +1,579 @@
+@* Fetches e-invoices straight from the tax portal into this inbox (ADR-062). Nothing is posted. *@
+@implements ICaptchaAnswerPrompter
+@implements IDisposable
+@using System.Text
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.Portal
+@inject ICommandHandler<FetchPortalInvoicesCommand, Result<FetchPortalInvoicesResult>> FetchHandler
+@inject IPortalCredentialStore Credentials
+@inject IDatasetContext Dataset
+@inject IJSRuntime JS
+
+@if (_open)
+{
+    <SbDialog Title="@PortalFetchTexts.Title" Width="620px" IsOpen="_open" IsOpenChanged="OnOpenChanged" Dismissible="@(!_busy)">
+        <ChildContent>
+            <div class="sb-portal-fetch">
+            @if (_result is not null)
+            {
+                <div class="sb-stat-tiles">
+                    <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(_result.Queried)</div><div class="sb-stat-label">@PortalFetchTexts.Invoices</div></div>
+                    <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(_result.Added + _result.Updated)</div><div class="sb-stat-label">@PortalFetchTexts.Imported</div></div>
+                    <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(_result.OriginalXml)</div><div class="sb-stat-label">@PortalFetchTexts.WithXml</div></div>
+                    <div class="sb-stat-tile @(_result.Failures.Count > 0 ? "is-warning" : null)">
+                        <div class="sb-stat-value">@SbFormat.Count(_result.Failures.Count)</div>
+                        <div class="sb-stat-label">@PortalFetchTexts.Failed</div>
+                    </div>
+                </div>
+
+                @if (_result.Failures.Count > 0)
+                {
+                    <div class="sb-warning-box">
+                        <div class="sb-warning-title">@string.Format(PortalFetchTexts.FailuresTitle, SbFormat.Count(_result.Failures.Count))</div>
+                        <table class="sb-failures">
+                            <thead>
+                                <tr><th>@EInvoicePageTexts.Invoice</th><th>@PortalFetchTexts.FailuresStep</th><th>@PortalFetchTexts.FailuresReason</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var failure in _result.Failures.Take(8))
+                                {
+                                    <tr>
+                                        <td>@failure.Invoice</td>
+                                        <td>@failure.Step</td>
+                                        <td class="sb-mono">@failure.Message</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (_result.Failures.Count > 8)
+                        {
+                            <div class="sb-muted">@string.Format(PortalFetchTexts.MoreRejected, SbFormat.Count(_result.Failures.Count - 8))</div>
+                        }
+                        @if (_result.Retryable.Count > 0)
+                        {
+                            <div class="sb-muted" style="margin-top:6px">@PortalFetchTexts.RetryHint</div>
+                        }
+                        <button type="button" class="sb-btn sb-btn-sm" @onclick="CopyFailuresAsync">@PortalFetchTexts.Copy</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="sb-info-box">@PortalFetchTexts.NoFailures</div>
+                }
+
+                <div class="sb-inline-stats">
+                    <span>@PortalFetchTexts.Duplicates <b>@SbFormat.Count(_result.Duplicates)</b></span>
+                    <span>@PortalFetchTexts.Updated <b>@SbFormat.Count(_result.Updated)</b></span>
+                    <span>@PortalFetchTexts.Rejected <b>@SbFormat.Count(_result.Rejected)</b></span>
+                    <span>@PortalFetchTexts.WithoutXml <b>@SbFormat.Count(_result.WithoutOriginalXml)</b></span>
+                </div>
+
+                @if (_downloadXml && _result.WithoutOriginalXml > 0)
+                {
+                    <p class="sb-hint">@PortalFetchTexts.NoXmlHint</p>
+                }
+            }
+            else if (_busy)
+            {
+                <div>
+                    <div class="sb-progress-head">
+                        <span>@CurrentStepTitle</span>
+                        <b>@ProgressPercent%</b>
+                    </div>
+                    <div class="sb-progress"><span style="width:@(ProgressPercent)%;"></span></div>
+                </div>
+
+                <ol class="sb-steps">
+                    <li class="@StepClass(PortalFetchStage.SigningIn)"><span class="sb-step-dot"></span>@PortalFetchTexts.StageSignIn</li>
+                    <li class="@StepClass(PortalFetchStage.Listing)">
+                        <span class="sb-step-dot"></span>
+                        @PortalFetchTexts.ListingStep — @SbFormat.Count(_scopesDone)/@SbFormat.Count(_scopesTotal) lượt
+                        · @SbFormat.Count(_found) @PortalFetchTexts.Found
+                    </li>
+                    <li class="@StepClass(PortalFetchStage.Downloading)">
+                        <span class="sb-step-dot"></span>
+                        @PortalFetchTexts.DownloadingTitle — @SbFormat.Count(_downloaded)/@SbFormat.Count(_downloadTotal) @PortalFetchTexts.Found
+                    </li>
+                    <li class="@StepClass(PortalFetchStage.Importing)"><span class="sb-step-dot"></span>@PortalFetchTexts.StageImporting</li>
+                </ol>
+
+                @if (_progress?.Current is { Length: > 0 } current)
+                {
+                    <div class="sb-current-item">
+                        <div class="sb-current-title">@current</div>
+                        <div class="sb-current-sub">@_progress.Detail</div>
+                    </div>
+                }
+
+                <div class="sb-inline-stats">
+                    @if (_progress?.Stage is PortalFetchStage.Downloading or PortalFetchStage.Importing)
+                    {
+                        <span>@PortalFetchTexts.Downloading <b>@SbFormat.Count(_downloaded)</b>/<b>@SbFormat.Count(_downloadTotal)</b></span>
+                        <span>@PortalFetchTexts.Xml <b>@SbFormat.Count(_xml)</b></span>
+                        @if (_downloadXml)
+                        {
+                            <span>@PortalFetchTexts.WithoutXml <b>@SbFormat.Count(_withoutXml)</b></span>
+                        }
+                    }
+                    else
+                    {
+                        <span>@PortalFetchTexts.Seen <b>@SbFormat.Count(_found)</b> @PortalFetchTexts.Found</span>
+                    }
+                    <span>@PortalFetchTexts.Failed <b>@SbFormat.Count(_failed)</b></span>
+                </div>
+            }
+            else
+            {
+                @if (_error is not null)
+                {
+                    <div class="sb-error">@_error</div>
+                }
+
+                <div class="sb-form-grid sb-form-grid-2">
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.FromLabel</label>
+                            <SbDateInput Value="@_from" ValueChanged="OnFromChanged" />
+                        </div>
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.ToLabel</label>
+                            <SbDateInput Value="@_to" ValueChanged="OnToChanged" />
+                        </div>
+                    </div>
+
+                    <div class="sb-chip-row">
+                        <button type="button" class="sb-chip" @onclick="() => SetPeriod(0)">@PortalFetchTexts.ThisMonth</button>
+                        <button type="button" class="sb-chip" @onclick="() => SetPeriod(1)">@PortalFetchTexts.LastMonth</button>
+                        <button type="button" class="sb-chip" @onclick="() => SetPeriod(2)">@PortalFetchTexts.ThisQuarter</button>
+                    </div>
+
+                    <div class="sb-field">
+                        <label class="sb-field-label">@PortalFetchTexts.Direction</label>
+                        <div class="sb-checks">
+                            <label class="sb-check"><input type="checkbox" checked="@_purchase" @onchange="e => _purchase = (bool)e.Value!" /> @PortalFetchTexts.Purchase</label>
+                            <label class="sb-check"><input type="checkbox" checked="@_sold" @onchange="e => _sold = (bool)e.Value!" /> @PortalFetchTexts.Sale</label>
+                        </div>
+                    </div>
+
+                    <div class="sb-field">
+                        <label class="sb-field-label" for="portal-groups">@PortalFetchTexts.Groups</label>
+                        <select id="portal-groups" @bind="_groups">
+                            @foreach (var group in Groups)
+                            {
+                                <option value="@group">@PortalFetchTexts.Group(group)</option>
+                            }
+                        </select>
+                        <div class="sb-field-hint">@PortalFetchTexts.GroupsHint</div>
+                    </div>
+
+                    <div class="sb-field">
+                        <label class="sb-check"><input type="checkbox" checked="@_downloadXml" @onchange="e => _downloadXml = (bool)e.Value!" /> @PortalFetchTexts.DownloadXml</label>
+                        <div class="sb-field-hint">@PortalFetchTexts.DownloadXmlHint</div>
+                    </div>
+
+                    <div class="sb-form-grid sb-form-grid-2">
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.Account</label>
+                            <input value="@_username" @oninput="e => _username = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.Password</label>
+                            <input type="password" value="@_password" @oninput="e => _password = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                    </div>
+
+                    <label class="sb-check"><input type="checkbox" checked="@_remember" @onchange="e => _remember = (bool)e.Value!" /> @PortalFetchTexts.Remember</label>
+
+                    <div class="sb-info-box">
+                        <div>@string.Format(PortalFetchTexts.Estimate, SbFormat.Count(ScopeCount))</div>
+                        <div>@string.Format(PortalFetchTexts.EstimateBreakdown, SbFormat.Count(PurchaseScopes), SbFormat.Count(SaleScopes))</div>
+                        <div>@PortalFetchTexts.EstimateTime</div>
+                    </div>
+                    <div class="sb-warning-box">@PortalFetchTexts.RateNote</div>
+            }
+            </div>
+        </ChildContent>
+
+        <Footer>
+            @if (_result is not null)
+            {
+                <button type="button" class="sb-btn" @onclick="CloseAsync">@PortalFetchTexts.Close</button>
+                @if (_result.Retryable.Count > 0)
+                {
+                    <button type="button" class="sb-btn sb-btn-primary" @onclick="RetryAsync">@string.Format(PortalFetchTexts.Retry, SbFormat.Count(_result.Retryable.Count))</button>
+                }
+            }
+            else if (_busy)
+            {
+                <button type="button" class="sb-btn" @onclick="CancelRun">@PortalFetchTexts.CancelRun</button>
+            }
+            else
+            {
+                <button type="button" class="sb-btn" @onclick="CloseAsync">@PortalFetchTexts.Cancel</button>
+                <button type="button" class="sb-btn sb-btn-primary" disabled="@(!CanStart)" @onclick="() => RunAsync(null)">@PortalFetchTexts.Start</button>
+            }
+        </Footer>
+    </SbDialog>
+}
+
+@if (_challenge is not null)
+{
+    <SbDialog Title="@PortalFetchTexts.CaptchaTitle" Width="500px" IsOpen="_challenge is not null" IsOpenChanged="OnCaptchaClosed" Dismissible="false">
+        <ChildContent>
+            <p>@(_askReason == PortalCaptchaAskReason.NotRecognised ? PortalFetchTexts.CaptchaNotRecognised : PortalFetchTexts.CaptchaRejected)</p>
+            <div class="sb-captcha-row">
+                <img class="sb-captcha-image" alt="@PortalFetchTexts.CaptchaTitle" src="@CaptchaImage" />
+                <input class="sb-input sb-captcha-code" maxlength="12" value="@_typed"
+                       @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
+                       @onkeydown="OnCodeKeyDown" />
+                <button type="button" class="sb-btn sb-btn-primary" disabled="@string.IsNullOrWhiteSpace(_typed)" @onclick="SubmitCodeAsync">@PortalFetchTexts.CaptchaSend</button>
+            </div>
+            <p class="sb-hint">@PortalFetchTexts.CaptchaHint</p>
+        </ChildContent>
+        <Footer>
+            <button type="button" class="sb-btn" @onclick="CancelCodeAsync">@PortalFetchTexts.CancelRun</button>
+        </Footer>
+    </SbDialog>
+}
+
+@code {
+    private static readonly PortalListGroups[] Groups =
+    [
+        PortalListGroups.All,
+        PortalListGroups.Standard,
+        PortalListGroups.Coded,
+        PortalListGroups.CodeLess,
+        PortalListGroups.CashRegister,
+    ];
+
+    private bool _open;
+    private bool _loaded;
+    private bool _busy;
+    private bool _purchase = true;
+    private bool _sold = true;
+    private bool _remember = true;
+    private bool _downloadXml = true;
+    private DateOnly _from = FirstOfMonth(Today);
+    private DateOnly _to = Today;
+    private PortalListGroups _groups = PortalListGroups.All;
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+    private PortalFetchProgress? _progress;
+    private FetchPortalInvoicesResult? _result;
+    private CancellationTokenSource? _cancellation;
+
+    private int _scopesDone;
+    private int _scopesTotal;
+    private int _found;
+    private int _downloaded;
+    private int _downloadTotal;
+    private int _xml;
+    private int _withoutXml;
+    private int _failed;
+
+    private PortalCaptchaChallenge? _challenge;
+    private PortalCaptchaAskReason _askReason;
+    private string _typed = string.Empty;
+    private TaskCompletionSource<string?>? _answer;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    [Parameter] public EventCallback OnFetched { get; set; }
+
+    private int PurchaseScopes =>
+        _purchase ? PortalQueryScope.For(PortalInvoiceDirection.Purchase, _groups).Count : 0;
+
+    private int SaleScopes =>
+        _sold ? PortalQueryScope.For(PortalInvoiceDirection.Sale, _groups).Count : 0;
+
+    private int ScopeCount => PurchaseScopes + SaleScopes;
+
+    private bool CanStart => ScopeCount > 0 && !string.IsNullOrWhiteSpace(_username) && !string.IsNullOrWhiteSpace(_password);
+
+    private string CurrentStepTitle => _progress?.Stage switch
+    {
+        PortalFetchStage.SigningIn => PortalFetchTexts.StageSignIn,
+        PortalFetchStage.Listing => PortalFetchTexts.ListingStep,
+        PortalFetchStage.Downloading => PortalFetchTexts.DownloadingTitle,
+        PortalFetchStage.Importing => PortalFetchTexts.StageImporting,
+        _ => PortalFetchTexts.StageSignIn,
+    };
+
+    private int ProgressPercent => _progress switch
+    {
+        null => 2,
+        { Stage: PortalFetchStage.SigningIn } => 5,
+        { Stage: PortalFetchStage.Listing } p => p.Total == 0 ? 8 : 5 + (int)(20.0 * p.Done / p.Total),
+        { Stage: PortalFetchStage.Downloading } p => p.Total == 0 ? 25 : 25 + (int)(65.0 * p.Done / p.Total),
+        { Stage: PortalFetchStage.Importing } => 95,
+        _ => 95,
+    };
+
+    private string CaptchaImage =>
+        "data:image/svg+xml;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(_challenge?.Svg ?? string.Empty));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _open = IsOpen;
+        if (!_open || _loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+        var company = Dataset.Session?.CompanyId;
+        if (company is { } id)
+        {
+            var stored = await Credentials.FindAsync(id);
+            _username = stored?.Username ?? Dataset.Session?.TaxCode ?? string.Empty;
+            _password = stored?.Password ?? string.Empty;
+            _remember = stored?.Password is not null;
+        }
+        else
+        {
+            _username = Dataset.Session?.TaxCode ?? string.Empty;
+        }
+    }
+
+    private Task OnOpenChanged(bool open)
+    {
+        if (!open && _busy)
+        {
+            return Task.CompletedTask;
+        }
+
+        return IsOpenChanged.InvokeAsync(open);
+    }
+
+    private void OnFromChanged(DateOnly? value) => _from = value ?? _from;
+
+    private void OnToChanged(DateOnly? value) => _to = value ?? _to;
+
+    private void SetPeriod(int which)
+    {
+        var today = Today;
+        switch (which)
+        {
+            case 1:
+                var lastMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+                _from = lastMonth;
+                _to = lastMonth.AddMonths(1).AddDays(-1);
+                break;
+            case 2:
+                var quarterStartMonth = ((today.Month - 1) / 3 * 3) + 1;
+                _from = new DateOnly(today.Year, quarterStartMonth, 1);
+                _to = _from.AddMonths(3).AddDays(-1);
+                break;
+            default:
+                _from = FirstOfMonth(today);
+                _to = _from.AddMonths(1).AddDays(-1);
+                break;
+        }
+    }
+
+    private async Task RunAsync(IReadOnlyList<PortalFetchFailure>? retry)
+    {
+        _error = null;
+        if (retry is null)
+        {
+            _result = null;
+        }
+
+        _busy = true;
+        _progress = null;
+        _scopesDone = 0;
+        _scopesTotal = retry is null ? ScopeCount : 0;
+        _found = 0;
+        _downloaded = 0;
+        _downloadTotal = retry?.Count ?? 0;
+        _xml = 0;
+        _withoutXml = 0;
+        _failed = 0;
+        _cancellation = new CancellationTokenSource();
+
+        try
+        {
+            await RememberAsync();
+            var progress = new Progress<PortalFetchProgress>(p =>
+            {
+                _progress = p;
+                Apply(p);
+                _ = InvokeAsync(StateHasChanged);
+            });
+
+            var command = new FetchPortalInvoicesCommand(
+                From: _from,
+                To: _to,
+                IncludePurchase: _purchase,
+                IncludeSold: _sold,
+                Groups: _groups,
+                DownloadOriginalXml: _downloadXml,
+                Retry: retry,
+                Prompter: this,
+                Progress: progress);
+
+            var result = await FetchHandler.HandleAsync(command, _cancellation.Token);
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            _result = retry is null ? result.Value : Merge(_result, result.Value);
+            await OnFetched.InvokeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            _error = PortalTexts.Cancelled;
+        }
+        finally
+        {
+            _busy = false;
+            _cancellation.Dispose();
+            _cancellation = null;
+        }
+    }
+
+    private void Apply(PortalFetchProgress progress)
+    {
+        switch (progress.Stage)
+        {
+            case PortalFetchStage.Listing:
+                _scopesDone = progress.Done;
+                _scopesTotal = progress.Total;
+                _found = progress.Found;
+                break;
+            case PortalFetchStage.Downloading:
+                _downloaded = progress.Done;
+                _downloadTotal = progress.Total;
+                _xml = progress.Xml;
+                _withoutXml = Math.Max(0, _downloadTotal - _xml - progress.Failed);
+                _failed = progress.Failed;
+                break;
+            case PortalFetchStage.Importing:
+                _downloaded = progress.Total;
+                break;
+        }
+    }
+
+    /// <summary>A retry only covers the failures, so its figures are added to the run it is finishing.</summary>
+    private static FetchPortalInvoicesResult Merge(FetchPortalInvoicesResult? previous, FetchPortalInvoicesResult retry)
+    {
+        if (previous is null)
+        {
+            return retry;
+        }
+
+        return new FetchPortalInvoicesResult(
+            previous.Queried,
+            previous.Added + retry.Added,
+            previous.Updated + retry.Updated,
+            previous.Duplicates + retry.Duplicates,
+            previous.Rejected + retry.Rejected,
+            previous.OriginalXml + retry.OriginalXml,
+            previous.WithoutOriginalXml + retry.WithoutOriginalXml,
+            retry.Failures);
+    }
+
+    private Task RetryAsync() =>
+        _result is { } result && result.Retryable.Count > 0 ? RunAsync(result.Retryable) : Task.CompletedTask;
+
+    private void CancelRun() => _cancellation?.Cancel();
+
+    private async Task RememberAsync()
+    {
+        if (!_remember || Dataset.Session is not { } session)
+        {
+            return;
+        }
+
+        await Credentials.SaveAsync(
+            session.CompanyId,
+            new PortalCredential(_username.Trim(), string.IsNullOrEmpty(_password) ? null : _password));
+    }
+
+    private Task CloseAsync() => IsOpenChanged.InvokeAsync(false);
+
+    private async Task CopyFailuresAsync()
+    {
+        if (_result is null)
+        {
+            return;
+        }
+
+        var text = string.Join(Environment.NewLine, _result.Failures.Select(f => $"{f.Invoice}\t{f.Step}\t{f.Message}"));
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        }
+        catch (JSException)
+        {
+            // The clipboard is a convenience; the list is on screen anyway.
+        }
+    }
+
+    private string StepClass(PortalFetchStage stage)
+    {
+        var current = _progress?.Stage ?? PortalFetchStage.SigningIn;
+        return stage < current ? "is-done" : stage == current ? "is-now" : string.Empty;
+    }
+
+    // ---- typed CAPTCHA (ICaptchaAnswerPrompter) ----
+
+    public async Task<string?> AskAsync(
+        PortalCaptchaChallenge challenge,
+        PortalCaptchaAskReason reason,
+        CancellationToken cancellationToken)
+    {
+        _challenge = challenge;
+        _askReason = reason;
+        _typed = string.Empty;
+        _answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await InvokeAsync(StateHasChanged);
+
+        await using var registration = cancellationToken.Register(() => _answer.TrySetResult(null));
+        return await _answer.Task;
+    }
+
+    private Task SubmitCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_typed))
+        {
+            return Task.CompletedTask;
+        }
+
+        _answer?.TrySetResult(_typed.Trim());
+        _challenge = null;
+        _typed = string.Empty;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private Task CancelCodeAsync()
+    {
+        _answer?.TrySetResult(null);
+        _challenge = null;
+        _typed = string.Empty;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void OnCaptchaClosed(bool open)
+    {
+        if (!open)
+        {
+            _ = CancelCodeAsync();
+        }
+    }
+
+    private Task OnCodeKeyDown(KeyboardEventArgs e) =>
+        e.Key == "Enter" ? SubmitCodeAsync() : Task.CompletedTask;
+
+    private static DateOnly FirstOfMonth(DateOnly date) => new(date.Year, date.Month, 1);
+
+    public void Dispose() => _cancellation?.Dispose();
+}

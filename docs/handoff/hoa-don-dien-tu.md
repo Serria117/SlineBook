@@ -6,7 +6,8 @@ rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](
 ## 1. Nạp hóa đơn
 
 - Nút **Nạp hóa đơn** nhận XML, ZIP chứa XML (tối đa 2.000 tệp, 200 MB sau giải nén) và Excel bảng kê xuất từ SlineEtax
-  (sheet `DauVao_TongHop`/`DauVao_ChiTiet`, `DauRa_TongHop`/`DauRa_ChiTiet`).
+  (sheet `DauVao_TongHop`/`DauVao_ChiTiet`, `DauRa_TongHop`/`DauRa_ChiTiet`). Từ 11/12/2026 còn nhận tệp `.json` là
+  JSON chi tiết của cổng HĐĐT (dùng cho luồng tải trực tiếp, ADR-062); hộp chọn tệp không lọc `.json`.
 - Chiều mua hay bán suy ra từ MST của đơn vị. Hóa đơn của công ty khác bị từ chối.
 - Chống trùng theo MST người bán, ký hiệu, số (và mẫu số khi cả hai nguồn đều có; Excel không có mẫu số).
   Nguồn đầy đủ hơn thay nguồn cũ: XML hơn Excel có chi tiết, hơn Excel thiếu chi tiết. Nếu đã lập chứng từ thì chỉ gắn
@@ -90,8 +91,3 @@ Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoice
 - Hóa đơn ngoại tệ, có phí, lệch tổng (đang nhập tay).
 - Hàng tặng chiết khấu 100%.
 - Đọc PDF (đã để giai đoạn sau).
-- **Tự lấy hóa đơn từ cổng thuế: đang tạm gác.** Phân tích: <https://claude.ai/artifact/JGB1dd8khvnywXPJra7fnW>
-  - A: SlineEtax tải và xuất gói XML (ZIP), SlineBook nạp. Không cần code; chưa thử với gói thật.
-  - B: thêm "Tải từ cổng thuế" trong SlineBook, người dùng tự gõ captcha (khoảng 9 lần trở lên cho một tháng dữ liệu).
-  - Không chép bộ **tự giải captcha** của SlineEtax sang SlineBook: nó vượt qua lớp chặn truy cập tự động của cổng thuế.
-  - Mã SlineEtax trên máy chủ dự án: `D:\Personal\Project\_ProofOfConcept\Dichvucong_Thuedientu_Invoice\DvcTaxWpf`.

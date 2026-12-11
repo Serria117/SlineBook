@@ -2,6 +2,7 @@ using System.Globalization;
 using ClosedXML.Excel;
 using SlineBook.Application.EInvoices;
 using SlineBook.Domain.EInvoices;
+using SlineBook.Infrastructure.Portal.Gdt;
 
 namespace SlineBook.Infrastructure.EInvoices;
 
@@ -187,7 +188,7 @@ public sealed class EInvoiceExcelReader : IEInvoiceReader
                 FromSpreadsheet: true,
                 SourceIssues: issues);
 
-            result.Add(new ReadEInvoice(name, [], content, null));
+            result.Add(new ReadEInvoice(name, [], content, null, EInvoiceSourceKind.Spreadsheet));
         }
     }
 
@@ -301,12 +302,16 @@ public sealed class EInvoiceExcelReader : IEInvoiceReader
     }
 }
 
-/// <summary>Picks the reader by file type: SlineEtax workbook, otherwise XML or a ZIP of XML.</summary>
+/// <summary>Picks the reader by file type: SlineEtax workbook, the portal's detail JSON, otherwise XML or a ZIP.</summary>
 public sealed class EInvoiceFileReader : IEInvoiceReader
 {
     private readonly EInvoiceXmlReader _xml = new();
     private readonly EInvoiceExcelReader _excel = new();
 
-    public IReadOnlyList<ReadEInvoice> Read(EInvoiceSourceFile file) =>
-        file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ? _excel.Read(file) : _xml.Read(file);
+    public IReadOnlyList<ReadEInvoice> Read(EInvoiceSourceFile file) => file.FileName switch
+    {
+        var name when name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) => _excel.Read(file),
+        var name when name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) => [PortalInvoiceJsonReader.Read(file.FileName, file.Content)],
+        _ => _xml.Read(file),
+    };
 }

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
@@ -50,6 +52,9 @@ public sealed class EInvoiceFlowTests
 
         public EInvoiceSourceFile Purchase(string no, params Line[] lines) =>
             EInvoiceSamples.Xml(new(no, Partner, TaxCode, lines));
+
+        public EInvoiceSamples.Invoice PurchaseInvoice(string no, params Line[] lines) =>
+            new(no, Partner, TaxCode, lines);
 
         public EInvoiceSourceFile Sale(string no, params Line[] lines) =>
             EInvoiceSamples.Xml(new(no, TaxCode, Partner, lines));
@@ -156,6 +161,59 @@ public sealed class EInvoiceFlowTests
         again.Duplicates.ShouldBe(1);
         foreign.Added.ShouldBe(0);
         foreign.Rejected.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task A_newer_portal_detail_json_is_kept_even_when_a_voucher_was_made()
+    {
+        await using var books = await OpenAsync();
+        var invoice = books.PurchaseInvoice("1", new Line(Consulting, 1_000_000m));
+        await books.ImportAsync(EInvoiceSamples.PortalJson(invoice));
+        await books.CreateAsync("1", await books.LeafAsync("642"));
+
+        var changed = JsonNode.Parse(EInvoiceSamples.PortalJson(invoice).Content)!;
+        // Re-serialising escapes Vietnamese, so the marker that proves the file was replaced is plain ASCII.
+        changed["thtttoan"] = "CK";
+        var again = await books.ImportAsync(new EInvoiceSourceFile("portal.json", Encoding.UTF8.GetBytes(changed.ToJsonString())));
+
+        // The detail JSON is a snapshot of what the portal says today, so it is replaced even after a voucher was
+        // made; the figures that were reviewed stay as they were (ADR-056, ADR-062).
+        again.Added.ShouldBe(0);
+        again.Duplicates.ShouldBe(0);
+        again.Updated.ShouldBe(1);
+        (await books.SqlAsync<long>("select count(*) from einvoice_file where kind='PortalJson'")).ShouldBe(1);
+        (await books.SqlAsync<string>("select convert_from(content, 'UTF8') from einvoice_file where kind='PortalJson'"))!.ShouldContain("\"thtttoan\":\"CK\"");
+        (await books.SqlAsync<string>("select payment_method_text from einvoice where invoice_no='1'")).ShouldBe("TM/CK");
+        (await books.SqlAsync<long>("select count(*) from einvoice_voucher")).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_original_xml_upgrades_an_invoice_taken_in_from_the_portal_json()
+    {
+        await using var books = await OpenAsync();
+        await books.ImportAsync(EInvoiceSamples.PortalJson(books.PurchaseInvoice("1", new Line(Consulting, 1_000_000m))));
+
+        var upgraded = await books.ImportAsync(books.Purchase("1", new Line(Consulting, 1_000_000m)));
+
+        upgraded.Added.ShouldBe(0);
+        upgraded.Updated.ShouldBe(1);
+        (await books.SqlAsync<string>("select source_kind from einvoice where invoice_no='1'")).ShouldBe("Xml");
+        (await books.SqlAsync<long>("select count(*) from einvoice_file where kind='Xml'")).ShouldBe(1);
+        // The detail JSON is carried over to the new row instead of being thrown away with the old one.
+        (await books.SqlAsync<long>("select count(*) from einvoice_file where kind='PortalJson'")).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_later_portal_detail_json_does_not_replace_the_original_xml_but_is_still_kept()
+    {
+        await using var books = await OpenAsync();
+        await books.ImportAsync(books.Purchase("1", new Line(Consulting, 1_000_000m)));
+
+        var later = await books.ImportAsync(EInvoiceSamples.PortalJson(books.PurchaseInvoice("1", new Line(Consulting, 1_000_000m))));
+
+        later.Updated.ShouldBe(1);
+        (await books.SqlAsync<string>("select source_kind from einvoice where invoice_no='1'")).ShouldBe("Xml");
+        (await books.SqlAsync<long>("select count(*) from einvoice_file where kind='PortalJson'")).ShouldBe(1);
     }
 
     [Fact]

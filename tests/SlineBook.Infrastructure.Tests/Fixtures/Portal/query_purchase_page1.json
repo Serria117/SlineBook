@@ -1,0 +1,47 @@
+{
+  "state": "PAGE_CURSOR_2",
+  "datas": [
+    {
+      "id": "11020260101-0001",
+      "khmshdon": "1",
+      "khhdon": "C26TLL",
+      "shdon": "0000001",
+      "tdlap": "2026-07-31T17:30:00.000Z",
+      "cqt": "00",
+      "nbmst": "0109999999",
+      "nbten": "CONG TY TNHH CUNG CAP DICH VU THUONG MAI A",
+      "nbdchi": "So 1 Pho Hue, Quan Hai Ba Trung, Ha Noi",
+      "nmmst": "0101234567",
+      "nmten": "CONG TY TNHH SAN XUAT VA DAU TU TEST B",
+      "nmdchi": "So 100 Pho Hoan Kiem, Ha Noi",
+      "tgtcthue": 10000000.0,
+      "tgtthue": 1000000.0,
+      "tgtttbso": 11000000.0,
+      "tgtttbchu": "Mười một triệu đồng chẵn.",
+      "tthai": 1,
+      "tthdon": "1",
+      "mhdon": "000111222333"
+    },
+    {
+      "id": "11020260101-0002",
+      "khmshdon": "1",
+      "khhdon": "C26TLL",
+      "shdon": "2",
+      "tdlap": "2026-08-05T08:15:00+07:00",
+      "cqt": "00",
+      "nbmst": "0308888888",
+      "nbten": "CONG TY CO PHAN VIEN THONG VA CONG NGHE C",
+      "nbdchi": "Quan 1, TP Ho Chi Minh",
+      "nmmst": "0101234567",
+      "nmten": "CONG TY TNHH SAN XUAT VA DAU TU TEST B",
+      "nmdchi": "So 100 Pho Hoan Kiem, Ha Noi",
+      "tgtcthue": 5000000.0,
+      "tgtthue": 400000.0,
+      "tgtttbso": 5400000.0,
+      "tthai": 1,
+      "tthdon": "1",
+      "mhdon": "000111222334"
+    }
+  ],
+  "total": 2
+}

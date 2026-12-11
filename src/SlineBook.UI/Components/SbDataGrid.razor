@@ -75,7 +75,14 @@
         }
     </div>
     <div class="sb-grid-footer">
-        <span>@_totalCount.ToString("N0", SbFormat.Culture) @UiText.Rows@(MultiSelect && _checked.Count > 0 ? $" · đã chọn {SbFormat.Count(_checked.Count)}" : null)</span>
+        @if (ShowRowCount)
+        {
+            <span>@_totalCount.ToString("N0", SbFormat.Culture) @UiText.Rows@(MultiSelect && _checked.Count > 0 ? $" · đã chọn {SbFormat.Count(_checked.Count)}" : null)</span>
+        }
+        else
+        {
+            <span></span>
+        }
         @FooterContent
     </div>
 </div>
@@ -119,6 +126,9 @@
     [Parameter] public RenderFragment? EmptyContent { get; set; }
 
     [Parameter] public RenderFragment? FooterContent { get; set; }
+
+    /// <summary>Hides the built-in "N dòng" text, for a grid that pages and shows its own count.</summary>
+    [Parameter] public bool ShowRowCount { get; set; } = true;
 
     public int TotalCount => _totalCount;
 

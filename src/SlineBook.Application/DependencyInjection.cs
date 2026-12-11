@@ -12,6 +12,7 @@ using SlineBook.Application.Ledger;
 using SlineBook.Application.Opening;
 using SlineBook.Application.Partners;
 using SlineBook.Application.Policies;
+using SlineBook.Application.Portal;
 using SlineBook.Application.Security;
 using SlineBook.Application.Inventory;
 using SlineBook.Application.Invoices;
@@ -133,6 +134,7 @@ public static class DependencyInjection
 
         // Generic catalogs.
         services.AddTransient<ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>>, ImportEInvoicesHandler>();
+        services.AddTransient<ICommandHandler<FetchPortalInvoicesCommand, Result<FetchPortalInvoicesResult>>, FetchPortalInvoicesHandler>();
         services.AddTransient<IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>, ListEInvoicesHandler>();
         services.AddTransient<IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>, GetEInvoiceHandler>();
         services.AddTransient<ICommandHandler<SetEInvoiceIgnoredCommand, Result>, SetEInvoiceIgnoredHandler>();

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Xml.Linq;
 using ClosedXML.Excel;
 using SlineBook.Application.EInvoices;
@@ -82,6 +84,78 @@ internal static class EInvoiceSamples
         var document = new XElement("HDon", new XElement("DLHDon", general, body));
         return new EInvoiceSourceFile($"{invoice.Series}_{invoice.No}.xml", Encoding.UTF8.GetBytes(document.ToString()));
     }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>
+    /// The detail JSON the e-invoice portal returns for one invoice, with the keys and the value kinds it really
+    /// uses: <c>shdon</c> is a number, the tax rate is printed per line, and the invoice date is local midnight
+    /// written as 17:00Z of the day before.
+    /// </summary>
+    public static EInvoiceSourceFile PortalJson(Invoice invoice, string? issued = null)
+    {
+        var groups = invoice.Lines.Where(l => l.Nature != 4)
+            .GroupBy(l => l.Rate)
+            .Select(g => (Rate: g.Key, Goods: g.Sum(l => l.Nature == 3 ? -l.Amount : l.Amount)))
+            .Select(g => (g.Rate, g.Goods, Tax: Math.Round(g.Goods * Percent(g.Rate) / 100m, 0, MidpointRounding.AwayFromZero)))
+            .ToList();
+        var goods = groups.Sum(g => g.Goods);
+        var tax = groups.Sum(g => g.Tax);
+
+        var date = DateOnly.ParseExact(invoice.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        issued ??= date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T17:00:00Z";
+
+        var payload = new
+        {
+            khmshdon = 1,
+            khhdon = invoice.Series,
+            shdon = InvoiceNumber(invoice.No),
+            tdlap = issued,
+            nbmst = invoice.SellerTaxCode,
+            nbten = invoice.SellerName,
+            nbdchi = "Địa chỉ người bán",
+            nmmst = invoice.BuyerTaxCode,
+            nmten = invoice.BuyerName,
+            nmdchi = "Địa chỉ người mua",
+            cqt = "9901",
+            dvtte = "VND",
+            tgia = 1.0m,
+            thtttoan = "TM/CK",
+            tgtcthue = goods,
+            tgtthue = tax,
+            tgtphi = (decimal?)null,
+            tgtttbso = goods + tax,
+            tthai = 1,
+            tthdclquan = invoice.Relation is not null,
+            hdhhdvu = invoice.Lines.Select((l, i) => new
+            {
+                stt = i + 1,
+                ten = l.Name,
+                ma = l.Code,
+                dvtinh = l.Unit,
+                tchat = l.Nature,
+                sluong = 1m,
+                dgia = l.Amount,
+                stckhau = (decimal?)null,
+                tlckhau = (decimal?)null,
+                thtien = l.Amount,
+                ltsuat = l.Rate,
+                tsuat = Percent(l.Rate),
+                tthue = (decimal?)null,
+            }),
+            thttltsuat = groups.Select(g => new { tsuat = g.Rate, thtien = g.Goods, tthue = g.Tax }),
+        };
+
+        return new EInvoiceSourceFile(
+            $"portal_{invoice.Series}_{invoice.No}.json",
+            JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions));
+    }
+
+    private static object InvoiceNumber(string no) =>
+        int.TryParse(no, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : no;
 
     public sealed record SheetInvoice(
         string No, string PartnerTaxCode, string PartnerName, IReadOnlyList<Line> Lines, string Status = "Hóa đơn mới", bool HasDetail = true);

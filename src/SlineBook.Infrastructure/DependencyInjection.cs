@@ -5,6 +5,7 @@ using SlineBook.Application.Auth;
 using SlineBook.Application.Connections;
 using SlineBook.Application.EInvoices;
 using SlineBook.Application.Persistence;
+using SlineBook.Application.Portal;
 using SlineBook.Application.Security;
 using SlineBook.Infrastructure.Auth;
 using SlineBook.Infrastructure.Connections;
@@ -12,6 +13,9 @@ using SlineBook.Infrastructure.EInvoices;
 using SlineBook.Infrastructure.Persistence;
 using SlineBook.Infrastructure.Persistence.DatasetDb;
 using SlineBook.Infrastructure.Persistence.Master;
+using SlineBook.Infrastructure.Portal;
+using SlineBook.Infrastructure.Portal.Captcha;
+using SlineBook.Infrastructure.Portal.Gdt;
 using SlineBook.Infrastructure.Security;
 
 namespace SlineBook.Infrastructure;
@@ -24,6 +28,7 @@ public static class DependencyInjection
         services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
         services.AddSingleton<IConnectionProfileStore>(sp => new ConnectionProfileStore(sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<ILoginCredentialStore>(sp => new LoginCredentialStore(sp.GetRequiredService<ISecretProtector>()));
+        services.AddSingleton<IPortalCredentialStore>(sp => new PortalCredentialStore(sp.GetRequiredService<ISecretProtector>()));
         return services.AddSlineBookInfrastructureCore();
     }
 
@@ -36,6 +41,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<AuditInterceptor>();
         services.AddSingleton<IEInvoiceReader, EInvoiceFileReader>();
+        services.AddSingleton<IPortalCaptchaSolver, GdtSvgCaptchaSolver>();
+        services.AddSingleton<IPortalSessionFactory, PortalSessionFactory>();
 
         services.AddSingleton<MasterDbContextFactory>();
         services.AddSingleton<IMasterDbContextFactory>(sp => sp.GetRequiredService<MasterDbContextFactory>());

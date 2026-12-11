@@ -15,6 +15,17 @@ public enum EInvoiceStatus
 }
 
 /// <summary>
+/// Where an invoice was read from, worst to best. A better source replaces a poorer one (ADR-062): an original XML
+/// is the legal file, the portal's detail JSON has the lines and the current state, a workbook is a summary.
+/// </summary>
+public enum EInvoiceSourceKind
+{
+    Spreadsheet = 1,
+    PortalJson = 2,
+    Xml = 3,
+}
+
+/// <summary>
 /// An electronic invoice kept in the inbox of a dataset, with its original file (ADR-056). It is not an accounting
 /// record: vouchers are made from it and linked to it.
 /// </summary>
@@ -93,6 +104,9 @@ public sealed class EInvoice : AuditableEntity
 
     public EInvoiceIssues Issues { get; private set; }
 
+    /// <summary>The best source this invoice has been read from; a poorer source never lowers it.</summary>
+    public EInvoiceSourceKind SourceKind { get; private set; } = EInvoiceSourceKind.Spreadsheet;
+
     public EInvoiceStatus Status { get; private set; } = EInvoiceStatus.New;
 
     public string SearchText { get; private set; } = string.Empty;
@@ -110,11 +124,12 @@ public sealed class EInvoice : AuditableEntity
         return trimmed.Length == 0 && text.Length > 0 ? "0" : trimmed;
     }
 
-    public static EInvoice Create(EInvoiceDirection direction, EInvoiceContent content)
+    public static EInvoice Create(EInvoiceDirection direction, EInvoiceContent content, EInvoiceSourceKind sourceKind)
     {
         var invoice = new EInvoice
         {
             Direction = direction,
+            SourceKind = sourceKind,
             SellerTaxCode = Required(NormalizeTaxCode(content.SellerTaxCode), TaxCodeMaxLength, "mã số thuế người bán"),
             // A SlineEtax workbook has no template code; it is left empty rather than guessed.
             TemplateCode = content.FromSpreadsheet ? string.Empty : Required(content.TemplateCode, TemplateMaxLength, "mẫu số hóa đơn"),
@@ -163,6 +178,15 @@ public sealed class EInvoice : AuditableEntity
 
     /// <summary>A later source reports something about this invoice (canceled, replaced).</summary>
     public void AddIssues(EInvoiceIssues issues) => Issues |= issues;
+
+    /// <summary>Remembers where the invoice was read from; a poorer source never replaces a better one.</summary>
+    public void NoteSource(EInvoiceSourceKind kind)
+    {
+        if (kind > SourceKind)
+        {
+            SourceKind = kind;
+        }
+    }
 
     public void Ignore() => Status = EInvoiceStatus.Ignored;
 
@@ -267,19 +291,22 @@ public sealed class EInvoiceTax : Entity
     public decimal TaxAmount { get; private set; }
 }
 
-/// <summary>The original file, kept apart so lists do not load it.</summary>
+/// <summary>A file that came with the invoice, kept apart so lists do not load it (ADR-056, ADR-062).</summary>
 public sealed class EInvoiceFile : Entity
 {
+    public const int KindMaxLength = 15;
+
     private EInvoiceFile()
     {
     }
 
-    public EInvoiceFile(Guid invoiceId, string fileName, string sha256, byte[] content)
+    public EInvoiceFile(Guid invoiceId, string fileName, string sha256, byte[] content, EInvoiceSourceKind kind)
     {
         EInvoiceId = invoiceId;
         FileName = EInvoice.Cut(fileName, 260) ?? "invoice.xml";
         Sha256 = sha256;
         Content = content;
+        Kind = kind;
     }
 
     public Guid EInvoiceId { get; private set; }
@@ -289,4 +316,7 @@ public sealed class EInvoiceFile : Entity
     public string Sha256 { get; private set; } = string.Empty;
 
     public byte[] Content { get; private set; } = [];
+
+    /// <summary>What the file is: the legal XML, the portal's detail JSON, or the workbook it was summarised from.</summary>
+    public EInvoiceSourceKind Kind { get; private set; } = EInvoiceSourceKind.Xml;
 }

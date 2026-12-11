@@ -8,12 +8,18 @@ public static class EInvoicePageTexts
 {
     public const string Title = "Hóa đơn mua vào";
     public const string Import = "Nạp hóa đơn";
+    public const string FetchPortal = "Tải từ cổng thuế";
     public const string FileFilter = "Hóa đơn: XML, ZIP, Excel SlineEtax|*.xml;*.zip;*.xlsx";
     public const string From = "Từ ngày";
     public const string To = "đến ngày";
     public const string ShowIgnored = "Hiện hóa đơn đã bỏ qua";
+    public const string StatusFilterAll = "Tất cả";
+    public const string StatusFilterPosted = "Đã hạch toán";
+    public const string StatusFilterNotPosted = "Chưa hạch toán";
+    public const string RowsPerPage = "Số dòng";
+    public const string InvoiceCount = "hóa đơn";
     public const string Empty = "Chưa có hóa đơn";
-    public const string EmptyDetail = "Bấm \"Nạp hóa đơn\" (XML, ZIP hoặc Excel SlineEtax) để đưa hóa đơn vào danh sách.";
+    public const string EmptyDetail = "Bấm \"Tải từ cổng thuế\" để lấy hóa đơn, hoặc \"Nạp hóa đơn\" (XML, ZIP, Excel SlineEtax).";
     public const string Date = "Ngày hóa đơn";
     public const string Series = "Ký hiệu";
     public const string Number = "Số";

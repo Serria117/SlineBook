@@ -580,6 +580,14 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("series");
 
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasDefaultValue("Spreadsheet")
+                        .HasColumnName("source_kind");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -665,6 +673,14 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("character varying(260)")
                         .HasColumnName("file_name");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasDefaultValue("Xml")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -676,6 +692,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.HasIndex("EInvoiceId")
                         .HasDatabaseName("ix_einvoice_file_e_invoice_id");
+
+                    b.HasIndex("EInvoiceId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_einvoice_file_portal_json")
+                        .HasFilter("kind = 'PortalJson'");
 
                     b.ToTable("einvoice_file", (string)null);
                 });
@@ -953,6 +974,72 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasDatabaseName("ix_partner_import_default_partner_id_direction");
 
                     b.ToTable("partner_import_default", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.PortalFetchRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Duplicates")
+                        .HasColumnType("integer")
+                        .HasColumnName("duplicates");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<int>("Imported")
+                        .HasColumnType("integer")
+                        .HasColumnName("imported");
+
+                    b.Property<bool>("IncludePurchase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_purchase");
+
+                    b.Property<bool>("IncludeSold")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_sold");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("outcome");
+
+                    b.Property<int>("Queried")
+                        .HasColumnType("integer")
+                        .HasColumnName("queried");
+
+                    b.Property<int>("Rejected")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_portal_fetch_run");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_portal_fetch_run_started_at");
+
+                    b.ToTable("portal_fetch_run", (string)null);
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>

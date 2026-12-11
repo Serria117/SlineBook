@@ -1,0 +1,5 @@
+{
+  "code": "INVALID_DATE_RANGE",
+  "error": "LimitExceeded",
+  "message": "Khoảng thời gian tra cứu không được lớn hơn 10 ngày"
+}

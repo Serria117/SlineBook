@@ -72,6 +72,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<EInvoiceVoucher> EInvoiceVouchers => Set<EInvoiceVoucher>();
 
+    public DbSet<PortalFetchRun> PortalFetchRuns => Set<PortalFetchRun>();
+
     public DbSet<ItemMapping> ItemMappings => Set<ItemMapping>();
 
     public DbSet<PartnerImportDefault> PartnerImportDefaults => Set<PartnerImportDefault>();
@@ -327,6 +329,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.RelatedSeries).HasMaxLength(EInvoice.SeriesMaxLength);
             b.Property(x => x.RelatedInvoiceNo).HasMaxLength(EInvoice.InvoiceNoMaxLength);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(15);
+            b.Property(x => x.SourceKind).HasConversion<string>().HasMaxLength(15)
+                .HasDefaultValue(EInvoiceSourceKind.Spreadsheet);
             b.Property(x => x.SearchText).HasMaxLength(EInvoice.SearchTextMaxLength).IsRequired();
             b.HasIndex(x => new { x.Direction, x.SellerTaxCode, x.TemplateCode, x.Series, x.InvoiceNo }).IsUnique();
             b.HasIndex(x => new { x.Direction, x.InvoiceDate });
@@ -370,8 +374,26 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(f => f.FileName).HasMaxLength(260).IsRequired();
             b.Property(f => f.Sha256).HasMaxLength(64).IsRequired();
             b.Property(f => f.Content).IsRequired();
+            b.Property(f => f.Kind).HasConversion<string>().HasMaxLength(EInvoiceFile.KindMaxLength)
+                .HasDefaultValue(EInvoiceSourceKind.Xml);
             b.HasIndex(f => f.EInvoiceId);
+            // One detail JSON per invoice, replaced on every fetch; the original XML may have more than one.
+            // The column pair keeps this apart from the plain index above, which EF would otherwise merge it with.
+            b.HasIndex(f => new { f.EInvoiceId, f.Kind })
+                .HasFilter("kind = 'PortalJson'")
+                .IsUnique()
+                .HasDatabaseName("ix_einvoice_file_portal_json");
             b.HasOne<EInvoice>().WithMany().HasForeignKey(f => f.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PortalFetchRun>(b =>
+        {
+            b.ToTable("portal_fetch_run");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(15);
+            b.Property(x => x.Error).HasMaxLength(PortalFetchRun.ErrorMaxLength);
+            b.HasIndex(x => x.StartedAt);
         });
 
         modelBuilder.Entity<EInvoiceVoucher>(b =>

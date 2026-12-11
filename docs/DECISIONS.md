@@ -324,3 +324,19 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Thêm lý do `AdjustmentKind.Correction` (hóa đơn gốc lập sai): ghi giảm thẳng tài khoản của chứng từ gốc; kỳ kê khai mặc định là kỳ của hóa đơn gốc, lý do khác là kỳ của ngày hạch toán. Căn cứ kỳ kê khai do chủ dự án chốt, chưa đối chiếu văn bản gốc.
 - Bên mua đổi được tài khoản từng dòng (632 khi hàng đã bán), có nhắc khi gốc là tài khoản tồn kho. Bên bán được nhắc kiểm tra ngày hạch toán khi giảm trừ cho hàng bán năm trước.
 - Không lập hàng loạt cho các hóa đơn này.
+
+## ADR-062 · Tải hóa đơn trực tiếp từ cổng HĐĐT (2026-12-11)
+- **Bối cảnh:** hộp thư hóa đơn chỉ nhận tệp người dùng tự tải (ADR-056, ADR-059). Chủ dự án muốn lấy hóa đơn trực tiếp từ `hoadondientu.gdt.gov.vn` và tái dùng bộ giải captcha SVG của SlineEtax. Quyết định cũ "không chép bộ tự giải captcha" đã được chủ dự án bỏ ngày 2026-12-11 và đã xoá khỏi handoff `hoa-don-dien-tu.md`.
+- **Phạm vi:** chỉ cổng hóa đơn. Không dùng, không port phần dichvucong/thuedientu (captcha ảnh, ONNX, OCR server). Nhờ vậy không thêm package và không tăng kích thước bản cài.
+- **Nguồn dữ liệu:** luôn lấy **JSON detail** của từng hóa đơn làm nguồn chính; XML gốc chỉ gắn thêm khi cổng có. JSON detail chứa đủ trường TT78 (đã đối chiếu 9 hóa đơn thật): tiền tệ, phí, dòng hàng, tổng thuế theo thuế suất và tham chiếu hóa đơn gốc.
+- **Ngày lập:** `tdlap` là thời điểm UTC. Đổi sang giờ Việt Nam rồi lấy ngày; không cắt 10 ký tự đầu (sẽ lệch một ngày và có thể sai kỳ kê khai ở cuối tháng).
+- **Tệp gốc:** `EInvoiceFile` thêm `Kind` (Xml/Spreadsheet/PortalJson). Chỉ `Kind = Xml` được tính là "có tệp gốc", để bản XML về sau còn nâng cấp được bản ghi đã nhập từ JSON.
+- **Credential cổng thuế:** `%APPDATA%\SlineBook\portal-credentials.json`, mật khẩu DPAPI `CurrentUser`, khoá theo công ty. Không lưu trong CSDL để không lọt vào bản sao lưu/phục hồi bộ dữ liệu.
+- **Captcha:** có fallback gõ tay, chỉ bật khi ba lần liền cổng báo captcha sai; không bật khi sai thông tin đăng nhập hoặc không tải được captcha. Đã bật tay thì giữ chế độ tay cho hết lượt.
+- **Không chạy tự động theo lịch.** Mỗi lượt tải dùng `HttpClient`/`CookieContainer` riêng để không lẫn phiên giữa hai đơn vị.
+- **Ràng buộc:** nhịp tối thiểu 1.000 ms + jitter 0–350 ms mỗi request, cooldown theo `Retry-After` khi gặp 429; captcha sai tối đa 3 lần rồi dừng; `bad_pw`/`locked` dừng ngay; không log đáp án captcha, mật khẩu hay token; không tự chế XML từ JSON.
+- **Tệp gốc:** `EInvoiceFile` thêm `Kind` (Xml/Spreadsheet/PortalJson) và `EInvoice.SourceKind`; chỉ `Kind = Xml` được tính là "có tệp gốc". JSON detail được thay thế **cả khi hóa đơn đã lập chứng từ**, vì bản mới có thể mang trạng thái mới (bị thay thế, bị điều chỉnh); số liệu đã duyệt thì không đổi. Không lưu file Excel bảng kê.
+- **Lịch sử tải:** mỗi lượt tải ghi một dòng `portal_fetch_run` (kỳ, chiều, thời điểm, kết quả, số lượng, lỗi) để tra cứu về sau.
+- **Hai pha:** tra xong toàn bộ danh sách trước (biết tổng số hóa đơn), rồi mới tải chi tiết/XML từng hóa đơn, nhờ vậy màn hình hiện được "đã tải / tổng" và phần trăm. Hóa đơn được nhập theo lô 200 nên hủy giữa chừng vẫn giữ phần đã nhập.
+- **Thử lại:** khi có hóa đơn lỗi, nút thử lại chỉ tải lại đúng những hóa đơn đó (đăng nhập lại một lần), không tra lại danh sách.
+- **Hệ quả:** cần migration cho `EInvoiceFile.Kind`/`EInvoice.SourceKind`, bảng `portal_fetch_run` và một hộp thoại tải trong hộp thư. Phân tích và kế hoạch: `docs/handoff/tai-hoa-don-tu-cong-thue.md`.

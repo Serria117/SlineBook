@@ -19,6 +19,7 @@ using SlineBook.Infrastructure.Connections;
 //        SlineBook.DevTool import-regimes <workbook.xlsx> <output-dir> [version]
 //        SlineBook.DevTool import-admin-units <file.json>  (owner's administrative-unit snapshot, see MasterCatalogImporter)
 //        SlineBook.DevTool import-banks <file.json>        (owner's bank list, see MasterCatalogImporter)
+//        SlineBook.DevTool portal-fetch --mst <MST> --from dd/MM/yyyy --to dd/MM/yyyy --out <dir>
 //
 // import-regimes: builds TT133/TT200/TT99 package JSON from the owner's v2 workbook
 // (written to src/SlineBook.Regimes/Packages, embedded into the app).
@@ -39,6 +40,11 @@ if (args.Length >= 3 && args[0] == "import-regimes")
     }
 
     return 0;
+}
+
+if (args.Length > 0 && args[0] == "portal-fetch")
+{
+    return await SlineBook.DevTool.PortalFetchCommand.RunAsync(args);
 }
 
 var catalogImport = args.Length >= 2 && args[0] is "import-admin-units" or "import-banks";

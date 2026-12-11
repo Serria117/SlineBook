@@ -12,9 +12,9 @@
 
   --sb-bg: #F4F6F8;
   --sb-surface: #FFFFFF;
-  --sb-surface-alt: #F7F9FB;
-  --sb-border: #E2E6EB;
-  --sb-border-strong: #CBD2DA;
+  --sb-surface-alt: #FAFAFA;
+  --sb-border: #EAEEF2;
+  --sb-border-strong: #D0D7DE;
   --sb-text: #16202B;
   --sb-text-muted: #5B6673;
   --sb-text-faint: #6B7684;
@@ -33,7 +33,14 @@
   --sb-badge-tt133-bg: #E3F4F1; --sb-badge-tt133-fg: #0B5E57;
 
   --sb-radius: 6px;
-  --sb-radius-card: 10px;
-  --sb-input-height: 34px;
-  --sb-row-height: 36px;
+  --sb-radius-card: 8px;
+  --sb-input-height: 32px;
+  --sb-row-height: 34px;
+
+  --sb-focus-ring: 0 0 0 2px rgba(31, 91, 184, 0.14);
+  --sb-focus-ring-danger: 0 0 0 2px rgba(180, 35, 24, 0.14);
+  --sb-shadow-card: 0 1px 2px rgba(20, 38, 63, 0.04);
+  --sb-shadow-popup: 0 6px 16px rgba(20, 38, 63, 0.12), 0 3px 6px -4px rgba(20, 38, 63, 0.08);
+  --sb-shadow-modal: 0 12px 32px rgba(20, 38, 63, 0.18), 0 4px 12px rgba(20, 38, 63, 0.08);
+  --sb-transition: 0.15s cubic-bezier(0.645, 0.045, 0.355, 1);
 }

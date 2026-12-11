@@ -1,0 +1,5 @@
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMTAxMjM0NTY3IiwibmFtZSI6IkNPTkcgVFkgVE5ISCBURVNUIiwiaWF0IjoxNzM1Njg5NjAwfQ.mock_signature_part",
+  "expires_in": 3600,
+  "token_type": "Bearer"
+}

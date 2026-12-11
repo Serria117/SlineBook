@@ -65,6 +65,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<EInvoiceVoucher> EInvoiceVouchers { get; }
 
+    DbSet<PortalFetchRun> PortalFetchRuns { get; }
+
     DbSet<ItemMapping> ItemMappings { get; }
 
     DbSet<PartnerImportDefault> PartnerImportDefaults { get; }

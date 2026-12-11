@@ -69,7 +69,7 @@ public sealed class ImportEInvoicesHandler(
 
             try
             {
-                candidates.Add((source, EInvoice.Create(direction, content)));
+                candidates.Add((source, EInvoice.Create(direction, content, source.Kind)));
             }
             catch (DomainException ex)
             {
@@ -83,37 +83,82 @@ public sealed class ImportEInvoicesHandler(
             .Where(x => sellers.Contains(x.SellerTaxCode))
             .ToListAsync(cancellationToken);
         var ids = existing.Select(x => x.Id).ToList();
-        var withOriginal = (await db.EInvoiceFiles.Where(f => ids.Contains(f.EInvoiceId)).Select(f => f.EInvoiceId)
-            .ToListAsync(cancellationToken)).ToHashSet();
+
+        // The portal's detail JSON is a snapshot of what the invoice says today, so a newer one replaces the older
+        // even when vouchers were made from it (ADR-062). The original XML is a legal file: only added, never replaced.
+        var portalDetails = (await db.EInvoiceFiles
+                .Where(f => ids.Contains(f.EInvoiceId) && f.Kind == EInvoiceSourceKind.PortalJson)
+                .ToListAsync(cancellationToken))
+            .ToDictionary(f => f.EInvoiceId);
+        var originalXml = (await db.EInvoiceFiles
+                .Where(f => ids.Contains(f.EInvoiceId) && f.Kind == EInvoiceSourceKind.Xml)
+                .Select(f => new { f.EInvoiceId, f.Sha256 })
+                .ToListAsync(cancellationToken))
+            .Select(f => (f.EInvoiceId, f.Sha256))
+            .ToHashSet();
+
         var linked = (await db.EInvoiceVouchers.Where(l => ids.Contains(l.EInvoiceId)).Select(l => l.EInvoiceId)
             .ToListAsync(cancellationToken)).ToHashSet();
         var known = existing.ToLookup(x => (x.SellerTaxCode, x.Series, x.InvoiceNo))
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var added = new Dictionary<Guid, EInvoice>();
-        var newFiles = new Dictionary<Guid, EInvoiceFile>();
+        var attached = new Dictionary<Guid, List<EInvoiceFile>>();
         var duplicates = 0;
         var updated = 0;
 
-        // The original XML says more than a spreadsheet, and a spreadsheet with lines more than one without.
-        int Rank(EInvoice x) => withOriginal.Contains(x.Id) ? 2 : x.Issues.HasFlag(EInvoiceIssues.MissingDetail) ? 0 : 1;
+        // A better source wins; within the same source, one with lines wins over one without (ADR-056, ADR-062).
+        int Rank(EInvoice x) =>
+            ((int)x.SourceKind * 2) + (x.Issues.HasFlag(EInvoiceIssues.MissingDetail) ? 0 : 1);
 
-        void Attach(EInvoice invoice, ReadEInvoice source)
+        // Stores the file that came with the source; null when there is nothing to store or it is already there.
+        EInvoiceFile? KeepFile(EInvoice invoice, ReadEInvoice source)
         {
-            var file = new EInvoiceFile(invoice.Id, source.FileName, Convert.ToHexString(SHA256.HashData(source.Xml)), source.Xml);
+            var bytes = source.Kind == EInvoiceSourceKind.Xml ? source.Xml : source.RawSource ?? [];
+            if (bytes.Length == 0)
+            {
+                return null;
+            }
+
+            var sha = Convert.ToHexString(SHA256.HashData(bytes));
+            if (source.Kind == EInvoiceSourceKind.PortalJson)
+            {
+                if (portalDetails.TryGetValue(invoice.Id, out var current) && current.Sha256 == sha)
+                {
+                    return null;
+                }
+
+                if (current is not null)
+                {
+                    db.EInvoiceFiles.Remove(current);
+                }
+            }
+            else if (!originalXml.Add((invoice.Id, sha)))
+            {
+                return null;
+            }
+
+            var file = new EInvoiceFile(invoice.Id, source.FileName, sha, bytes, source.Kind);
             db.EInvoiceFiles.Add(file);
-            newFiles[invoice.Id] = file;
-            withOriginal.Add(invoice.Id);
+            if (!attached.TryGetValue(invoice.Id, out var files))
+            {
+                attached[invoice.Id] = files = [];
+            }
+
+            files.Add(file);
+            if (source.Kind == EInvoiceSourceKind.PortalJson)
+            {
+                portalDetails[invoice.Id] = file;
+            }
+
+            return file;
         }
 
         void Add(EInvoice invoice, ReadEInvoice source)
         {
             db.EInvoices.Add(invoice);
             added[invoice.Id] = invoice;
-            if (source.Xml.Length > 0)
-            {
-                Attach(invoice, source);
-            }
+            KeepFile(invoice, source);
         }
 
         foreach (var (source, invoice) in candidates)
@@ -135,50 +180,80 @@ public sealed class ImportEInvoicesHandler(
             }
 
             match.AddIssues(invoice.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
-            var better = source.Xml.Length > 0 ? 2 : invoice.Issues.HasFlag(EInvoiceIssues.MissingDetail) ? 0 : 1;
-            if (better <= Rank(match))
+
+            if (Rank(invoice) <= Rank(match))
             {
-                duplicates++;
-            }
-            else if (linked.Contains(match.Id))
-            {
-                // Vouchers were made from it: keep what was reviewed, only take in the original file.
-                if (source.Xml.Length > 0)
+                // The row stays. A newer detail JSON still says what the invoice says today, so it is kept.
+                if (source.Kind == EInvoiceSourceKind.PortalJson && KeepFile(match, source) is not null)
                 {
-                    Attach(match, source);
                     updated++;
                 }
                 else
                 {
                     duplicates++;
                 }
-            }
-            else
-            {
-                invoice.AddIssues(match.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
-                if (match.Status == EInvoiceStatus.Ignored)
-                {
-                    invoice.Ignore();
-                }
 
-                if (!added.Remove(match.Id))
+                continue;
+            }
+
+            if (linked.Contains(match.Id))
+            {
+                // Vouchers were made from it: keep what was reviewed, take in only the files and the status above.
+                if (KeepFile(match, source) is not null)
                 {
+                    match.NoteSource(source.Kind);
                     updated++;
                 }
+                else
+                {
+                    duplicates++;
+                }
 
-                if (newFiles.Remove(match.Id, out var file))
+                continue;
+            }
+
+            invoice.AddIssues(match.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
+            if (match.Status == EInvoiceStatus.Ignored)
+            {
+                invoice.Ignore();
+            }
+
+            // The detail JSON stays with the invoice when a better source takes the row over; the next fetch would
+            // otherwise have to download it again.
+            if (source.Kind != EInvoiceSourceKind.PortalJson
+                && portalDetails.Remove(match.Id, out var detail))
+            {
+                var carried = new EInvoiceFile(invoice.Id, detail.FileName, detail.Sha256, detail.Content, EInvoiceSourceKind.PortalJson);
+                db.EInvoiceFiles.Add(carried);
+                portalDetails[invoice.Id] = carried;
+                if (!attached.TryGetValue(invoice.Id, out var carriedWith))
+                {
+                    attached[invoice.Id] = carriedWith = [];
+                }
+
+                carriedWith.Add(carried);
+            }
+
+            if (!added.Remove(match.Id))
+            {
+                updated++;
+            }
+
+            if (attached.Remove(match.Id, out var previous))
+            {
+                foreach (var file in previous.Where(f => db.Entry(f).State != EntityState.Deleted))
                 {
                     db.EInvoiceFiles.Remove(file);
                 }
+            }
 
-                db.EInvoices.Remove(match);
-                same.Remove(match);
-                same.Add(invoice);
-                Add(invoice, source);
-                if (existing.Contains(match))
-                {
-                    added.Remove(invoice.Id);
-                }
+            db.EInvoices.Remove(match);
+            same.Remove(match);
+            same.Add(invoice);
+            Add(invoice, source);
+            if (existing.Contains(match))
+            {
+                added.Remove(invoice.Id);
             }
         }
 
@@ -228,6 +303,7 @@ public sealed record EInvoiceListItem(
     EInvoiceIssues Issues,
     EInvoiceRelation Relation,
     EInvoiceStatus Status,
+    EInvoiceSourceKind SourceKind,
     string? EnteredOnVouchers,
     string? LinkedVouchers);
 
@@ -278,7 +354,8 @@ public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Aut
         return Result.Success<IReadOnlyList<EInvoiceListItem>>(rows
             .Select(x => new EInvoiceListItem(
                 x.Id, x.InvoiceDate, x.TemplateCode, x.Series, x.InvoiceNo, x.PartyTaxCode, x.PartyName,
-                x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, entered.GetValueOrDefault(x.Id), linked.GetValueOrDefault(x.Id)))
+                x.TotalBeforeTax, x.TotalTax, x.TotalAmount, x.Currency, x.Issues, x.Relation, x.Status, x.SourceKind,
+                entered.GetValueOrDefault(x.Id), linked.GetValueOrDefault(x.Id)))
             .ToList());
     }
 

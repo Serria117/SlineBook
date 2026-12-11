@@ -1,0 +1,5 @@
+{
+  "code": "captcha",
+  "error": "InvalidCaptcha",
+  "message": "Mã xác thực không chính xác"
+}

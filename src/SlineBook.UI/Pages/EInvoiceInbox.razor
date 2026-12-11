@@ -23,7 +23,8 @@
             <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.CountText(Direction)</div>
         </div>
         <SbToolbar>
-            <SbToolbarButton Text="@EInvoicePageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
+            <SbToolbarButton Text="@EInvoicePageTexts.FetchPortal" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="() => _portalOpen = true" />
+            <SbToolbarButton Text="@EInvoicePageTexts.Import" Success="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
             <SbSplitButton Text="@EInvoicePageTexts.Batch" MenuTitle="@EInvoicePageTexts.BatchMenu" Disabled="@(!_canImport || _busy || _rows.Count == 0)"
                            Items="BatchMenuItems" OnClick="() => OpenBatch(false)" OnItemSelected="key => OpenBatch(key == BatchSelectedKey)" />
             <span class="sb-toolbar-sep"></span>
@@ -42,6 +43,11 @@
         <span class="sb-muted">@EInvoicePageTexts.To</span>
         <SbDateInput Class="sb-date-filter" Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
         <label class="sb-check"><input type="checkbox" checked="@_includeIgnored" @onchange="OnShowIgnoredAsync" /> @EInvoicePageTexts.ShowIgnored</label>
+        <select class="sb-chip-select" value="@_posted" @onchange="OnPostedChanged">
+            <option value="@EInvoicePostedFilter.All">@EInvoicePageTexts.StatusFilterAll</option>
+            <option value="@EInvoicePostedFilter.Posted">@EInvoicePageTexts.StatusFilterPosted</option>
+            <option value="@EInvoicePostedFilter.NotPosted">@EInvoicePageTexts.StatusFilterNotPosted</option>
+        </select>
     </div>
 
     @if (_error is not null)
@@ -58,13 +64,42 @@
     }
     else
     {
-        <SbDataGrid @ref="_grid" TItem="EInvoiceListItem" Items="_rows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync"
-                    MultiSelect="true" CheckedKeysChanged="OnChecked">
+        <SbDataGrid @ref="_grid" TItem="EInvoiceListItem" Items="PageRows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync"
+                    MultiSelect="true" CheckedKeysChanged="OnChecked" ShowRowCount="false">
+            <FooterContent>
+                <div class="sb-pager">
+                    <span>Trang @_page/@PageCount · @SbFormat.Count(FilteredCount) @EInvoicePageTexts.InvoiceCount</span>
+                    <select class="sb-chip-select" value="@_pageSize" @onchange="OnPageSizeChanged" title="@EInvoicePageTexts.RowsPerPage">
+                        @foreach (var size in PageSizes)
+                        {
+                            <option value="@size">@size</option>
+                        }
+                    </select>
+                    <button type="button" class="sb-btn" disabled="@(_page <= 1)" @onclick="() => GoToPage(1)" title="Trang đầu">«</button>
+                    <button type="button" class="sb-btn" disabled="@(_page <= 1)" @onclick="() => GoToPage(_page - 1)" title="Trang trước">‹</button>
+                    <button type="button" class="sb-btn" disabled="@(_page >= PageCount)" @onclick="() => GoToPage(_page + 1)" title="Trang sau">›</button>
+                    <button type="button" class="sb-btn" disabled="@(_page >= PageCount)" @onclick="() => GoToPage(PageCount)" title="Trang cuối">»</button>
+                </div>
+            </FooterContent>
             <Columns>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" SortKey="date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="104px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="104px" />
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Invoice" Value="x => x.InvoiceNo" Width="104px">
                     <Template>
-                        <div class="sb-strong">@context.InvoiceNo</div>
+                        <div class="sb-strong">
+                            @context.InvoiceNo
+                            @if (context.SourceKind == EInvoiceSourceKind.Xml)
+                            {
+                                <span class="sb-badge sb-badge-success">XML</span>
+                            }
+                            else if (context.SourceKind == EInvoiceSourceKind.PortalJson)
+                            {
+                                <span class="sb-badge sb-badge-tt200">JSON</span>
+                            }
+                            else
+                            {
+                                <span class="sb-badge sb-badge-muted">Bảng kê</span>
+                            }
+                        </div>
                         <div class="sb-muted">@(context.TemplateCode + context.Series)</div>
                     </Template>
                 </SbGridColumn>
@@ -272,6 +307,8 @@
     </Footer>
 </SbDialog>
 
+<PortalFetchDialog @bind-IsOpen="_portalOpen" OnFetched="LoadAsync" />
+
 @code {
     private IReadOnlyList<EInvoiceListItem> _rows = [];
     private IReadOnlyList<RejectedEInvoice> _rejected = [];
@@ -288,6 +325,10 @@
     private string? _error;
     private bool _loading = true;
     private bool _busy;
+    private bool _portalOpen;
+    private EInvoicePostedFilter _posted = EInvoicePostedFilter.All;
+    private int _page = 1;
+    private int _pageSize = 20;
     private bool _canImport;
     private bool _canIgnore;
     private bool _canDelete;
@@ -319,6 +360,40 @@
     ];
 
     private List<Guid> BatchIds => _batchSelectedOnly ? Pending.Where(_checked.Contains).ToList() : Pending;
+
+    private static readonly int[] PageSizes = [10, 20, 50, 100];
+
+    private enum EInvoicePostedFilter
+    {
+        All = 0,
+        Posted = 1,
+        NotPosted = 2,
+    }
+
+    /// <summary>An invoice counts as accounted once any voucher carries it, whether linked here or entered by hand.</summary>
+    private static bool HasVoucher(EInvoiceListItem row) =>
+        row.LinkedVouchers is not null || row.EnteredOnVouchers is not null;
+
+    private IReadOnlyList<EInvoiceListItem> FilteredRows => _posted switch
+    {
+        EInvoicePostedFilter.Posted => _rows.Where(HasVoucher).ToList(),
+        EInvoicePostedFilter.NotPosted => _rows.Where(row => !HasVoucher(row)).ToList(),
+        _ => _rows,
+    };
+
+    private int FilteredCount => FilteredRows.Count;
+
+    private int PageCount => Math.Max(1, (FilteredCount + _pageSize - 1) / _pageSize);
+
+    private IReadOnlyList<EInvoiceListItem> PageRows
+    {
+        get
+        {
+            var rows = FilteredRows;
+            var page = Math.Clamp(_page, 1, PageCount);
+            return rows.Skip((page - 1) * _pageSize).Take(_pageSize).ToList();
+        }
+    }
 
     private void OnChecked(IReadOnlyCollection<object> keys) => _checked = keys.Cast<Guid>().ToHashSet();
 
@@ -381,14 +456,34 @@
             _checked = [];
         }
 
+        _page = Math.Clamp(_page, 1, PageCount);
         _loading = false;
     }
 
     private Task OnSearchAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString();
+        _page = 1;
         return LoadAsync();
     }
+
+    private Task OnPostedChanged(ChangeEventArgs e)
+    {
+        _posted = Enum.TryParse<EInvoicePostedFilter>(e.Value?.ToString(), out var value) ? value : EInvoicePostedFilter.All;
+        _page = 1;
+        return Task.CompletedTask;
+    }
+
+    private void OnPageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var size) && PageSizes.Contains(size))
+        {
+            _pageSize = size;
+            _page = 1;
+        }
+    }
+
+    private void GoToPage(int page) => _page = Math.Clamp(page, 1, PageCount);
 
     private Task OnShowIgnoredAsync(ChangeEventArgs e)
     {
