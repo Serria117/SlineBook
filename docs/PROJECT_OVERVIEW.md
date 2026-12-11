@@ -13,6 +13,7 @@ following an accounting regime: TT133, TT200 or TT99.
 - Original brief (requirements, scope, mockups list): [SlineBook_ClaudeCode_Prompt.md](SlineBook_ClaudeCode_Prompt.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Decisions log (ADR): [DECISIONS.md](DECISIONS.md)
+- Feature handoffs (read before changing that feature): e-invoice import and auto-posting, [handoff/hoa-don-dien-tu.md](handoff/hoa-don-dien-tu.md)
 - How to build, run, test and use the dev menu: [../README.md](../README.md)
 - UI mockups: [mockups/](mockups/) (layout, density and colours to follow; data is illustrative only)
 - Chart-of-accounts source data: `docs/Danh_muc_tai_khoan_ke_toan_TT133_TT200_TT99_v2.xlsx`
