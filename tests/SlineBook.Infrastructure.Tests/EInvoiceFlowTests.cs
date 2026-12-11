@@ -8,9 +8,11 @@ using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
 using SlineBook.Application.EInvoices;
 using SlineBook.Application.Invoices;
+using SlineBook.Application.Partners;
 using SlineBook.Application.Vouchers;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.EInvoices;
+using SlineBook.Domain.Partners;
 using SlineBook.Domain.Vouchers;
 using Line = SlineBook.Infrastructure.Tests.EInvoiceSamples.Line;
 
@@ -475,5 +477,136 @@ public sealed class EInvoiceFlowTests
         await books.PostAsync(created.Value.Numbers.ShouldHaveSingleItem());
         (await books.BalanceAsync("642")).ShouldBe(900_000m);
         (await books.BalanceAsync("1331")).ShouldBe(72_000m);
+    }
+
+    private static async Task<EInvoiceFill> FillAsync(Books books, Guid? partnerId, params string[] numbers)
+    {
+        var ids = new List<Guid>();
+        foreach (var no in numbers)
+        {
+            ids.Add(await books.IdAsync(no));
+        }
+
+        var result = await books.RunAsync<FillFromEInvoicesQuery, Result<EInvoiceFill>>(new(ids, VoucherType.PurchaseInvoice, partnerId));
+        result.IsSuccess.ShouldBeTrue(result.Error?.Message);
+        return result.Value;
+    }
+
+    private static async Task<Guid> SupplierAsync(Books books, NewEInvoicePartner info)
+    {
+        var saved = await books.RunAsync<SavePartnerCommand, Result<SavedPartner>>(new(
+            null, null, true, PartnerKind.Organization, new PartnerInfo(info.Name, TaxCode: info.TaxCode),
+            [new PartnerRoleSettings(PartnerRoleType.Supplier)]));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        return saved.Value.Id;
+    }
+
+    /// <summary>Saves a voucher the way the entry form does after taking the invoices.</summary>
+    private static Task<Result<SavedVoucher>> SaveFilledAsync(Books books, EInvoiceFill fill, Guid account) =>
+        books.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(new(
+            null, VoucherType.PurchaseInvoice, null, fill.PostingDate, fill.PostingDate, fill.InvoiceDate, fill.PartnerId, fill.Description,
+            fill.Lines.Select(l => new InvoiceLineInput(
+                l.AccountId ?? account, l.Amount, ItemName: l.ItemName, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)).ToList(),
+            fill.VatLines,
+            TradeKind: TradeKind.Services,
+            EInvoiceIds: fill.Sources.Select(s => s.Id).ToList()));
+
+    [Fact]
+    public async Task Filling_a_voucher_asks_for_a_missing_partner_then_ties_every_invoice_on_save()
+    {
+        await using var books = await OpenAsync();
+        await books.ImportAsync(
+            books.Purchase("1", new Line("Dịch vụ A", 1_000_000m)),
+            books.Purchase("3", new Line("Dịch vụ B", 500_000m)));
+
+        var first = await FillAsync(books, null, "1", "3");
+        first.NewPartner.ShouldNotBeNull().TaxCode.ShouldBe(Partner);
+        first.Lines.ShouldBeEmpty();
+        var fill = await FillAsync(books, await SupplierAsync(books, first.NewPartner), "1", "3");
+
+        fill.Lines.Select(l => l.Amount).ShouldBe([1_000_000m, 500_000m]);
+        fill.Lines.ShouldAllBe(l => l.VatKey == "8");
+        fill.VatLines.Select(v => v.InvoiceNo).ShouldBe(["1", "3"]);
+        fill.Description.ShouldContain("số 1");
+        fill.Description.ShouldContain("số 3");
+        // Asking saves nothing.
+        (await books.SqlAsync<long>("select count(*) from voucher")).ShouldBe(0);
+
+        var saved = await SaveFilledAsync(books, fill, await books.LeafAsync("642"));
+
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        (await books.SqlAsync<decimal>("select total_amount from voucher")).ShouldBe(1_620_000m);
+        (await books.SqlAsync<long>("select count(*) from einvoice_voucher")).ShouldBe(2);
+
+        // The same invoices cannot go on a second voucher, and nothing of it is left behind.
+        var again = await SaveFilledAsync(books, fill, await books.LeafAsync("642"));
+        again.IsFailure.ShouldBeTrue();
+        (await books.SqlAsync<long>("select count(*) from voucher")).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Filling_refuses_invoices_of_two_partners()
+    {
+        await using var books = await OpenAsync();
+        await books.ImportAsync(
+            books.Purchase("1", new Line("Dịch vụ", 1_000_000m)),
+            EInvoiceSamples.Xml(new("2", "0100000002", books.TaxCode, [new Line("Dịch vụ", 200_000m)])));
+
+        var result = await books.RunAsync<FillFromEInvoicesQuery, Result<EInvoiceFill>>(
+            new([await books.IdAsync("1"), await books.IdAsync("2")], VoucherType.PurchaseInvoice));
+
+        result.IsFailure.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Filling_refuses_an_invoice_that_mixes_goods_and_services()
+    {
+        await using var books = await OpenAsync();
+        var expense = await books.LeafAsync("642");
+        var goods = await books.LeafAsync("156");
+        await books.ImportAsync(books.Purchase("1", new Line("Phí lắp đặt", 100_000m), new Line("Máy bơm", 900_000m)));
+        var draft = await books.DraftAsync("1");
+        var supplier = await SupplierAsync(books, new NewEInvoicePartner("Nhà cung cấp thử", Partner, null));
+        // The accounts chosen here are what the next invoice with the same lines is offered.
+        var created = await books.RunAsync<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>(new(
+            draft.Invoice.Id, supplier, null, draft.PostingDate, true, null, null,
+            draft.Lines.Select((l, i) => new EInvoiceLineChoice(l.LineNo, null, null, i == 0 ? expense : goods)).ToList(),
+            UnassignedIsService: true));
+        created.IsSuccess.ShouldBeTrue(created.Error?.Message);
+        await books.ImportAsync(books.Purchase("2", new Line("Phí lắp đặt", 100_000m), new Line("Máy bơm", 900_000m)));
+
+        var result = await books.RunAsync<FillFromEInvoicesQuery, Result<EInvoiceFill>>(
+            new([await books.IdAsync("2")], VoucherType.PurchaseInvoice, supplier));
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error!.Code.ShouldBe("einvoice.fill_mixed");
+    }
+
+    [Fact]
+    public async Task A_replacement_of_one_invoice_on_a_shared_voucher_books_only_its_difference()
+    {
+        await using var books = await OpenAsync();
+        var expense = await books.LeafAsync("642");
+        await books.ImportAsync(
+            books.Purchase("1", new Line("Dịch vụ A", 1_000_000m)),
+            books.Purchase("3", new Line("Dịch vụ B", 500_000m)));
+        var supplier = await SupplierAsync(books, new NewEInvoicePartner("Nhà cung cấp thử", Partner, null));
+        var saved = await SaveFilledAsync(books, await FillAsync(books, supplier, "1", "3"), expense);
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        await books.PostAsync(saved.Value.Number);
+        await books.ImportAsync(Correcting(books, "2", 1, new Line("Dịch vụ A", 900_000m)));
+
+        var correction = await books.CorrectionAsync("2");
+
+        // Swapping the voucher would lose invoice 3.
+        correction.Mode.ShouldBe(EInvoiceCorrectionMode.Difference);
+        correction.Decrease.Goods.ShouldBe(100_000m);
+        correction.Decrease.Tax.ShouldBe(8_000m);
+        correction.Increase.Lines.ShouldBeEmpty();
+        var created = await books.CorrectAsync(correction);
+        created.IsSuccess.ShouldBeTrue(created.Error?.Message);
+        await books.PostAsync(created.Value.Numbers.ShouldHaveSingleItem());
+        (await books.BalanceAsync("642")).ShouldBe(1_400_000m);
+        (await books.BalanceAsync("1331")).ShouldBe(112_000m);
     }
 }

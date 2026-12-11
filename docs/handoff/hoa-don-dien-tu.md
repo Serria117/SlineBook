@@ -86,7 +86,7 @@ Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoice
 - `tests/SlineBook.Domain.Tests/EInvoiceRulesTests.cs`
 - `tests/SlineBook.Infrastructure.Tests/EInvoiceReaderTests.cs`, `EInvoiceFlowTests.cs`
 - Hóa đơn giả do `EInvoiceSamples.cs` tạo. Không đưa tệp trong `ref/` (hóa đơn thật, không commit) vào test.
-- Toàn bộ 306 test đạt tại `dd85a69`. Theo quy tắc dự án, chỉ chạy test khi chủ dự án yêu cầu.
+- Toàn bộ 355 test đạt (2026-12-11, gồm test cho Chọn từ hóa đơn, ADR-064). Theo quy tắc dự án, chỉ chạy test khi chủ dự án yêu cầu.
 - Giao diện chưa có test. Chưa có hóa đơn **thay thế** thật hay điều chỉnh **bán ra** thật để thử (mới thử bằng XML tự
   tạo); màn hình thay thế chưa được xem trực quan.
 
