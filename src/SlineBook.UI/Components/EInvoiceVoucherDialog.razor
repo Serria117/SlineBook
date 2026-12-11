@@ -5,6 +5,7 @@
 @using SlineBook.Application.EInvoices
 @using SlineBook.Application.Opening
 @using SlineBook.Domain.Catalogs
+@using SlineBook.Domain.EInvoices
 @using SlineBook.Domain.Vouchers
 @inject IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>> GetDraft
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
@@ -214,6 +215,33 @@
                         </tbody>
                     </table>
                 </div>
+            }
+            @if (d.Vat is { Count: > 0 } vat)
+            {
+                <table class="sb-table sb-review-vat">
+                    <thead>
+                        <tr>
+                            <th>@EInvoicePageTexts.VatSummaryTitle</th>
+                            <th class="sb-num">@EInvoicePageTexts.GoodsAmount</th>
+                            <th class="sb-num">@EInvoicePageTexts.TaxAmount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var share in vat)
+                        {
+                            <tr>
+                                <td>@RateLabel(share)</td>
+                                <td class="sb-num">@SbFormat.Number(share.GoodsAmount, 0)</td>
+                                <td class="sb-num">@SbFormat.Number(share.VatAmount, 0)</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td><b>@EInvoicePageTexts.SummaryTotal</b></td>
+                            <td class="sb-num"><b>@SbFormat.Number(vat.Sum(s => s.GoodsAmount), 0)</b></td>
+                            <td class="sb-num"><b>@SbFormat.Number(vat.Sum(s => s.VatAmount), 0)</b></td>
+                        </tr>
+                    </tbody>
+                </table>
             }
             @if (d.SkippedLines > 0)
             {
@@ -498,6 +526,13 @@
             row.AccountText = text;
         }
     }
+
+    private static string RateLabel(EInvoiceVatShare share) => share.Category switch
+    {
+        VatCategory.Exempt => VatLineTexts.CategoryExempt,
+        VatCategory.NotDeclared => VatLineTexts.CategoryNotDeclared,
+        _ => SbFormat.Number(share.Percent, 0) + "%",
+    };
 
     private async Task CreateAsync()
     {

@@ -65,7 +65,8 @@ public sealed record EInvoiceDraft(
     string CollapseDescription,
     IReadOnlyList<EInvoiceDraftLine> Lines,
     int SkippedLines,
-    bool UnassignedIsService = false);
+    bool UnassignedIsService = false,
+    IReadOnlyList<EInvoiceVatShare>? Vat = null);
 
 /// <summary><see cref="PartnerId"/> is set when the user picks another partner than the one proposed.</summary>
 public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null, bool AsReplacement = false);
@@ -286,7 +287,21 @@ public sealed class GetEInvoiceDraftHandler(
             description.Length <= 255 ? description : description[..255],
             lines,
             skipped,
-            defaults?.UnassignedIsService ?? false));
+            defaults?.UnassignedIsService ?? false,
+            VatSummary(posting, invoice)));
+    }
+
+    /// <summary>The tax the vouchers will carry, rate by rate; empty when a rate cannot be read (creating says why).</summary>
+    private static IReadOnlyList<EInvoiceVatShare> VatSummary(IReadOnlyList<EInvoicePostingLine> posting, EInvoice invoice)
+    {
+        try
+        {
+            return EInvoicePosting.Vat(posting.Select(l => (0, l.Amount, l.VatRateText)).ToList(), invoice.Taxes, invoice.TotalTax);
+        }
+        catch (DomainException)
+        {
+            return [];
+        }
     }
 
     private static async Task<(Guid? PartnerId, EInvoiceMatch Match, IReadOnlyList<Guid> Candidates)> MatchPartnerAsync(

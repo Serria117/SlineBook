@@ -126,6 +126,10 @@ public static class EInvoicePageTexts
     public const string LinkedTo = "Đã gắn hóa đơn vào chứng từ {0}.";
     public const string AccountMissing = "Hãy chọn tài khoản cho mọi dòng.";
     public const string Deductible = "Được khấu trừ";
+    public const string VatSummaryTitle = "Tổng hợp thuế";
+    public const string TaxAmount = "Tiền thuế";
+    public const string GoodsAmount = "Tiền hàng";
+    public const string SummaryTotal = "Cộng";
     public const string CreateDrafts = "Tạo chứng từ nháp";
     public const string Created = "Đã tạo chứng từ nháp {0}.";
     public const string PickPartner = "Chọn đối tượng, hoặc đánh dấu tạo mới.";

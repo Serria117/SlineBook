@@ -588,6 +588,7 @@ a { color: var(--sb-accent); }
 .sb-review-options .sb-check { margin-left: 0; }
 .sb-review-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .sb-review-bulk-account { width: 360px; }
+.sb-review-vat { width: 420px; margin: 12px 0 0 auto; }
 .sb-review-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--sb-font-size-sm); color: var(--sb-text-muted); }
 .sb-review-sub .sb-check { margin-left: 0; color: var(--sb-text); }
 .sb-table.sb-review-lines { table-layout: fixed; width: 100%; min-width: 980px; }
