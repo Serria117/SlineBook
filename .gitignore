@@ -504,3 +504,6 @@ docs/accounting-regulations/
 
 # Local sample invoices (real company data, never commit)
 /ref/
+
+# Local portal probe script (holds the tax portal password, never commit)
+/test_invoice.ps1
