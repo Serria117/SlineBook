@@ -466,7 +466,7 @@ internal static class EInvoiceTexts
     public const string Unreadable = "Không đọc được tệp.";
     public const string OtherCompany = "Cả người mua và người bán đều không phải đơn vị này.";
     public const string ImportedElsewhere = "Có hóa đơn vừa được nhập ở nơi khác. Hãy nạp lại.";
-    public const string NotFound = "Hóa đơn không còn trong hộp thư.";
+    public const string NotFound = "Hóa đơn không còn trong danh sách.";
     public const string OriginalRequired = "Hãy chọn chứng từ của hóa đơn gốc.";
     public const string DifferenceLine = "Chênh lệch theo hóa đơn thay thế số {0}, thuế suất {1}";
     public const string ReplacementDescription = "Hóa đơn {0} thay thế hóa đơn {1}";

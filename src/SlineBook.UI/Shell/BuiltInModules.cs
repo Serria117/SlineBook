@@ -231,7 +231,7 @@ public static class BuiltInModules
             MenuGroup = UiText.MenuBusiness,
         };
         yield return new ModuleDefinition("purchase-einvoices", EInvoicePageTexts.Title, "list", UiText.GroupBusiness, typeof(EInvoiceInbox), Permissions.VoucherView,
-            ["hóa đơn điện tử", "hộp thư hóa đơn", "nhập xml", "hóa đơn đầu vào", "zip"])
+            ["hóa đơn điện tử", "hộp thư hóa đơn", "hóa đơn mua vào", "nhập xml", "hóa đơn đầu vào", "zip"])
         {
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
