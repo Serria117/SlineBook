@@ -33,6 +33,9 @@ rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](
   **trùng mã** (bán ra), có tài khoản, tên không đổi khác; hoặc hóa đơn được nhớ là gộp một dòng; không có dòng bị bỏ;
   kỳ không bị dời do khóa sổ.
 
+**Chiều ngược lại** (ADR-064): form chứng từ mua/bán nhập tay có nút **Chọn từ hóa đơn** (`EInvoiceFill.cs`,
+`EInvoicePickDialog.razor`); hóa đơn gắn với chứng từ khi lưu. Một chứng từ có thể mang nhiều hóa đơn cùng đối tượng.
+
 ## 3. Tự học tài khoản
 
 Thứ tự khi điền tài khoản (ADR-060):

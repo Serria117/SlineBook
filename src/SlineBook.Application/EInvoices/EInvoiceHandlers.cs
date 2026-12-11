@@ -579,4 +579,9 @@ internal static class EInvoiceTexts
     public const string BatchWarehouse = "Chưa chọn kho cho hàng hóa của đối tượng này.";
     public const string MemoryNotFound = "Dòng ghi nhớ không còn.";
     public const string SaleDescription = "Bán theo hóa đơn {0} số {1}";
+    public const string AndInvoice = ", {0} số {1}";
+    public const string FillOnePartner = "Chỉ lấy chung được các hóa đơn của cùng một đối tượng.";
+    public const string FillPickPartner = "Hãy chọn đối tượng trên chứng từ trước, rồi chọn lại hóa đơn.";
+    public const string FillMixedKinds = "Hóa đơn gồm cả hàng hóa, dịch vụ hoặc tài sản cố định. Hãy dùng nút Lập chứng từ ở danh sách hóa đơn để tách tự động.";
+    public const string FillRateUnknown = "Không xác định được thuế suất của hóa đơn, hãy nhập tay.";
 }

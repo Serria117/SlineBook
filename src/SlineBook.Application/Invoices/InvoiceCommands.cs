@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
+using SlineBook.Application.EInvoices;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Security;
 using SlineBook.Application.Vouchers;
@@ -54,7 +55,8 @@ public sealed record SaveInvoiceCommand(
     decimal PaymentAmount = 0m,
     bool IsFixedAsset = false,
     uint RowVersion = 0,
-    TradeKind? TradeKind = null);
+    TradeKind? TradeKind = null,
+    IReadOnlyList<Guid>? EInvoiceIds = null);
 
 public sealed class SaveInvoiceHandler(
     IDatasetDbContextFactory dbFactory,
@@ -88,6 +90,12 @@ public sealed class SaveInvoiceHandler(
             if (saved.IsFailure)
             {
                 return saved.Error!;
+            }
+
+            if (command.EInvoiceIds is { Count: > 0 } eInvoices
+                && await EInvoiceFillLinks.AddAsync(db, eInvoices, saved.Value.Invoice, cancellationToken) is { } notLinked)
+            {
+                return notLinked;
             }
 
             await transaction.CommitAsync(cancellationToken);

@@ -5,6 +5,7 @@
 @using SlineBook.Application.Banking
 @using SlineBook.Application.Catalogs
 @using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
 @using SlineBook.Application.Invoices
 @using SlineBook.Application.Opening
 @using SlineBook.Application.Partners
@@ -19,6 +20,8 @@
 @inject IQueryHandler<ListBankAccountsQuery, Result<IReadOnlyList<BankAccountDto>>> ListBanks
 @inject IQueryHandler<GetVatFilingPeriodStartQuery, Result<DateOnly>> GetFilingPeriod
 @inject ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>> SaveHandler
+@inject IQueryHandler<FillFromEInvoicesQuery, Result<EInvoiceFill>> FillHandler
+@inject ICommandHandler<SavePartnerCommand, Result<SavedPartner>> SavePartner
 @inject ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>> SaveAdjustment
 @inject IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>> ListVouchers
 @inject ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>> PostHandler
@@ -68,6 +71,14 @@
             @if (_posted)
             {
                 <span class="sb-muted">· @VoucherPageTexts.Locked</span>
+            }
+            @if (HasTradeKind && CanEdit)
+            {
+                <button type="button" class="sb-btn" @onclick="() => _pickInvoices = true">@EInvoicePickTexts.Button</button>
+            }
+            @if (_picked.Count > 0)
+            {
+                <span class="sb-muted">@string.Format(EInvoicePickTexts.Pending, string.Join(", ", _picked.Select(p => p.InvoiceNo)))</span>
             }
         </div>
         @if (HasTradeKind)
@@ -275,8 +286,8 @@
                                     </td>
                                     <td><input class="sb-input" @bind="line.ItemName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="255" disabled="@(!CanEdit)" /></td>
                                     <td><input class="sb-input" @bind="line.UnitName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="50" disabled="@(!CanEdit)" /></td>
-                                    <td class="num"><SbNumberInput Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
-                                    <td class="num"><SbNumberInput Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                    <td class="num"><SbNumberInput Decimals="6" Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                    <td class="num"><SbNumberInput Decimals="6" Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
                                 }
                                 @if (ThroughStock)
                                 {
@@ -476,6 +487,12 @@
 
 <ItemDialog IsOpen="_itemDialogOpen" IsOpenChanged="v => _itemDialogOpen = v"
             InitialName="@_itemDialogName" Kinds="ItemKinds" OnSaved="OnItemCreated" />
+
+@if (HasTradeKind)
+{
+    <EInvoicePickDialog @bind-IsOpen="_pickInvoices" Direction="@(IsPurchase ? SlineBook.Domain.EInvoices.EInvoiceDirection.Purchase : SlineBook.Domain.EInvoices.EInvoiceDirection.Sale)"
+                        PartnerTaxCode="@PartnerTaxCode" Exclude="@(_picked.Select(p => p.Id).ToList())" OnPicked="ApplyEInvoicesAsync" />
+}
 
 <PartnerQuickCreate IsOpen="_partnerDialogOpen" IsOpenChanged="v => _partnerDialogOpen = v"
                     Role="_partnerDialogRole" InitialName="@_partnerDialogName" OnCreated="OnPartnerCreated" />
@@ -1062,6 +1079,122 @@
         MarkDirty();
     }
 
+    private bool _pickInvoices;
+
+    /// <summary>E-invoices taken into the form and not saved yet.</summary>
+    private readonly List<EInvoiceFillSource> _picked = [];
+
+    /// <summary>Appends what the invoices say after anything already typed; they are tied to the voucher on save.</summary>
+    private async Task ApplyEInvoicesAsync(IReadOnlyList<Guid> ids)
+    {
+        _formError = null;
+        var query = new FillFromEInvoicesQuery(ids, Type, FindPartner(_partnerText)?.Id);
+        var result = await FillHandler.HandleAsync(query);
+        if (result.IsSuccess && result.Value.NewPartner is { } missing)
+        {
+            if (!CanCreatePartner)
+            {
+                _formError = EInvoicePickTexts.NoPartnerPermission;
+                return;
+            }
+
+            if (!await Shell.ConfirmAsync(string.Format(EInvoicePickTexts.CreatePartner, missing.Name, missing.TaxCode)))
+            {
+                return;
+            }
+
+            var role = IsPurchase ? SlineBook.Domain.Partners.PartnerRoleType.Supplier : SlineBook.Domain.Partners.PartnerRoleType.Customer;
+            var address = missing.Address is { Length: > 500 } text ? text[..500] : missing.Address;
+            var created = await SavePartner.HandleAsync(new SavePartnerCommand(
+                null, null, true, SlineBook.Domain.Partners.PartnerKind.Organization,
+                new SlineBook.Domain.Partners.PartnerInfo(missing.Name, TaxCode: missing.TaxCode, Address: address), [new SlineBook.Domain.Partners.PartnerRoleSettings(role)]));
+            var options = created.IsSuccess ? await GetOptions.HandleAsync(new GetOpeningOptionsQuery()) : null;
+            if (created.IsFailure || options!.IsFailure)
+            {
+                _formError = (created.Error ?? options!.Error)!.Message;
+                return;
+            }
+
+            _options = options.Value;
+            _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
+            result = await FillHandler.HandleAsync(query with { PartnerId = created.Value.Id });
+        }
+
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return;
+        }
+
+        var fill = result.Value;
+        _lines.RemoveAll(l => l.AccountText.Length == 0 && l.ItemId is null && l.ItemName.Length == 0 && l.Description.Length == 0 && (l.Amount ?? 0m) == 0m);
+        var empty = _lines.Count == 0;
+        var assets = IsPurchase && fill.IsFixedAsset;
+        if (fill.Kind is { } kind && (kind != _purchaseKind || assets != _isFixedAsset))
+        {
+            if (!empty)
+            {
+                _formError = EInvoicePickTexts.KindDiffers;
+                return;
+            }
+
+            _purchaseKind = kind;
+            _isFixedAsset = assets;
+        }
+
+        if (_options.Partners.FirstOrDefault(p => p.Id == fill.PartnerId) is { } partner)
+        {
+            _partnerText = PartnerLabel(partner);
+            OnPartnerChanged();
+        }
+
+        var accounts = _options.Accounts.ToDictionary(a => a.Id);
+        foreach (var line in fill.Lines)
+        {
+            // An item the form does not offer for this kind is left as plain text.
+            var item = line.ItemId is { } itemId && _itemsById.TryGetValue(itemId, out var known) && ItemKinds.Contains(known.Kind) ? known : null;
+            _lines.Add(new LineRow
+            {
+                ItemId = item?.Id,
+                ItemText = item?.Code ?? string.Empty,
+                ItemName = line.ItemName,
+                UnitName = line.UnitName ?? string.Empty,
+                Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice,
+                Amount = line.Amount + line.DiscountAmount,
+                DiscountAmount = line.DiscountAmount > 0m ? line.DiscountAmount : null,
+                AccountText = line.AccountId is { } accountId && accounts.TryGetValue(accountId, out var account)
+                    && LineAccountOptions.Any(o => o.Value == AccountLabel(account) || o.Code == account.Number)
+                    ? AccountLabel(account) : string.Empty,
+                VatKey = line.VatKey,
+            });
+        }
+
+        _vatRows.RemoveAll(r => string.IsNullOrWhiteSpace(r.InvoiceNo) && (r.GoodsAmount ?? 0m) == 0m);
+        _vatRows.AddRange(fill.VatLines.Select(v => VatLineRow.From(new VatLineDto(
+            Guid.Empty, 0, v.Direction, v.InvoiceSeries, v.InvoiceNo, v.InvoiceDate, v.PartnerTaxCode, v.GoodsAmount, v.VatRatePercent,
+            v.VatAmount, v.IsVatAmountManual, v.IsDeductible, v.FilingPeriodStart, v.DirectRateId, v.Category))));
+        if (empty && _id is null)
+        {
+            _voucherDate = _postingDate = fill.PostingDate;
+            await RefreshFilingStartAsync();
+        }
+
+        _invoiceDate = fill.InvoiceDate;
+        if (string.IsNullOrWhiteSpace(_description))
+        {
+            _description = fill.Description;
+        }
+
+        _picked.AddRange(fill.Sources);
+        if (fill.SkippedLines > 0)
+        {
+            Toasts.Show(string.Format(EInvoicePickTexts.Skipped, fill.SkippedLines), ToastKind.Warning, 8000);
+        }
+
+        MarkDirty();
+    }
+
     private void AddLine() => _lines.Add(new LineRow());
 
     private void RemoveLine(LineRow line)
@@ -1193,7 +1326,9 @@
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
                     inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)).ToList(),
-                    vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
+                    vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind,
+                    // An invoice whose tax rows were all removed again is not on this voucher any more.
+                    _picked.Where(p => !p.HasVat || vatLines.Any(v => v.InvoiceNo == p.InvoiceNo)).Select(p => p.Id).ToList()));
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;
@@ -1201,6 +1336,7 @@
             }
 
             _id = result.Value.Id;
+            _picked.Clear();
             Toasts.Show(string.Format(VoucherPageTexts.Saved, result.Value.Number), ToastKind.Success);
             foreach (var warning in result.Value.Warnings ?? [])
             {

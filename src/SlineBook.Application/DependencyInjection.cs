@@ -140,6 +140,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SetEInvoiceIgnoredCommand, Result>, SetEInvoiceIgnoredHandler>();
         services.AddTransient<ICommandHandler<DeleteEInvoiceCommand, Result>, DeleteEInvoiceHandler>();
         services.AddTransient<IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>>, GetEInvoiceDraftHandler>();
+        services.AddTransient<IQueryHandler<FillFromEInvoicesQuery, Result<EInvoiceFill>>, FillFromEInvoicesHandler>();
         services.AddTransient<ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>, CreateEInvoiceVouchersHandler>();
         services.AddTransient<ICommandHandler<LinkEInvoiceCommand, Result>, LinkEInvoiceHandler>();
         services.AddTransient<ICommandHandler<BatchCreateEInvoiceVouchersCommand, Result<BatchEInvoiceResult>>, BatchCreateEInvoiceVouchersHandler>();

@@ -1,0 +1,139 @@
+@* E-invoices still waiting for a voucher, to fill the one being typed. Several can be taken when one partner issued them. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.EInvoices
+@using SlineBook.Domain.EInvoices
+@inject IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>> ListInvoices
+
+<SbDialog IsOpen="IsOpen" IsOpenChanged="v => IsOpenChanged.InvokeAsync(v)" Title="@EInvoicePickTexts.Title" Width="900px">
+    <ChildContent>
+        <div class="sb-review-bulk">
+            <input class="sb-input" style="width:320px" placeholder="@EInvoicePickTexts.Search" value="@_search" @onchange="SearchAsync" />
+            <span class="sb-muted">
+                @(string.IsNullOrWhiteSpace(PartnerTaxCode) ? EInvoicePickTexts.OnePartner : string.Format(EInvoicePickTexts.OnlyPartner, PartnerTaxCode))
+            </span>
+        </div>
+        @if (_error is not null)
+        {
+            <div class="sb-error">@_error</div>
+        }
+        else if (!_loading && _rows.Count == 0)
+        {
+            <div class="sb-muted">@EInvoicePickTexts.Empty</div>
+        }
+        else
+        {
+            <div class="sb-table-wrap sb-issue-list">
+                <table class="sb-table sb-striped">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>@EInvoicePickTexts.Date</th>
+                            <th>@EInvoicePickTexts.Invoice</th>
+                            <th>@EInvoicePickTexts.Partner</th>
+                            <th class="num">@EInvoicePickTexts.Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _rows)
+                        {
+                            <tr>
+                                <td><input type="checkbox" checked="@_chosen.ContainsKey(row.Id)" disabled="@(!CanTick(row))" @onchange="() => Toggle(row)" /></td>
+                                <td>@SbFormat.Date(row.InvoiceDate)</td>
+                                <td><b>@row.InvoiceNo</b> <span class="sb-muted">@(row.TemplateCode + row.Series)</span></td>
+                                <td>@row.PartyName <span class="sb-muted">@row.PartyTaxCode</span></td>
+                                <td class="num">@SbFormat.Number(row.TotalAmount, 2)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" @onclick="() => IsOpenChanged.InvokeAsync(false)">@UiText.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_chosen.Count == 0)" @onclick="TakeAsync">
+            @EInvoicePickTexts.Take@(_chosen.Count > 1 ? $" ({_chosen.Count})" : null)
+        </button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private IReadOnlyList<EInvoiceListItem> _rows = [];
+    private readonly Dictionary<Guid, EInvoiceListItem> _chosen = [];
+    private string? _search;
+    private string? _error;
+    private bool _loading;
+    private bool _wasOpen;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    [Parameter] public EInvoiceDirection Direction { get; set; }
+
+    /// <summary>Tax code of the partner already on the voucher; only their invoices are offered.</summary>
+    [Parameter] public string? PartnerTaxCode { get; set; }
+
+    /// <summary>Invoices already taken into this voucher and not saved yet.</summary>
+    [Parameter] public IReadOnlyCollection<Guid> Exclude { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<Guid>> OnPicked { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            _chosen.Clear();
+            _search = null;
+            await LoadAsync();
+        }
+        else if (!IsOpen)
+        {
+            _wasOpen = false;
+        }
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await ListInvoices.HandleAsync(new ListEInvoicesQuery(_search, Direction: Direction));
+        _loading = false;
+        _error = result.IsFailure ? result.Error!.Message : null;
+        var taxCode = EInvoice.NormalizeTaxCode(PartnerTaxCode);
+        _rows = result.IsFailure
+            ? []
+            : result.Value
+                .Where(x => x.Status != EInvoiceStatus.Ignored && x.LinkedVouchers is null && x.EnteredOnVouchers is null
+                    && EInvoicePosting.CanGenerate(x.Issues) && !Exclude.Contains(x.Id)
+                    && (taxCode.Length == 0 || x.PartyTaxCode == taxCode))
+                .ToList();
+    }
+
+    private bool CanTick(EInvoiceListItem row) =>
+        _chosen.ContainsKey(row.Id) || _chosen.Count == 0 || _chosen.Values.All(x =>
+            x.PartyTaxCode == row.PartyTaxCode && (row.PartyTaxCode.Length > 0 || x.PartyName == row.PartyName));
+
+    private void Toggle(EInvoiceListItem row)
+    {
+        if (!_chosen.Remove(row.Id))
+        {
+            _chosen[row.Id] = row;
+        }
+    }
+
+    private async Task TakeAsync()
+    {
+        var ids = _chosen.Values.OrderBy(x => x.InvoiceDate).ThenBy(x => x.InvoiceNo, StringComparer.Ordinal).Select(x => x.Id).ToList();
+        await IsOpenChanged.InvokeAsync(false);
+        await OnPicked.InvokeAsync(ids);
+    }
+}

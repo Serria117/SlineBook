@@ -347,3 +347,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Chủ dự án chốt phương án A: dòng chứng từ lưu ngầm thuế suất (`voucher_line.vat_key`: `8`, `10`, `KCT`, `KKKNT`) khi lập từ hóa đơn, giữ nguyên khi sửa. Không thêm ô nhập.
 - Không dòng nào cùng thuế suất (chứng từ nhập tay, đã đổi thuế suất trong bảng thuế) thì chia cho các dòng chưa có thuế suất, nếu không có thì chia cho mọi dòng.
 - Giá trị nhập kho cộng thuế cho đúng các dòng cùng thuế suất. Chứng từ cũ không đổi cho đến khi được lưu lại.
+
+## ADR-064 · Chọn hóa đơn khi nhập chứng từ tay (2026-12-11)
+
+- Form chứng từ mua và bán có nút **Chọn từ hóa đơn**: chọn hóa đơn đang chờ lập, form điền đối tượng, ngày, diễn giải, dòng hàng (mặt hàng, tài khoản đề xuất) và bảng thuế. Chủ dự án chốt: được chọn nhiều hóa đơn **cùng một đối tượng**; form đang nhập dở thì thêm dòng vào cuối; đối tượng chưa có thì hỏi tạo mới.
+- Hóa đơn chỉ gắn với chứng từ khi **lưu**, trong cùng giao dịch (`SaveInvoiceCommand.EInvoiceIds`). Xóa hết dòng thuế của một hóa đơn thì hóa đơn đó không được gắn.
+- Hóa đơn lẫn hàng hóa, dịch vụ, TSCĐ không lấy được theo cách này (dùng Lập chứng từ để tách). Lưu theo cách này chưa ghi nhớ khớp mặt hàng, tài khoản.
+- Vì một chứng từ có thể mang nhiều hóa đơn: hóa đơn thay thế không được thay cả chứng từ đó, chỉ ghi chênh lệch so với phần của hóa đơn bị thay.
