@@ -1,7 +1,7 @@
 # Handoff: nhập hóa đơn điện tử và hạch toán tự động
 
 Cập nhật: 2026-12-11, tại commit `8a95b95`. Đọc [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md) trước (quy tắc chung),
-rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](../DECISIONS.md), từ ADR-055 đến ADR-061.
+rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](../DECISIONS.md), từ ADR-055 đến ADR-063.
 
 ## 1. Nạp hóa đơn
 
@@ -23,6 +23,8 @@ rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](
 - Số tiền lấy theo hóa đơn, không tính lại từ số lượng × đơn giá; chênh lệch làm tròn dồn vào dòng lớn nhất.
   Dòng chiết khấu riêng trừ vào dòng cùng thuế suất. Dòng khuyến mại hoặc 0 đồng bị bỏ qua và có cảnh báo.
 - Mỗi nhóm hàng hóa, dịch vụ, TSCĐ một chứng từ.
+- Nhiều thuế suất vẫn một chứng từ, bảng thuế một dòng mỗi thuế suất; màn hình Lập chứng từ có bảng **Tổng hợp thuế**.
+  Thuế không được khấu trừ chia theo tài khoản của các dòng cùng thuế suất (`VatCost`, `voucher_line.vat_key`, ADR-063).
 - Đối tượng: có MST thì được chọn sẵn để tạo; người mua không MST gom vào "Khách lẻ". Mặt hàng mới luôn phải duyệt.
 - Màn hình **Lập chứng từ**: tạo/chọn mặt hàng, hệ số quy đổi ĐVT, **Tài khoản chung** (áp cho tất cả hoặc các dòng đã
   tick), gộp cả hóa đơn thành một dòng (được nhớ theo nhà cung cấp).
@@ -74,7 +76,7 @@ sửa và xóa những gì đã học.
 | Gạch nợ giữa hai chứng từ điều chỉnh | `CorrectionSiblings` trong `src/SlineBook.Application/Vouchers/VoucherCommands.cs` |
 | Giao diện | `src/SlineBook.UI/Pages/EInvoiceInbox.razor`, `EInvoiceMemoryPage.razor`; `Components/EInvoiceVoucherDialog.razor`, `EInvoiceCorrectionDialog.razor` |
 
-Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoiceSales`.
+Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoiceSales`, `AddVoucherLineVatKey`.
 
 ## 6. Kiểm thử
 

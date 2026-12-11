@@ -135,7 +135,8 @@ public sealed class CreateEInvoiceVouchersHandler(
                                 r.AccountId, r.Amount, r.Description, ItemId: r.Item?.Id, ItemName: Cut(r.Item?.Name ?? r.Description, VoucherLine.ItemNameMaxLength),
                                 Quantity: r.Quantity, UnitPrice: r.UnitPrice, UnitName: Cut(r.UnitName, VoucherLine.UnitNameMaxLength),
                                 WarehouseId: r.Item is { Kind: not ItemKind.Service } && group == 0 ? command.WarehouseId : null,
-                                DiscountAmount: r.DiscountAmount))
+                                DiscountAmount: r.DiscountAmount,
+                                VatKey: KeyOf(r.VatRateText)))
                             .ToList(),
                         shares.Where(s => s.Group == group)
                             .Select(s => new VatLineInput(
@@ -349,6 +350,10 @@ public sealed class CreateEInvoiceVouchersHandler(
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success(rows);
     }
+
+    /// <summary>The rate of an invoice line as voucher lines record it; a collapsed line has none.</summary>
+    internal static string? KeyOf(string? vatRateText) =>
+        VatRateText.TryParse(vatRateText, out var category, out var percent) ? VatCost.KeyOf(category, percent) : null;
 
     private static CatalogItem? UnitFor(IDatasetDbContext db, List<CatalogItem> units, string? name)
     {

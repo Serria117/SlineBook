@@ -2594,6 +2594,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("numeric(20,4)")
                         .HasColumnName("unit_price");
 
+                    b.Property<string>("VatKey")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("vat_key");
+
                     b.Property<Guid?>("VatLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("vat_line_id");

@@ -16,7 +16,7 @@ namespace SlineBook.Application.Invoices;
 /// One line of an adjustment. A null account means: for a purchase the account of the original invoice's first line;
 /// for a sale the revenue-deduction account of the reason (521x, or 511 under TT133).
 /// </summary>
-public sealed record AdjustmentLineInput(Guid? AccountId, decimal Amount, string? Description = null);
+public sealed record AdjustmentLineInput(Guid? AccountId, decimal Amount, string? Description = null, string? VatKey = null);
 
 /// <summary>
 /// Saves a draft return, trade discount or allowance of a posted invoice (cases M9 and B7): a purchase adjustment is
@@ -182,8 +182,8 @@ public sealed class SaveAdjustmentHandler(
             {
                 var account = l.AccountId ?? fallback;
                 lines.Add(isPurchase
-                    ? new VoucherLineInput(debt, account, l.Amount, original.PartnerId, Description: l.Description)
-                    : new VoucherLineInput(account, debt, l.Amount, original.PartnerId, Description: l.Description));
+                    ? new VoucherLineInput(debt, account, l.Amount, original.PartnerId, Description: l.Description, VatKey: l.VatKey)
+                    : new VoucherLineInput(account, debt, l.Amount, original.PartnerId, Description: l.Description, VatKey: l.VatKey));
             }
 
             var vatLines = await PrepareVatLinesAsync(db, command, original.PartnerId, cancellationToken);
@@ -196,10 +196,21 @@ public sealed class SaveAdjustmentHandler(
                     continue;
                 }
 
-                // Tax that was not claimed went to cost on the purchase, so it comes back out of cost.
-                lines.Add(isPurchase
-                    ? new VoucherLineInput(debt, vat.IsDeductible ? accounts.Value[vatRole] : command.Lines[0].AccountId ?? originalAccount, amount, original.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1)
-                    : new VoucherLineInput(accounts.Value[vatRole], debt, amount, original.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1));
+                // Tax that was not claimed went to cost on the purchase, so it comes back out of cost (ADR-063).
+                var key = VatCost.KeyOf(vat.Category, vat.VatRatePercent);
+                if (!isPurchase)
+                {
+                    lines.Add(new VoucherLineInput(accounts.Value[vatRole], debt, amount, original.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1, VatKey: key));
+                    continue;
+                }
+
+                var credits = vat.IsDeductible
+                    ? [(AccountId: accounts.Value[vatRole], Amount: amount)]
+                    : VatCost.Split(amount, key, command.Lines.Select(l => (l.AccountId ?? originalAccount, l.Amount, l.VatKey)).ToList());
+                foreach (var credit in credits)
+                {
+                    lines.Add(new VoucherLineInput(debt, credit.AccountId, credit.Amount, original.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1, VatKey: key));
+                }
             }
 
             var others = await db.Vouchers.AsNoTracking()

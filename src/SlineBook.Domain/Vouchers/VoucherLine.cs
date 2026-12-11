@@ -22,7 +22,8 @@ public sealed record VoucherLineInput(
     string? UnitName = null,
     Guid? WarehouseId = null,
     decimal? DiscountRate = null,
-    decimal DiscountAmount = 0m);
+    decimal DiscountAmount = 0m,
+    string? VatKey = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -88,6 +89,9 @@ public sealed class VoucherLine : Entity
 
     /// <summary>The VAT line a Tax line belongs to (null on other lines).</summary>
     public Guid? VatLineId { get; private set; }
+
+    /// <summary>VAT rate of the line, or of the tax it posts (<see cref="VatCost.KeyOf"/>); null when nobody said.</summary>
+    public string? VatKey { get; private set; }
 
     /// <summary>
     /// Cost-of-goods line (632 against the inventory account) added to a posted sales voucher by the stock costing;
@@ -168,6 +172,7 @@ public sealed class VoucherLine : Entity
             DebitBankAccountId = input.DebitBankAccountId,
             CreditBankAccountId = input.CreditBankAccountId,
             VatLineId = vatLineId,
+            VatKey = string.IsNullOrWhiteSpace(input.VatKey) ? null : input.VatKey,
             Description = string.IsNullOrEmpty(description) ? null : description,
         };
     }

@@ -536,6 +536,9 @@
 
         public decimal? DiscountAmount { get; set; }
 
+        /// <summary>VAT rate the line came with from an e-invoice; not shown, kept through edits (ADR-063).</summary>
+        public string? VatKey { get; set; }
+
         /// <summary>Total after discount: what is posted, taxed and received into stock.</summary>
         public decimal Net => (Amount ?? 0m) - (DiscountAmount ?? 0m);
 
@@ -1004,6 +1007,7 @@
                 Amount = l.Amount + l.DiscountAmount,
                 DiscountRate = l.DiscountRate,
                 DiscountAmount = l.DiscountAmount > 0m ? l.DiscountAmount : null,
+                VatKey = l.VatKey,
             });
         }
 
@@ -1096,7 +1100,7 @@
             return false;
         }
 
-        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId, decimal? DiscountRate, decimal DiscountAmount)>();
+        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId, decimal? DiscountRate, decimal DiscountAmount, string? VatKey)>();
         var no = 0;
         foreach (var line in _lines)
         {
@@ -1149,7 +1153,7 @@
                 HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null,
                 HasTradeKind ? line.Quantity : null, HasTradeKind ? line.UnitPrice : null,
                 HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null,
-                warehouseId, HasTradeKind ? line.DiscountRate : null, discount));
+                warehouseId, HasTradeKind ? line.DiscountRate : null, discount, line.VatKey));
         }
 
         if (inputs.Count == 0)
@@ -1185,10 +1189,10 @@
             var result = IsAdjustment
                 ? await SaveAdjustment.HandleAsync(new SaveAdjustmentCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, original!.Id, _kind, description,
-                    inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description)).ToList(), vatLines, _isFixedAsset, _rowVersion))
+                    inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description, l.VatKey)).ToList(), vatLines, _isFixedAsset, _rowVersion))
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
-                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount)).ToList(),
+                    inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)).ToList(),
                     vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind));
             if (result.IsFailure)
             {

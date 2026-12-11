@@ -354,7 +354,7 @@ public sealed class CreateEInvoiceCorrectionHandler(
                             command.PostingDate, command.PostingDate, invoice.InvoiceDate, original.Id, command.Reason, description,
                             correction.Decrease.Lines
                                 .Select(l => new AdjustmentLineInput(
-                                    chosen.GetValueOrDefault((true, l.LineNo)) ?? (isSale ? null : correction.OriginalAccountId), l.Amount, Cut(l.Name)))
+                                    chosen.GetValueOrDefault((true, l.LineNo)) ?? (isSale ? null : correction.OriginalAccountId), l.Amount, Cut(l.Name), CreateEInvoiceVouchersHandler.KeyOf(l.VatRateText)))
                                 .ToList(),
                             VatOf(correction.Decrease),
                             isFixedAsset),
@@ -378,7 +378,8 @@ public sealed class CreateEInvoiceCorrectionHandler(
                             correction.Increase.Lines
                                 .Select(l => new InvoiceLineInput(
                                     chosen.GetValueOrDefault((false, l.LineNo)) ?? correction.OriginalAccountId!.Value, l.Amount, Cut(l.Name),
-                                    ItemName: Cut(l.Name).Length <= VoucherLine.ItemNameMaxLength ? Cut(l.Name) : l.Name[..VoucherLine.ItemNameMaxLength]))
+                                    ItemName: Cut(l.Name).Length <= VoucherLine.ItemNameMaxLength ? Cut(l.Name) : l.Name[..VoucherLine.ItemNameMaxLength],
+                                    VatKey: CreateEInvoiceVouchersHandler.KeyOf(l.VatRateText)))
                                 .ToList(),
                             VatOf(correction.Increase),
                             IsFixedAsset: isFixedAsset,

@@ -29,7 +29,8 @@ public sealed record InvoiceLineInput(
     string? UnitName = null,
     Guid? WarehouseId = null,
     decimal? DiscountRate = null,
-    decimal DiscountAmount = 0m);
+    decimal DiscountAmount = 0m,
+    string? VatKey = null);
 
 /// <summary>
 /// Saves a draft purchase or sales invoice (not through stock; ADR-037). Everything goes through the debt account
@@ -359,8 +360,8 @@ internal static class InvoiceLines
         foreach (var l in command.Lines)
         {
             lines.Add(isPurchase
-                ? new VoucherLineInput(l.AccountId, debt, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount)
-                : new VoucherLineInput(debt, l.AccountId, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount));
+                ? new VoucherLineInput(l.AccountId, debt, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)
+                : new VoucherLineInput(debt, l.AccountId, l.Amount, command.PartnerId, l.ItemId, l.CostItemId, l.DepartmentId, l.Description, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey));
         }
 
         var inputRole = command.IsFixedAsset ? PostingRole.VatInputFixedAsset : PostingRole.VatInputGoods;
@@ -381,9 +382,15 @@ internal static class InvoiceLines
 
             if (isPurchase)
             {
-                // Tax that may not be claimed is cost (ADR-045): same debit account as the first invoice line.
-                var debit = vat.IsDeductible ? accounts[inputRole] : command.Lines[0].AccountId;
-                lines.Add(new VoucherLineInput(debit, debt, amount, command.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1));
+                // Tax that may not be claimed is cost (ADR-045): it goes to the accounts of the lines it taxes (ADR-063).
+                var key = VatCost.KeyOf(vat.Category, vat.VatRatePercent);
+                var debits = vat.IsDeductible
+                    ? [(AccountId: accounts[inputRole], Amount: amount)]
+                    : VatCost.Split(amount, key, command.Lines.Select(l => (l.AccountId, l.Amount, l.VatKey)).ToList());
+                foreach (var debit in debits)
+                {
+                    lines.Add(new VoucherLineInput(debit.AccountId, debt, debit.Amount, command.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1, VatKey: key));
+                }
             }
             else
             {

@@ -541,6 +541,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(l => l.Quantity).HasPrecision(20, 4);
             b.Property(l => l.UnitPrice).HasPrecision(20, 4);
             b.Property(l => l.UnitName).HasMaxLength(VoucherLine.UnitNameMaxLength);
+            b.Property(l => l.VatKey).HasMaxLength(VatCost.KeyMaxLength);
             b.Property(l => l.Amount).HasPrecision(20, 2);
             b.Property(l => l.DiscountRate).HasPrecision(7, 4);
             b.Property(l => l.DiscountAmount).HasPrecision(20, 2);

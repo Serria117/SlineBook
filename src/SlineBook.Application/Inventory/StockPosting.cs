@@ -296,9 +296,15 @@ public static class StockPosting
         var values = stockLines.ToDictionary(l => l.Id, l => l.Amount);
         var mains = voucher.Lines.Where(l => l.Kind == VoucherLineKind.Main).OrderBy(l => l.LineNo).ToList();
         var extra = voucher.Lines.Where(l => l.Kind == VoucherLineKind.Tax && mains.Any(m => m.DebitAccountId == l.DebitAccountId)).ToList();
-        foreach (var group in extra.GroupBy(l => l.DebitAccountId))
+        foreach (var group in extra.GroupBy(l => (l.DebitAccountId, l.VatKey)))
         {
-            var targets = stockLines.Where(l => l.DebitAccountId == group.Key).ToList();
+            // The tax of a rate belongs to the lines taxed at it (ADR-063).
+            var targets = stockLines.Where(l => l.DebitAccountId == group.Key.DebitAccountId).ToList();
+            if (targets.Any(l => l.VatKey == group.Key.VatKey))
+            {
+                targets = targets.Where(l => l.VatKey == group.Key.VatKey).ToList();
+            }
+
             var tax = group.Sum(l => l.Amount);
             var goods = targets.Sum(l => l.Amount);
             if (targets.Count == 0 || goods <= 0m)

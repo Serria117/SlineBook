@@ -340,3 +340,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Hai pha:** tra xong toàn bộ danh sách trước (biết tổng số hóa đơn), rồi mới tải chi tiết/XML từng hóa đơn, nhờ vậy màn hình hiện được "đã tải / tổng" và phần trăm. Hóa đơn được nhập theo lô 200 nên hủy giữa chừng vẫn giữ phần đã nhập.
 - **Thử lại:** khi có hóa đơn lỗi, nút thử lại chỉ tải lại đúng những hóa đơn đó (đăng nhập lại một lần), không tra lại danh sách.
 - **Hệ quả:** cần migration cho `EInvoiceFile.Kind`/`EInvoice.SourceKind`, bảng `portal_fetch_run` và một hộp thoại tải trong hộp thư. Phân tích và kế hoạch: `docs/handoff/tai-hoa-don-tu-cong-thue.md`.
+
+## ADR-063 · Phân bổ thuế GTGT đầu vào không được khấu trừ (2026-12-11)
+
+- Thay cách cũ (dồn vào tài khoản của dòng đầu tiên, ADR-045): thuế của mỗi thuế suất ghi vào tài khoản của **các dòng chịu thuế suất đó**, theo tỷ lệ tiền hàng; phần dư làm tròn dồn vào tài khoản có tiền hàng lớn nhất. Áp dụng cho chứng từ mua và giảm trừ mua.
+- Chủ dự án chốt phương án A: dòng chứng từ lưu ngầm thuế suất (`voucher_line.vat_key`: `8`, `10`, `KCT`, `KKKNT`) khi lập từ hóa đơn, giữ nguyên khi sửa. Không thêm ô nhập.
+- Không dòng nào cùng thuế suất (chứng từ nhập tay, đã đổi thuế suất trong bảng thuế) thì chia cho các dòng chưa có thuế suất, nếu không có thì chia cho mọi dòng.
+- Giá trị nhập kho cộng thuế cho đúng các dòng cùng thuế suất. Chứng từ cũ không đổi cho đến khi được lưu lại.
