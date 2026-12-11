@@ -1,0 +1,6 @@
+/* Alternate rows of voucher and invoice line tables are lightly shaded. */
+.sb-line-table tbody tr:nth-child(even),
+.sb-striped tbody tr:nth-child(even),
+.sb-review-lines tbody tr:nth-child(even),
+.sb-review-vat tbody tr:nth-child(even),
+.sb-einvoice-view .sb-table tbody tr:nth-child(even) { background: #F3F5F7; }

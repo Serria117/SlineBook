@@ -113,7 +113,7 @@
 
         <div class="sb-section-header sb-mt">@(IsReceipt ? "Nội dung thu" : "Nội dung chi")</div>
         <div class="sb-table-wrap">
-            <table class="sb-table">
+            <table class="sb-table sb-striped">
                 <thead>
                     <tr>
                         <th style="width:300px">@(IsReceipt ? "TK có (đối ứng)" : "TK nợ (đối ứng)")</th>
@@ -174,7 +174,7 @@
                 <div class="sb-text-warning">! @warning.Message</div>
             }
             <div class="sb-table-wrap">
-                <table class="sb-table">
+                <table class="sb-table sb-striped">
                     <thead><tr><th style="width:70px">Bên</th><th style="width:120px">TK</th><th>Tên TK</th><th style="width:120px">TK đối ứng</th><th style="width:150px" class="num">@VoucherPageTexts.Amount</th><th style="width:200px">@VoucherPageTexts.Partner</th></tr></thead>
                     <tbody>
                         @foreach (var e in _preview.Entries)
