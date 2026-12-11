@@ -40,7 +40,7 @@
             <tbody>
                 <Virtualize @ref="_virtualize" TItem="TItem" ItemsProvider="ProvideAsync" ItemSize="36" OverscanCount="10" SpacerElement="tr">
                     <ItemContent>
-                        <tr class="@(IsSelected(context) ? "selected" : null)" @key="KeyOf(context)"
+                        <tr class="@RowClass(context)" @key="KeyOf(context)"
                             @onclick="() => SelectAsync(context)" @ondblclick="() => OnRowDoubleClick.InvokeAsync(context)">
                             @if (MultiSelect)
                             {
@@ -91,6 +91,9 @@
     private readonly List<SbGridColumn<TItem>> _columns = [];
     private readonly HashSet<object> _checked = [];
     private readonly List<TItem> _visible = [];
+
+    // Virtualize renders only a window of rows, so stripes follow each row's place in the data, not in the DOM.
+    private readonly HashSet<object> _alternate = [];
     private Virtualize<TItem>? _virtualize;
     private IReadOnlyList<TItem>? _shownItems;
     private string? _sortKey;
@@ -207,6 +210,19 @@
         }
 
         _visible.AddRange(page.Items);
+        var index = request.StartIndex;
+        foreach (var item in page.Items)
+        {
+            if (index++ % 2 == 1)
+            {
+                _alternate.Add(KeyOf(item));
+            }
+            else
+            {
+                _alternate.Remove(KeyOf(item));
+            }
+        }
+
         var changed = _totalCount != page.TotalCount || !_loadedOnce;
         _totalCount = page.TotalCount;
         _loadedOnce = true;
@@ -233,6 +249,17 @@
     private object KeyOf(TItem item) => ItemKey?.Invoke(item) ?? item!;
 
     private bool IsSelected(TItem item) => SelectedItem is not null && Equals(KeyOf(SelectedItem), KeyOf(item));
+
+    private string? RowClass(TItem item)
+    {
+        var alternate = _alternate.Contains(KeyOf(item));
+        if (IsSelected(item))
+        {
+            return alternate ? "selected sb-row-alt" : "selected";
+        }
+
+        return alternate ? "sb-row-alt" : null;
+    }
 
     private bool IsChecked(TItem item) => _checked.Contains(KeyOf(item));
 

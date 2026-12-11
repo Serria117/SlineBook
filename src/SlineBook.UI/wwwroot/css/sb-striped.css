@@ -4,3 +4,7 @@
 .sb-review-lines tbody tr:nth-child(even),
 .sb-review-vat tbody tr:nth-child(even),
 .sb-einvoice-view .sb-table tbody tr:nth-child(even) { background: #F3F5F7; }
+
+/* List grids mark every second row themselves (SbDataGrid). :where keeps hover and selection on top. */
+.sb-grid tbody tr:where(.sb-row-alt) td { background: #F3F5F7; }
+.sb-grid tbody tr:where(.sb-row-alt) td.sb-grid-sticky-right { background: #F3F5F7; }
