@@ -33,6 +33,7 @@ public static class BuiltInModules
         ["cash-payments"] = "cash",
         ["bank-credits"] = "bank",
         ["bank-debits"] = "bank",
+        ["bank-statements"] = "bank",
         ["general-vouchers"] = "general-ledger",
         ["vat-closing"] = "general-ledger",
         ["profit-closing"] = "general-ledger",
@@ -226,6 +227,12 @@ public static class BuiltInModules
             };
         }
 
+        yield return new ModuleDefinition("bank-statements", BankStatementPageTexts.Title, "bank", UiText.GroupBusiness, typeof(BankStatementsPage), Permissions.VoucherView,
+            ["sao kê", "sổ phụ", "nhập sao kê", "112", "ngân hàng"])
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+        };
         yield return new ModuleDefinition("purchase-invoices", VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice), "cart", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["chứng từ mua hàng", "hóa đơn mua", "mua hàng", "mua dịch vụ", "331", "133", "nhà cung cấp", "mh"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.PurchaseInvoice, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.PurchaseInvoice) })

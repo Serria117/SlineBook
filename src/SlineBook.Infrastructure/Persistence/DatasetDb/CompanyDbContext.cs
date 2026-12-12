@@ -82,6 +82,10 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<PostingRoleSetting> PostingRoleSettings => Set<PostingRoleSetting>();
 
+    public DbSet<BankStatement> BankStatements => Set<BankStatement>();
+
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
+
     public Task<CodeSequence?> LockCodeSequenceAsync(string entityType, CancellationToken cancellationToken = default) =>
         CodeSequences.FromSql($"select * from code_sequence where entity_type = {entityType} for update")
             .SingleOrDefaultAsync(cancellationToken);
@@ -499,6 +503,41 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.GlAccountId).OnDelete(DeleteBehavior.Restrict);
             // ADR-041: one bank account per leaf account.
             b.HasIndex(x => x.GlAccountId).IsUnique();
+        });
+
+        modelBuilder.Entity<BankStatement>(b =>
+        {
+            b.ToTable("bank_statement");
+            b.ConfigureAuditable();
+            b.Property(x => x.LayoutCode).HasMaxLength(BankStatement.LayoutMaxLength).IsRequired();
+            b.Property(x => x.FileName).HasMaxLength(BankStatement.FileNameMaxLength).IsRequired();
+            b.Property(x => x.OpeningBalance).HasPrecision(18, 2);
+            b.Property(x => x.ClosingBalance).HasPrecision(18, 2);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.BankAccountId, x.PeriodTo });
+        });
+
+        modelBuilder.Entity<BankStatementLine>(b =>
+        {
+            b.ToTable("bank_statement_line");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Reference).HasMaxLength(BankStatementLine.ReferenceMaxLength);
+            b.Property(x => x.CounterBank).HasMaxLength(BankStatementLine.CounterMaxLength);
+            b.Property(x => x.CounterAccount).HasMaxLength(BankStatementLine.CounterMaxLength);
+            b.Property(x => x.CounterName).HasMaxLength(BankStatementLine.CounterMaxLength);
+            b.Property(x => x.Description).HasMaxLength(BankStatementLine.DescriptionMaxLength).IsRequired();
+            b.Property(x => x.Fingerprint).HasMaxLength(BankStatementLine.FingerprintLength).IsRequired();
+            b.Property(x => x.SearchText).IsRequired();
+            b.Property(x => x.MoneyIn).HasPrecision(18, 2);
+            b.Property(x => x.MoneyOut).HasPrecision(18, 2);
+            b.Property(x => x.Fee).HasPrecision(18, 2);
+            b.Property(x => x.FeeVat).HasPrecision(18, 2);
+            b.Property(x => x.Balance).HasPrecision(18, 2);
+            b.HasOne<BankStatement>().WithMany().HasForeignKey(x => x.StatementId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.StatementId, x.Seq });
+            b.HasIndex(x => new { x.BankAccountId, x.Fingerprint }).IsUnique();
         });
 
         modelBuilder.Entity<PostingRoleSetting>(b =>

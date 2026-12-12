@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<AuditInterceptor>();
         services.AddSingleton<IEInvoiceReader, EInvoiceFileReader>();
+        services.AddSingleton<Application.Banking.Statements.IStatementSheetReader, Banking.StatementSheetReader>();
         services.AddSingleton<IPortalCaptchaSolver, GdtSvgCaptchaSolver>();
         services.AddSingleton<IPortalSessionFactory, PortalSessionFactory>();
 

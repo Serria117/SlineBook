@@ -1,0 +1,185 @@
+@* Maps the columns of a bank statement no layout fits, and saves the layout for next time (ADR-067). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Banking.Statements
+@using SlineBook.Application.Common
+@using SlineBook.UI.Pages
+@inject IQueryHandler<GetStatementSampleQuery, Result<StatementSample>> SampleHandler
+@inject ICommandHandler<SaveStatementLayoutCommand, Result<string>> SaveHandler
+@inject ToastService Toasts
+
+<SbDialog IsOpen="@(FileName is not null)" IsOpenChanged="CloseAsync" Title="@string.Format(BankStatementPageTexts.MapTitle, FileName)" Width="1000px" Dismissible="false">
+    <ChildContent>
+        @if (_sample is not null)
+        {
+            <div class="sb-muted sb-small">@BankStatementPageTexts.MapHint</div>
+            <div class="sb-form-grid sb-form-grid-2 sb-mt">
+                <SbFormField Label="@BankStatementPageTexts.HeaderRow">
+                    <select class="sb-input" value="@_header" @onchange="OnHeaderChanged">
+                        @for (var i = 0; i < _sample.Rows.Count; i++)
+                        {
+                            <option value="@i">@string.Format(BankStatementPageTexts.RowNumber, _sample.Rows[i].Number) · @Preview(_sample.Rows[i])</option>
+                        }
+                    </select>
+                </SbFormField>
+                <SbFormField Label="@BankStatementPageTexts.LayoutName" Required="true" Hint="@BankStatementPageTexts.LayoutNameHint">
+                    <input class="sb-input" @bind="_name" @bind:event="oninput" maxlength="@StatementLayoutStore.NameMaxLength" />
+                </SbFormField>
+            </div>
+            <div class="sb-form-grid sb-form-grid-3 sb-mt">
+                @foreach (var field in Enum.GetValues<StatementField>())
+                {
+                    <SbFormField Label="@BankStatementPageTexts.FieldName(field)">
+                        <select class="sb-input" value="@(_columns.TryGetValue(field, out var chosen) ? chosen.ToString(CultureInfo.InvariantCulture) : string.Empty)" @onchange="e => SetColumn(field, e.Value?.ToString())">
+                            <option value="">@BankStatementPageTexts.NotUsed</option>
+                            @foreach (var (column, title) in Titles())
+                            {
+                                <option value="@column">@title</option>
+                            }
+                        </select>
+                    </SbFormField>
+                }
+            </div>
+
+            <div class="sb-section-header sb-mt">@BankStatementPageTexts.Sample</div>
+            <div class="sb-table-wrap" style="max-height:220px">
+                <table class="sb-table">
+                    <tbody>
+                        @foreach (var row in _sample.Rows.Skip(_header).Take(8))
+                        {
+                            <tr>
+                                @foreach (var (column, _) in Titles())
+                                {
+                                    <td>@(row.Cells.TryGetValue(column, out var cell) ? cell.Text : string.Empty)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="CloseAsync">@UiText.Cancel</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_saving || _sample is null)" @onclick="SaveAsync">@BankStatementPageTexts.SaveLayout</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private StatementSample? _sample;
+    private byte[]? _loaded;
+    private Dictionary<StatementField, int> _columns = [];
+    private int _header;
+    private string _name = string.Empty;
+    private bool _saving;
+
+    /// <summary>Null keeps the dialog closed.</summary>
+    [Parameter]
+    public string? FileName { get; set; }
+
+    [Parameter]
+    public byte[]? Content { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (FileName is null || Content is null || ReferenceEquals(Content, _loaded))
+        {
+            return;
+        }
+
+        _loaded = Content;
+        _sample = null;
+        _name = string.Empty;
+        var result = await SampleHandler.HandleAsync(new GetStatementSampleQuery(Content));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            await CloseAsync();
+            return;
+        }
+
+        _sample = result.Value;
+        _header = _sample.HeaderRow;
+        Guess();
+    }
+
+    private IEnumerable<(int Column, string Title)> Titles() =>
+        _sample is null || _header >= _sample.Rows.Count
+            ? []
+            : _sample.Rows[_header].Cells.OrderBy(c => c.Key).Select(c => (c.Key, c.Value.Text.ReplaceLineEndings(" ")));
+
+    private static string Preview(SheetRow row)
+    {
+        var text = string.Join(" | ", row.Cells.OrderBy(c => c.Key).Select(c => c.Value.Text.ReplaceLineEndings(" ")));
+        return text.Length > 70 ? text[..70] + "…" : text;
+    }
+
+    private void OnHeaderChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var index))
+        {
+            _header = index;
+            Guess();
+        }
+    }
+
+    /// <summary>Starts from the titles the built-in layouts use; the user corrects the rest.</summary>
+    private void Guess()
+    {
+        var columns = new Dictionary<StatementField, int>();
+        foreach (var layout in BuiltInStatementLayouts.All)
+        {
+            foreach (var (field, wanted) in layout.Columns)
+            {
+                var match = Titles().FirstOrDefault(t => StatementParser.Fold(t.Title).Contains(wanted, StringComparison.Ordinal));
+                if (match.Column > 0)
+                {
+                    columns.TryAdd(field, match.Column);
+                }
+            }
+        }
+
+        _columns = columns;
+    }
+
+    private void SetColumn(StatementField field, string? value)
+    {
+        if (int.TryParse(value, out var column))
+        {
+            _columns[field] = column;
+        }
+        else
+        {
+            _columns.Remove(field);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var titles = Titles().ToDictionary(t => t.Column, t => t.Title);
+        var columns = _columns.Where(c => titles.ContainsKey(c.Value)).ToDictionary(c => c.Key, c => titles[c.Value]);
+        _saving = true;
+        var result = await SaveHandler.HandleAsync(new SaveStatementLayoutCommand(_name, columns));
+        _saving = false;
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            return;
+        }
+
+        Toasts.Show(BankStatementPageTexts.LayoutSaved, ToastKind.Success);
+        _loaded = null;
+        await OnSaved.InvokeAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        _loaded = null;
+        await OnClose.InvokeAsync();
+    }
+}

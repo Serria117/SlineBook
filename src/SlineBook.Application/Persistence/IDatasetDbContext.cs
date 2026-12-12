@@ -75,6 +75,10 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<PostingRoleSetting> PostingRoleSettings { get; }
 
+    DbSet<BankStatement> BankStatements { get; }
+
+    DbSet<BankStatementLine> BankStatementLines { get; }
+
     /// <summary>Transactions (code numbering, group default changes).</summary>
     Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
 

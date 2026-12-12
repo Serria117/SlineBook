@@ -1,0 +1,441 @@
+@* "Sao kê ngân hàng" (ADR-067): import statement files and look through their transactions. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Banking
+@using SlineBook.Application.Banking.Statements
+@using SlineBook.Application.Common
+@using SlineBook.Application.Security
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<ListStatementsQuery, Result<IReadOnlyList<StatementListItem>>> ListHandler
+@inject IQueryHandler<GetStatementLinesQuery, Result<IReadOnlyList<StatementLineDto>>> LinesHandler
+@inject IQueryHandler<PreviewStatementQuery, Result<StatementPreview>> PreviewHandler
+@inject ICommandHandler<ImportStatementCommand, Result<ImportedStatement>> ImportHandler
+@inject ICommandHandler<DeleteStatementCommand, Result> DeleteHandler
+@inject IQueryHandler<ListBankAccountsQuery, Result<IReadOnlyList<BankAccountDto>>> ListAccounts
+@inject IQueryHandler<ListStatementLayoutsQuery, Result<IReadOnlyList<StatementLayout>>> ListLayouts
+@inject ICommandHandler<DeleteStatementLayoutCommand, Result> DeleteLayoutHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<div class="sb-page sb-page-fit">
+    <div class="sb-page-header">
+        <div>
+            <h1>@BankStatementPageTexts.Title</h1>
+            <div class="sb-subtitle">@string.Format(BankStatementPageTexts.Count, SbFormat.Count(_statements.Count))</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@BankStatementPageTexts.Import" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
+            <SbToolbarButton Text="@BankStatementPageTexts.Delete" Disabled="@(!_canDelete || _selected is null)" OnClick="DeleteAsync" />
+            <SbToolbarButton Text="@BankStatementPageTexts.Layouts" Disabled="@(!_isAdmin)" OnClick="OpenLayoutsAsync" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_loading)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else if (_statements.Count == 0)
+    {
+        <SbEmptyState Title="@BankStatementPageTexts.Empty" Text="@BankStatementPageTexts.EmptyDetail" Icon="bank" />
+    }
+    else
+    {
+        <div class="sb-table-wrap" style="flex:0 0 auto;max-height:30%">
+            <table class="sb-table sb-select-table">
+                <thead>
+                    <tr>
+                        <th style="width:260px">@BankStatementPageTexts.Account</th>
+                        <th style="width:190px">@BankStatementPageTexts.Period</th>
+                        <th class="num" style="width:100px">@BankStatementPageTexts.Lines</th>
+                        <th class="num" style="width:140px">@BankStatementPageTexts.Opening</th>
+                        <th class="num" style="width:140px">@BankStatementPageTexts.Closing</th>
+                        <th>@BankStatementPageTexts.File</th>
+                        <th style="width:150px">@BankStatementPageTexts.ImportedAt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _statements)
+                    {
+                        <tr class="@(row.Id == _selected?.Id ? "selected" : null)" @onclick="() => SelectAsync(row)">
+                            <td><span class="sb-strong">@row.BankAccountCode</span> · @row.BankName @row.AccountNumber</td>
+                            <td>@SbFormat.Date(row.PeriodFrom) – @SbFormat.Date(row.PeriodTo)</td>
+                            <td class="num">@SbFormat.Count(row.LineCount)</td>
+                            <td class="num">@SbFormat.Money(row.OpeningBalance)</td>
+                            <td class="num">@SbFormat.Money(row.ClosingBalance)</td>
+                            <td title="@row.FileName">@row.FileName</td>
+                            <td title="@row.ImportedBy">@SbFormat.DateTime(row.ImportedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sb-filter-bar">
+            <input class="sb-input sb-search" placeholder="@BankStatementPageTexts.Search" value="@_search" @oninput="OnSearchAsync" />
+            <span class="sb-muted">@string.Format(BankStatementPageTexts.Totals, SbFormat.Count(_lines.Count), SbFormat.Money(_lines.Sum(l => l.MoneyIn)), SbFormat.Money(_lines.Sum(l => l.MoneyOut + l.Fee + l.FeeVat)))</span>
+        </div>
+
+        <div class="sb-table-wrap">
+            <table class="sb-table">
+                <thead>
+                    <tr>
+                        <th style="width:100px">@BankStatementPageTexts.Date</th>
+                        <th style="width:140px">@BankStatementPageTexts.Reference</th>
+                        <th class="num" style="width:120px">@BankStatementPageTexts.MoneyIn</th>
+                        <th class="num" style="width:120px">@BankStatementPageTexts.MoneyOut</th>
+                        <th class="num" style="width:90px">@BankStatementPageTexts.Charges</th>
+                        <th class="num" style="width:130px">@BankStatementPageTexts.Balance</th>
+                        <th style="width:220px">@BankStatementPageTexts.Partner</th>
+                        <th>@BankStatementPageTexts.Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in _lines)
+                    {
+                        <tr @key="line.Id">
+                            <td title="@line.TransactionTime?.ToString("HH:mm:ss")">@SbFormat.Date(line.PostingDate)</td>
+                            <td>@line.Reference</td>
+                            <td class="num">@Amount(line.MoneyIn)</td>
+                            <td class="num">@Amount(line.MoneyOut)</td>
+                            <td class="num">@Amount(line.Fee + line.FeeVat)</td>
+                            <td class="num">@SbFormat.Money(line.Balance)</td>
+                            <td title="@Counter(line)">@line.CounterName</td>
+                            <td title="@line.Description">@line.Description</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (_lines.Count == 0 && _search.Length > 0)
+            {
+                <div class="sb-muted">@BankStatementPageTexts.NoMatch</div>
+            }
+        </div>
+    }
+</div>
+
+<SbDialog IsOpen="@_importOpen" IsOpenChanged="CloseImportAsync" Title="@BankStatementPageTexts.ImportTitle" Width="760px" Dismissible="false">
+    <ChildContent>
+        @foreach (var file in _files)
+        {
+            <div class="sb-apply-box sb-mt" @key="file">
+                <div class="sb-strong">@file.File.Name</div>
+                @if (file.Done is not null)
+                {
+                    <div><span class="sb-badge sb-badge-success">@BankStatementPageTexts.Imported</span> @file.Done</div>
+                }
+                else if (file.Preview is not { } p)
+                {
+                    <div class="sb-muted">@BankStatementPageTexts.Reading</div>
+                }
+                else
+                {
+                    @if (p.LayoutName is not null)
+                    {
+                        <div>@BankStatementPageTexts.Layout: <span class="sb-strong">@p.LayoutName</span> · @BankStatementPageTexts.AccountNumber: @(p.AccountNumber ?? "—")</div>
+                        <div>@SbFormat.Date(p.PeriodFrom) – @SbFormat.Date(p.PeriodTo) · @string.Format(BankStatementPageTexts.FileCounts, SbFormat.Count(p.LineCount), SbFormat.Count(p.DuplicateCount))</div>
+                        <div>@string.Format(BankStatementPageTexts.FileTotals, SbFormat.Money(p.MoneyIn), SbFormat.Money(p.MoneyOut)) · @BankStatementPageTexts.Opening @SbFormat.Money(p.OpeningBalance) · @BankStatementPageTexts.Closing @SbFormat.Money(p.ClosingBalance)</div>
+                        @if (p.AccountNumber is null)
+                        {
+                            <SbFormField Label="@BankStatementPageTexts.ChooseAccount">
+                                <select class="sb-input" value="@file.BankAccountId" @onchange="e => ChooseAccountAsync(file, e.Value?.ToString())">
+                                    <option value="">—</option>
+                                    @foreach (var account in _accounts)
+                                    {
+                                        <option value="@account.Id">@account.Code · @account.BankCode @account.AccountNumber</option>
+                                    }
+                                </select>
+                            </SbFormField>
+                        }
+                    }
+                    @foreach (var warning in p.Warnings)
+                    {
+                        <div class="sb-muted">⚠ @warning</div>
+                    }
+                    @if (p.Error is not null)
+                    {
+                        <div><span class="sb-badge sb-badge-danger">@BankStatementPageTexts.Blocked</span> <span class="sb-field-error">@p.Error</span></div>
+                        @if (p.NeedsMapping)
+                        {
+                            <div class="sb-mt">
+                                <button type="button" class="sb-btn sb-btn-sm" disabled="@(!_isAdmin)" title="@(_isAdmin ? null : BankStatementPageTexts.AdminOnly)" @onclick="() => _mapping = file">@BankStatementPageTexts.MapColumns</button>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div><span class="sb-badge sb-badge-info">@BankStatementPageTexts.Ready</span></div>
+                    }
+                }
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" disabled="@_busy" @onclick="CloseImportAsync">@BankStatementPageTexts.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || Ready.Count == 0)" @onclick="ConfirmImportAsync">@string.Format(BankStatementPageTexts.DoImport, SbFormat.Count(Ready.Count))</button>
+    </Footer>
+</SbDialog>
+
+<StatementColumnMapDialog FileName="@_mapping?.File.Name" Content="@_mapping?.File.Content" OnClose="() => _mapping = null" OnSaved="LayoutSavedAsync" />
+
+<SbDialog @bind-IsOpen="_layoutsOpen" Title="@BankStatementPageTexts.Layouts" Width="480px">
+    <ChildContent>
+        @if (_layouts.Count == 0)
+        {
+            <div class="sb-muted">@BankStatementPageTexts.LayoutsEmpty</div>
+        }
+        else
+        {
+            <table class="sb-table">
+                <tbody>
+                    @foreach (var item in _layouts)
+                    {
+                        <tr>
+                            <td>@item.Name</td>
+                            <td class="num"><button type="button" class="sb-btn sb-btn-sm sb-btn-danger" @onclick="() => DeleteLayoutAsync(item)">@UiText.Delete</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="sb-btn" @onclick="() => _layoutsOpen = false">@BankStatementPageTexts.Close</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private sealed class ImportFile(PickedFile file)
+    {
+        public PickedFile File { get; } = file;
+
+        public StatementPreview? Preview { get; set; }
+
+        public Guid? BankAccountId { get; set; }
+
+        public string? Done { get; set; }
+    }
+
+    private IReadOnlyList<StatementListItem> _statements = [];
+    private IReadOnlyList<StatementLineDto> _lines = [];
+    private IReadOnlyList<BankAccountDto> _accounts = [];
+    private IReadOnlyList<StatementLayout> _layouts = [];
+    private List<ImportFile> _files = [];
+    private ImportFile? _mapping;
+    private StatementListItem? _selected;
+    private string _search = string.Empty;
+    private string? _error;
+    private bool _loading = true, _importOpen, _layoutsOpen, _busy, _canImport, _canDelete, _isAdmin;
+
+    private List<ImportFile> Ready => _files.Where(f => f.Done is null && f.Preview is { Error: null }).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canImport = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
+        _canDelete = Authorizer.Require(PermissionCodes.VoucherDelete) is null;
+        _isAdmin = Authorizer.RequireSystemAdmin() is null;
+        await LoadAsync();
+    }
+
+    private static string Amount(decimal value) => value == 0m ? string.Empty : SbFormat.Money(value);
+
+    private static string Counter(StatementLineDto line) =>
+        string.Join(" · ", new[] { line.CounterName, line.CounterAccount, line.CounterBank }.Where(v => !string.IsNullOrWhiteSpace(v)));
+
+    private async Task LoadAsync()
+    {
+        _loading = _statements.Count == 0;
+        var result = await ListHandler.HandleAsync(new ListStatementsQuery());
+        _loading = false;
+        if (result.IsFailure)
+        {
+            _error = result.Error!.Message;
+            return;
+        }
+
+        _error = null;
+        _statements = result.Value;
+        _selected = _statements.FirstOrDefault(s => s.Id == _selected?.Id) ?? _statements.FirstOrDefault();
+        await LoadLinesAsync();
+    }
+
+    private Task SelectAsync(StatementListItem row)
+    {
+        _selected = row;
+        return LoadLinesAsync();
+    }
+
+    private Task OnSearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        return LoadLinesAsync();
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        if (_selected is null)
+        {
+            _lines = [];
+            return;
+        }
+
+        var id = _selected.Id;
+        var search = _search;
+        var result = await LinesHandler.HandleAsync(new GetStatementLinesQuery(id, search));
+
+        // A slower answer to an earlier click or keystroke must not replace a newer one.
+        if (id != _selected?.Id || search != _search)
+        {
+            return;
+        }
+
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            return;
+        }
+
+        _lines = result.Value;
+        StateHasChanged();
+    }
+
+    private async Task ImportAsync()
+    {
+        var picked = await Shell.PickFilesAsync(BankStatementPageTexts.FileFilter);
+        if (picked.Count == 0)
+        {
+            return;
+        }
+
+        var accounts = await ListAccounts.HandleAsync(new ListBankAccountsQuery(IncludeInactive: false));
+        _accounts = accounts.IsSuccess ? accounts.Value : [];
+        _files = picked.Select(f => new ImportFile(f)).ToList();
+        _importOpen = true;
+        await PreviewAllAsync();
+    }
+
+    private async Task PreviewAllAsync()
+    {
+        _busy = true;
+        try
+        {
+            foreach (var file in _files.Where(f => f.Done is null).ToList())
+            {
+                await PreviewAsync(file);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PreviewAsync(ImportFile file)
+    {
+        file.Preview = null;
+        StateHasChanged();
+        var result = await PreviewHandler.HandleAsync(new PreviewStatementQuery(file.File.Name, file.File.Content, file.BankAccountId));
+        file.Preview = result.IsSuccess
+            ? result.Value
+            : new StatementPreview(file.File.Name, null, null, null, null, null, null, null, 0m, 0m, 0, 0, result.Error!.Message, [], false);
+        StateHasChanged();
+    }
+
+    private Task ChooseAccountAsync(ImportFile file, string? value)
+    {
+        file.BankAccountId = Guid.TryParse(value, out var id) ? id : null;
+        return PreviewAsync(file);
+    }
+
+    private async Task ConfirmImportAsync()
+    {
+        _busy = true;
+        var added = 0;
+        var duplicates = 0;
+        try
+        {
+            foreach (var file in Ready)
+            {
+                var result = await ImportHandler.HandleAsync(new ImportStatementCommand(file.File.Name, file.File.Content, file.BankAccountId));
+                if (result.IsFailure)
+                {
+                    file.Preview = file.Preview! with { Error = result.Error!.Message };
+                    continue;
+                }
+
+                added += result.Value.Added;
+                duplicates += result.Value.Duplicates;
+                file.Done = string.Format(BankStatementPageTexts.Result, SbFormat.Count(result.Value.Added), SbFormat.Count(result.Value.Duplicates));
+                _selected = null;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (added > 0)
+        {
+            Toasts.Show(string.Format(BankStatementPageTexts.Result, SbFormat.Count(added), SbFormat.Count(duplicates)), ToastKind.Success);
+        }
+
+        await LoadAsync();
+        if (_files.All(f => f.Done is not null))
+        {
+            await CloseImportAsync();
+        }
+    }
+
+    private Task CloseImportAsync()
+    {
+        _importOpen = false;
+        _files = [];
+        return Task.CompletedTask;
+    }
+
+    private async Task LayoutSavedAsync()
+    {
+        _mapping = null;
+        await PreviewAllAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_selected is not { } statement
+            || !await Shell.ConfirmAsync(string.Format(BankStatementPageTexts.ConfirmDelete,
+                $"{SbFormat.Date(statement.PeriodFrom)} – {SbFormat.Date(statement.PeriodTo)}", statement.AccountNumber, SbFormat.Count(statement.LineCount)),
+                BankStatementPageTexts.Delete))
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteStatementCommand(statement.Id));
+        Toasts.Show(result.IsSuccess ? BankStatementPageTexts.Deleted : result.Error!.Message, result.IsSuccess ? ToastKind.Success : ToastKind.Warning);
+        _selected = null;
+        await LoadAsync();
+    }
+
+    private async Task OpenLayoutsAsync()
+    {
+        var result = await ListLayouts.HandleAsync(new ListStatementLayoutsQuery());
+        _layouts = result.IsSuccess ? result.Value : [];
+        _layoutsOpen = true;
+    }
+
+    private async Task DeleteLayoutAsync(StatementLayout layout)
+    {
+        var result = await DeleteLayoutHandler.HandleAsync(new DeleteStatementLayoutCommand(layout.Code));
+        if (result.IsFailure)
+        {
+            Toasts.Show(result.Error!.Message, ToastKind.Warning);
+            return;
+        }
+
+        Toasts.Show(BankStatementPageTexts.LayoutDeleted, ToastKind.Success);
+        await OpenLayoutsAsync();
+    }
+}

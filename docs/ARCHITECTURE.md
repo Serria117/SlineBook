@@ -57,6 +57,8 @@ P1 có `schema_info` và `period_lock` (ngày khóa sổ, một dòng). P3 thêm
 
 Danh mục đối tượng thêm ở P4. Sau P5, bổ sung `catalog_item` (`CatalogType`, `Code`, `CodeNormalized`, `Name`, `Description`, `IsActive`, `SearchText`) cho các danh mục dùng chung chưa có bảng chuyên biệt.
 
+Nhập sao kê ngân hàng (ADR-067) thêm `bank_statement` (một file đã nhập: tài khoản ngân hàng, mẫu, kỳ, số dư đầu và cuối) và `bank_statement_line` (ngày, số bút toán, tiền vào, tiền ra, phí, VAT, số dư, đối tác, nội dung, `fingerprint` duy nhất theo tài khoản, `search_text`). Mẫu sao kê tự ghép lưu ở `system_setting` của `sline_master`.
+
 ### 3.3 Tạo bộ dữ liệu
 
 1. Kiểm tra quyền (quản trị hệ thống), dữ liệu nhập, alias chưa dùng, tài khoản PG có `CREATEDB`.

@@ -378,3 +378,13 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Quyền:** chỉ quản trị hệ thống được sửa, vì cấu hình áp cho mọi đơn vị.
 - **Áp dụng:** ô chọn tài khoản, kiểm tra khi lưu, danh mục mặt hàng và lập chứng từ từ hóa đơn điện tử đọc chung cấu hình. Chứng từ do ứng dụng tự sinh không kiểm. TK tiền giữ cố định; TK 511 (TT99) luôn dùng được cho bán hàng.
 - Chứng từ cũ dùng tài khoản ngoài danh sách vẫn ghi sổ được; khi sửa và lưu lại phải đổi tài khoản.
+
+## ADR-067 · Nhập sao kê ngân hàng, đợt S1 (2026-12-12)
+
+- **Chủ dự án duyệt:** làm đợt S1 (nhập và xem sao kê) theo bản phân tích; phí ngân hàng được gộp VAT vào chi phí (áp dụng từ đợt sinh chứng từ).
+- **Mẫu là dữ liệu:** mỗi mẫu khai báo tiêu đề cột và dấu hiệu nhận ngân hàng; tìm cột theo tiêu đề, không theo vị trí. Cài sẵn `vcb`, `mb`, `tcb`, làm từ file thật chủ dự án gửi. Chỉ nhận `.xlsx` (ClosedXML), chỉ VND.
+- **Mẫu tự ghép:** người dùng chọn dòng tiêu đề và cột; lưu ở `system_setting` của `sline_master`, khóa `statement_layout.<id>`, dùng chung mọi đơn vị, chỉ quản trị hệ thống sửa (như ADR-066). Mẫu tự ghép khớp đúng cả tiêu đề; điểm bằng nhau thì ưu tiên mẫu cài sẵn.
+- **Chốt kiểm tra:** số dư từng dòng và số dư đầu, cuối kỳ phải khớp, lệch thì không nhập. Thứ tự cũ, mới của file suy từ số dư.
+- **Đơn vị:** số tài khoản trên file phải có trong danh mục tài khoản ngân hàng của đơn vị đang mở. Mã số thuế khác chỉ cảnh báo.
+- **Chống trùng:** dấu vân tay gồm tài khoản, ngày giờ, các số tiền, số dư, số bút toán, nội dung đã bỏ khoảng trắng; chỉ mục duy nhất theo tài khoản. Giao dịch đã có thì bỏ qua.
+- **Dữ liệu:** `bank_statement`, `bank_statement_line` (tiền vào, ra, phí, VAT tách cột). Sao kê không sửa được, chỉ xóa rồi nhập lại. Chưa có khớp chứng từ; thuộc đợt S2 trở đi.
