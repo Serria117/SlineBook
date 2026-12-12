@@ -62,7 +62,7 @@ a { color: var(--sb-accent); }
 .sb-grid th.sortable { cursor: pointer; transition: background-color 0.12s ease; }
 .sb-grid th.sortable:hover { background: #F0F3F6; }
 .sb-grid th .sb-sort { margin-left: 4px; color: var(--sb-accent); }
-.sb-grid td { height: var(--sb-row-height); padding: 0 10px; border-bottom: 1px solid var(--sb-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 0.12s ease; }
+.sb-grid td { height: var(--sb-row-height); padding: 6px 10px; border-bottom: 1px solid var(--sb-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 0.12s ease; }
 .sb-grid tbody tr { cursor: default; }
 .sb-grid tbody tr:hover td { background: #F5F8FC; }
 .sb-grid tbody tr.selected td { background: var(--sb-accent-soft); }
