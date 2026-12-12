@@ -15,6 +15,8 @@
 @inject Authorizer Authorizer
 @inject IShellService Shell
 @inject ToastService Toasts
+@inject EInvoiceInbound Inbound
+@implements IDisposable
 
 <div class="sb-page sb-page-fit">
     <div class="sb-page-header">
@@ -24,6 +26,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.FetchPortal" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="() => _portalOpen = true" />
+            <SbToolbarButton Text="@ExtensionBridgeTexts.Button" OnClick="() => _bridgeOpen = true" />
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Success="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
             <SbSplitButton Text="@EInvoicePageTexts.Batch" MenuTitle="@EInvoicePageTexts.BatchMenu" Disabled="@(!_canImport || _busy || _rows.Count == 0)"
                            Items="BatchMenuItems" OnClick="() => OpenBatch(false)" OnItemSelected="key => OpenBatch(key == BatchSelectedKey)" />
@@ -242,6 +245,7 @@
 </SbDialog>
 
 <PortalFetchDialog @bind-IsOpen="_portalOpen" OnFetched="LoadAsync" />
+<ExtensionBridgeDialog @bind-IsOpen="_bridgeOpen" />
 
 @code {
     private IReadOnlyList<EInvoiceListItem> _rows = [];
@@ -268,6 +272,7 @@
     private bool _loading = true;
     private bool _busy;
     private bool _portalOpen;
+    private bool _bridgeOpen;
     private EInvoicePostedFilter _posted = EInvoicePostedFilter.All;
     private int _page = 1;
     private int _pageSize = 20;
@@ -385,6 +390,40 @@
         _canIgnore = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
         _canDelete = Authorizer.Require(PermissionCodes.VoucherDelete) is null;
         await LoadAsync();
+        Inbound.Arrived += OnArrived;
+        OpenArrived();
+    }
+
+    public void Dispose() => Inbound.Arrived -= OnArrived;
+
+    private void OnArrived(EInvoiceDirection direction)
+    {
+        if (direction == Direction)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadAsync();
+                OpenArrived();
+                StateHasChanged();
+            });
+        }
+    }
+
+    /// <summary>Opens the invoice the extension asked for, unless another one is already being worked on.</summary>
+    private void OpenArrived()
+    {
+        if (Inbound.Take(Direction) is not { } arrived || !_canImport)
+        {
+            return;
+        }
+
+        if (_reviewId is not null || _correctId is not null)
+        {
+            Toasts.Show(ExtensionBridgeTexts.OtherOpen);
+            return;
+        }
+
+        (_reviewId, _correctId) = arrived.Correct ? ((Guid?)null, (Guid?)arrived.Id) : (arrived.Id, null);
     }
 
     private async Task LoadAsync()

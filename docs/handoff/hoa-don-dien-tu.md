@@ -96,3 +96,9 @@ Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoice
 - Hóa đơn ngoại tệ, có phí, lệch tổng (đang nhập tay).
 - Hàng tặng chiết khấu 100%.
 - Đọc PDF (đã để giai đoạn sau).
+
+## Tiện ích Chrome gửi hóa đơn (ADR-065)
+
+- App: `Infrastructure/Extension/ExtensionBridge.cs` (listener), `Application/EInvoices/ReceiveEInvoice.cs`, `Desktop/Services/ExtensionBridgeHost.cs`, `UI/Shell/EInvoiceInbound.cs`, `UI/Components/ExtensionBridgeDialog.razor`.
+- Tiện ích: `D:\Personal\Project\Extension\InvoiceCapt` (ngoài repo, không có git), từ bản 1.8.0: `background.js` (`callSlineBook`), `content/invoice-ui.js` (`sendToSlineBook`), ô mã kết nối trong popup. Bản 1.7.3 cũ ở thư mục `InvoiceCapt-1.7.3-backup` bên cạnh.
+- Đã thử đường gửi bằng chương trình tạm trên dữ liệu tạm; chưa thử tiện ích thật trên cổng thuế trong Chrome.

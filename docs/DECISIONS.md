@@ -354,3 +354,10 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - Hóa đơn chỉ gắn với chứng từ khi **lưu**, trong cùng giao dịch (`SaveInvoiceCommand.EInvoiceIds`). Xóa hết dòng thuế của một hóa đơn thì hóa đơn đó không được gắn.
 - Hóa đơn lẫn hàng hóa, dịch vụ, TSCĐ không lấy được theo cách này (dùng Lập chứng từ để tách). Lưu theo cách này chưa ghi nhớ khớp mặt hàng, tài khoản.
 - Vì một chứng từ có thể mang nhiều hóa đơn: hóa đơn thay thế không được thay cả chứng từ đó, chỉ ghi chênh lệch so với phần của hóa đơn bị thay.
+
+## ADR-065 · Nhận hóa đơn từ tiện ích Chrome (2026-12-12)
+
+- **Bối cảnh:** khi duyệt hóa đơn trên hoadondientu bằng tiện ích InvoiceCapt, người dùng muốn gửi ngay hóa đơn đang xem vào phần mềm.
+- **Kết nối:** app tự mở `http://localhost:47821` (HttpListener, không cần quyền quản trị). Mặc định tắt; bật ở danh sách hóa đơn → **Tiện ích Chrome**. Mỗi yêu cầu phải có mã kết nối (tạo ngẫu nhiên, lưu `%LOCALAPPDATA%\SlineBook\extension.json`) và không được đến từ trang web (kiểm `Origin`). Không chọn native messaging (thêm chương trình trung gian, registry) và URL scheme (không chứa nổi dữ liệu).
+- **Nhận:** tiện ích gửi JSON chi tiết và XML/ZIP nếu có; app dùng đúng luồng nạp hóa đơn sẵn có (kiểm MST, phân mua/bán, chống trùng). Chỉ nhận vào dữ liệu đang mở, không tự chuyển đơn vị.
+- **Lập chứng từ:** nút "Gửi và lập chứng từ" mở màn hình xem trước (hoặc màn hình xử lý với hóa đơn thay thế/điều chỉnh) để người dùng duyệt; không tự lưu, không tự ghi sổ.

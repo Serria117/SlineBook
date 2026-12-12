@@ -136,6 +136,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>>, ImportEInvoicesHandler>();
         services.AddTransient<ICommandHandler<FetchPortalInvoicesCommand, Result<FetchPortalInvoicesResult>>, FetchPortalInvoicesHandler>();
         services.AddTransient<IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>, ListEInvoicesHandler>();
+        services.AddTransient<ICommandHandler<ReceiveEInvoiceCommand, Result<ReceivedEInvoice>>, ReceiveEInvoiceHandler>();
         services.AddTransient<IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>, GetEInvoiceHandler>();
         services.AddTransient<ICommandHandler<SetEInvoiceIgnoredCommand, Result>, SetEInvoiceIgnoredHandler>();
         services.AddTransient<ICommandHandler<DeleteEInvoiceCommand, Result>, DeleteEInvoiceHandler>();

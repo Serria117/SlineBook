@@ -198,6 +198,25 @@ public sealed class ShellService(
         SyncVisibility();
     });
 
+    /// <summary>Restores and activates the shell window after a request from outside the app.</summary>
+    public void BringToFront() => OnUi(() =>
+    {
+        if (_owner is null)
+        {
+            return;
+        }
+
+        if (_owner.WindowState == WindowState.Minimized)
+        {
+            _owner.WindowState = WindowState.Normal;
+        }
+
+        _owner.Activate();
+        // Windows may refuse to hand over the foreground; a moment on top still shows the window.
+        _owner.Topmost = true;
+        _owner.Topmost = false;
+    });
+
     public void OpenModule(string moduleId)
     {
         var module = modules.Find(moduleId);

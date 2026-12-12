@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SlineBook.Application.Abstractions;
 using SlineBook.Application.Auth;
 using SlineBook.Application.Connections;
 using SlineBook.Application.EInvoices;
@@ -26,6 +27,7 @@ public static class DependencyInjection
     public static IServiceCollection AddSlineBookInfrastructure(this IServiceCollection services)
     {
         services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+        services.AddSingleton<IExtensionBridge, Extension.ExtensionBridge>();
         services.AddSingleton<IConnectionProfileStore>(sp => new ConnectionProfileStore(sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<ILoginCredentialStore>(sp => new LoginCredentialStore(sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<IPortalCredentialStore>(sp => new PortalCredentialStore(sp.GetRequiredService<ISecretProtector>()));

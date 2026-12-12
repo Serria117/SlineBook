@@ -1,0 +1,32 @@
+@* Turns the connection for the Chrome extension on and shows the code the extension needs (ADR-065). *@
+@using SlineBook.Application.Abstractions
+@inject IExtensionBridge Bridge
+
+<SbDialog IsOpen="@IsOpen" IsOpenChanged="IsOpenChanged" Title="@ExtensionBridgeTexts.Title" Width="520px">
+    <label class="sb-check">
+        <input type="checkbox" checked="@Bridge.Enabled" @onchange="e => Bridge.SetEnabled(e.Value is true)" />
+        @ExtensionBridgeTexts.Enable
+    </label>
+    @if (Bridge.Error is not null)
+    {
+        <div class="sb-error">@ExtensionBridgeTexts.PortBusy</div>
+    }
+    else if (Bridge.Enabled)
+    {
+        <p>@ExtensionBridgeTexts.Listening</p>
+        <label class="sb-field">
+            <span>@ExtensionBridgeTexts.Code</span>
+            <input class="sb-input" readonly value="@Bridge.Code" onfocus="this.select()" />
+        </label>
+        <p>@ExtensionBridgeTexts.Steps</p>
+        <button type="button" class="sb-btn" @onclick="Bridge.NewCode">@ExtensionBridgeTexts.NewCode</button>
+    }
+</SbDialog>
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> IsOpenChanged { get; set; }
+}

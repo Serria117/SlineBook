@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using SlineBook.Application;
+using SlineBook.Application.Abstractions;
 using SlineBook.Desktop.Services;
 using SlineBook.Desktop.Shell;
 using SlineBook.Desktop.ViewModels;
@@ -60,6 +61,7 @@ public partial class App : System.Windows.Application
                 services.AddTransient<ShellViewModel>();
                 services.AddTransient<ShellWindow>();
                 services.AddSingleton<IDialogService, DialogService>();
+                services.AddSingleton<ExtensionBridgeHost>();
                 services.AddTransient<LoginViewModel>();
                 services.AddTransient<LoginWindow>();
                 services.AddTransient<ConnectionViewModel>();
@@ -74,6 +76,7 @@ public partial class App : System.Windows.Application
 
         await _host.StartAsync();
         Log.Information("SlineBook started");
+        _host.Services.GetRequiredService<IExtensionBridge>().Start(_host.Services.GetRequiredService<ExtensionBridgeHost>());
 
         var start = _host.Services.GetRequiredService<LoginWindow>();
         ShutdownWhenLastWindowCloses(start);
