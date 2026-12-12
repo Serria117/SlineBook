@@ -35,6 +35,18 @@ public interface IShellService
 
     void SetDirty(string key, bool isDirty);
 
+    /// <summary>
+    /// True while a long operation runs in a tab (a portal fetch, for example). The shell must not change the
+    /// company or the dataset while it is set: the tab would be torn down under the running work.
+    /// </summary>
+    bool IsBusy { get; }
+
+    /// <summary>True while that one tab runs a long operation, so it must not be closed.</summary>
+    bool IsTabBusy(string key);
+
+    /// <summary>Marks a long operation as running until the returned scope is disposed.</summary>
+    IDisposable BeginBusy(string? tabKey = null);
+
     void ShowToast(string message, ToastKind kind = ToastKind.Info);
 
     Task<bool> ConfirmAsync(string message, string? title = null);

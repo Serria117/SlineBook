@@ -10,6 +10,8 @@
 @inject IPortalCredentialStore Credentials
 @inject IDatasetContext Dataset
 @inject IJSRuntime JS
+@inject IShellService Shell
+@inject TabContext Tab
 
 @if (_open)
 {
@@ -379,6 +381,8 @@
 
     private async Task RunAsync(IReadOnlyList<PortalFetchFailure>? retry)
     {
+        // The shell must not switch company or dataset under a running fetch (it would close this tab).
+        using var busy = Shell.BeginBusy(Tab.Key);
         _error = null;
         if (retry is null)
         {

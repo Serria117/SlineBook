@@ -23,6 +23,10 @@ public sealed class ShellService(
     ICurrentSession currentSession,
     ILogger<ShellService> logger) : IShellService
 {
+    private readonly object _busyGate = new();
+    private readonly Dictionary<string, int> _busyTabs = new(StringComparer.Ordinal);
+    private int _busy;
+
     public static readonly string UserDataFolder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SlineBook", "webview");
 
@@ -234,6 +238,70 @@ public sealed class ShellService(
 
     public void SetDirty(string key, bool isDirty) => OnUi(() => Tabs.SetDirty(key, isDirty));
 
+    public bool IsBusy
+    {
+        get
+        {
+            lock (_busyGate)
+            {
+                return _busy > 0;
+            }
+        }
+    }
+
+    public bool IsTabBusy(string key)
+    {
+        lock (_busyGate)
+        {
+            return _busyTabs.TryGetValue(key, out var count) && count > 0;
+        }
+    }
+
+    public IDisposable BeginBusy(string? tabKey = null)
+    {
+        lock (_busyGate)
+        {
+            _busy++;
+            if (!string.IsNullOrEmpty(tabKey))
+            {
+                _busyTabs[tabKey] = _busyTabs.GetValueOrDefault(tabKey) + 1;
+            }
+        }
+
+        return new BusyScope(this, tabKey);
+    }
+
+    private sealed class BusyScope(ShellService owner, string? tabKey) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
+            lock (owner._busyGate)
+            {
+                owner._busy--;
+                if (string.IsNullOrEmpty(tabKey) || !owner._busyTabs.TryGetValue(tabKey, out var count))
+                {
+                    return;
+                }
+
+                if (count <= 1)
+                {
+                    owner._busyTabs.Remove(tabKey);
+                }
+                else
+                {
+                    owner._busyTabs[tabKey] = count - 1;
+                }
+            }
+        }
+    }
+
     public void ShowToast(string message, ToastKind kind = ToastKind.Info) =>
         OnUi(() => ToastRequested?.Invoke(this, (message, kind)));
 
@@ -291,6 +359,12 @@ public sealed class ShellService(
 
     private async Task<bool> CloseTabCoreAsync(string key, bool includePinned)
     {
+        if (IsTabBusy(key))
+        {
+            Confirm(UiText.BusyCannotCloseTab, UiText.BusyTitle);
+            return false;
+        }
+
         var closed = await Tabs.CloseAsync(
             key,
             tab => Task.FromResult(

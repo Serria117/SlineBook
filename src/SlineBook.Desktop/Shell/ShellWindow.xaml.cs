@@ -168,11 +168,28 @@ public partial class ShellWindow : Window
 
     private void OnSwitchDataset(object sender, RoutedEventArgs e) => SwitchDataset();
 
+    /// <summary>Changing the company or the dataset closes every tab, so it waits for long work to finish.</summary>
+    private bool RefuseWhileBusy()
+    {
+        if (!_shell.IsBusy)
+        {
+            return false;
+        }
+
+        MessageBox.Show(this, UiText.BusyCannotSwitchDataset, UiText.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
+    }
+
     private void OnChangeFiscalYear(object sender, RoutedEventArgs e) => ChangeFiscalYear();
 
     /// <summary>Closes all tabs and returns to the login window, still signed in, at the company/dataset step.</summary>
     private async void SwitchDataset()
     {
+        if (RefuseWhileBusy())
+        {
+            return;
+        }
+
         var current = _shell.Session;
         var hasUnsaved = _shell.Tabs.Tabs.Any(t => t.IsDirty);
         var message = hasUnsaved ? UiText.ConfirmSwitchDatasetUnsaved : UiText.ConfirmSwitchDataset;
@@ -198,6 +215,11 @@ public partial class ShellWindow : Window
 
     private async void ChangeFiscalYear()
     {
+        if (RefuseWhileBusy())
+        {
+            return;
+        }
+
         if (_shell.Session is not { } session)
         {
             return;
@@ -255,6 +277,13 @@ public partial class ShellWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_shell.IsBusy)
+        {
+            e.Cancel = true;
+            MessageBox.Show(this, UiText.BusyCannotCloseApp, UiText.BusyTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         if (_closeConfirmed || !_shell.Tabs.Tabs.Any(t => t.IsDirty))
         {
             return;

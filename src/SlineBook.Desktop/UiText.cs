@@ -84,6 +84,10 @@ public static class UiText
     public const string MenuUtilities = "Tiện ích";
     public const string MenuHelp = "Trợ giúp";
     public const string SwitchDataset = "Đổi dữ liệu làm việc…";
+    public const string BusyTitle = "Đang tải hóa đơn";
+    public const string BusyCannotCloseTab = "Tab này đang tải hóa đơn từ cổng thuế. Hãy hủy lượt tải hoặc đợi tải xong rồi đóng tab.";
+    public const string BusyCannotCloseApp = "Đang tải hóa đơn từ cổng thuế. Hãy hủy lượt tải hoặc đợi tải xong rồi thoát ứng dụng.";
+    public const string BusyCannotSwitchDataset = "Đang tải hóa đơn từ cổng thuế. Hãy hủy lượt tải hoặc đợi tải xong rồi mới đổi đơn vị / dữ liệu làm việc.";
     public const string ConfirmSwitchDataset = "Đổi dữ liệu làm việc? Các tab đang mở sẽ được đóng và bạn quay lại màn hình chọn đơn vị.";
     public const string ConfirmSwitchDatasetUnsaved = "Đổi dữ liệu làm việc? Các tab đang mở sẽ được đóng và bạn quay lại màn hình chọn đơn vị." + "\n\n" + "Một số tab còn thay đổi chưa lưu, những thay đổi này sẽ bị mất nếu bạn tiếp tục.";
     public const string ConfirmChangeFiscalYear = "Đổi sang năm tài chính {0}? Các tab đang mở sẽ được đóng.";
