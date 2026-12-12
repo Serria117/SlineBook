@@ -1,5 +1,6 @@
 @* Modal "Hàng hóa, vật tư, dịch vụ": add or edit one item of the goods catalog. Used by the catalog page and, as a quick create,
    by the item combobox of voucher lines. Saving returns the saved item; closing without saving changes nothing. *@
+@using SlineBook.Application.Accounts
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Catalogs
 @using SlineBook.Application.Common
@@ -8,6 +9,7 @@
 @using SlineBook.Domain.Vouchers
 @inject ICommandHandler<SaveItemCommand, Result<ItemDto>> SaveHandler
 @inject IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>> SuggestHandler
+@inject IQueryHandler<GetAccountRulesQuery, Result<AccountRules>> GetAccountRules
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListUnits
 @inject ShortcutService Shortcuts
@@ -80,6 +82,7 @@
                         Title="@ItemPageTexts.QuickCreateUnit" InitialName="@_unitDialogName" OnCreated="OnUnitCreated" />
 
 @code {
+    private AccountRules _accountRules = AccountRules.Default;
     private static readonly ItemKind[] AllKinds = [ItemKind.Goods, ItemKind.Material, ItemKind.Tool, ItemKind.FinishedProduct, ItemKind.Service];
 
     private OpeningOptions _options = new([], []);
@@ -148,6 +151,11 @@
         var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
         if (options.IsSuccess)
         {
+            if (await GetAccountRules.HandleAsync(new GetAccountRulesQuery()) is { IsSuccess: true } rules)
+            {
+                _accountRules = rules.Value;
+            }
+
             _options = options.Value;
         }
 
@@ -188,8 +196,8 @@
     {
         var trade = TradeKindOf(_kind);
         var postable = _options.Accounts.Select(a => a.Id).ToHashSet();
-        _purchaseOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && PurchaseDebitAccounts.IsAllowed(a.Number, trade, false));
-        _salesOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && SalesCreditAccounts.IsAllowed(a.Number, trade));
+        _purchaseOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && _accountRules.AllowsPurchase(a.Number, trade, false));
+        _salesOptions = SbComboOptions.FromAccounts(_options, a => postable.Contains(a.Id) && _accountRules.AllowsSale(a.Number, trade));
     }
 
     private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";

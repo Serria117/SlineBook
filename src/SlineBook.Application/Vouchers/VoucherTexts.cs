@@ -8,6 +8,16 @@ public static class VoucherTexts
     public const string InvoicePartnerRequired = "Hóa đơn phải chọn đối tượng (nhà cung cấp hoặc khách hàng).";
     public const string InvoiceTypeInvalid = "Chỉ lập chứng từ mua hàng hoặc hóa đơn bán.";
     public const string InvoiceNoLines = "Hóa đơn chưa có dòng hàng hóa, dịch vụ.";
+    public const string CounterAccountNotAllowed = "Dòng {0}: tài khoản {1} không dùng được cho {2}. Đổi tài khoản khác, hoặc thêm vào danh sách ở Tài khoản theo loại chứng từ.";
+
+    public static string MoneyVoucherName(Domain.Vouchers.VoucherType type) => type switch
+    {
+        Domain.Vouchers.VoucherType.CashReceipt => "phiếu thu",
+        Domain.Vouchers.VoucherType.CashPayment => "phiếu chi",
+        Domain.Vouchers.VoucherType.BankCredit => "báo có",
+        _ => "báo nợ",
+    };
+
     public const string InvoiceAccountNotAllowed = "Dòng {0}: tài khoản {1} không dùng được cho chứng từ {2}.";
     public const string InvoiceServicesFixedAsset = "Chứng từ mua dịch vụ không dùng cho tài sản cố định. Chọn loại mua hàng hóa hoặc bỏ dấu tick tài sản cố định.";
     public const string InvoiceDuplicateWarning = "Hóa đơn {0} đã có ở chứng từ {1} (tiền hàng {2:N0}). Nếu bạn đang tách một hóa đơn thành nhiều chứng từ thì bỏ qua cảnh báo này.";

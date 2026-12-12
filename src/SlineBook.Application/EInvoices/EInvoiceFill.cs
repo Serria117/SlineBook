@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
@@ -43,7 +44,8 @@ public sealed record EInvoiceFill(
 public sealed class FillFromEInvoicesHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
-    IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>> drafts)
+    IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>> drafts,
+    AccountRuleStore accountRules)
     : IQueryHandler<FillFromEInvoicesQuery, Result<EInvoiceFill>>
 {
     public async Task<Result<EInvoiceFill>> HandleAsync(FillFromEInvoicesQuery query, CancellationToken cancellationToken = default)
@@ -93,6 +95,7 @@ public sealed class FillFromEInvoicesHandler(
                     date, postingDate, string.Empty, [], [], [], 0));
         }
 
+        var rules = await accountRules.LoadAsync(cancellationToken);
         await using var db = dbFactory.Create();
         var accounts = await db.Accounts.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
         var items = await db.Items.AsNoTracking().ToDictionaryAsync(i => i.Id, cancellationToken);
@@ -176,8 +179,8 @@ public sealed class FillFromEInvoicesHandler(
             {
                 if (isSale)
                 {
-                    var goods = SalesCreditAccounts.IsAllowed(number, TradeKind.Goods);
-                    var services = SalesCreditAccounts.IsAllowed(number, TradeKind.Services);
+                    var goods = rules.AllowsSale(number, TradeKind.Goods);
+                    var services = rules.AllowsSale(number, TradeKind.Services);
                     if (item is not null || goods != services)
                     {
                         groups.Add(item is not null || goods ? 0 : 1);
@@ -185,8 +188,8 @@ public sealed class FillFromEInvoicesHandler(
                 }
                 else
                 {
-                    groups.Add(PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, true) ? 2
-                        : PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, false) ? 0 : 1);
+                    groups.Add(rules.AllowsPurchase(number, TradeKind.Goods, true) ? 2
+                        : rules.AllowsPurchase(number, TradeKind.Goods, false) ? 0 : 1);
                 }
             }
         }

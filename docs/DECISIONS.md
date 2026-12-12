@@ -369,3 +369,12 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Kết nối:** app tự mở `http://localhost:47821` (HttpListener, không cần quyền quản trị). Mặc định tắt; bật ở danh sách hóa đơn → **Tiện ích Chrome**. Mỗi yêu cầu phải có mã kết nối (tạo ngẫu nhiên, lưu `%LOCALAPPDATA%\SlineBook\extension.json`) và không được đến từ trang web (kiểm `Origin`). Không chọn native messaging (thêm chương trình trung gian, registry) và URL scheme (không chứa nổi dữ liệu).
 - **Nhận:** tiện ích gửi JSON chi tiết và XML/ZIP nếu có; app dùng đúng luồng nạp hóa đơn sẵn có (kiểm MST, phân mua/bán, chống trùng). Chỉ nhận vào dữ liệu đang mở, không tự chuyển đơn vị.
 - **Lập chứng từ:** nút "Gửi và lập chứng từ" mở màn hình xem trước (hoặc màn hình xử lý với hóa đơn thay thế/điều chỉnh) để người dùng duyệt; không tự lưu, không tự ghi sổ.
+
+## ADR-066 · Cấu hình tài khoản được dùng theo loại chứng từ (2026-12-12)
+
+- **Quyết định của chủ dự án:** phiếu thu, phiếu chi, báo có, báo nợ cũng giới hạn tài khoản đối ứng như mua, bán; thêm màn hình để tự thêm bớt; một cấu hình **dùng chung cho mọi đơn vị**.
+- **9 danh sách đầu số:** mua hàng hóa, tài sản cố định, dịch vụ; bán hàng hóa, dịch vụ; phiếu thu, phiếu chi, báo có, báo nợ. Mặc định nằm trong `AccountRules` (Domain). Phiếu thu chặn 511, phiếu chi chặn 15x và 21x (bán, mua trả tiền ngay thì lập chứng từ bán, mua để có thuế và kho).
+- **Lưu:** bảng `system_setting` của `sline_master`, khóa `account_rule.<loại>`, chỉ lưu danh sách đã sửa; khôi phục mặc định là xóa dòng. Không cần migration.
+- **Quyền:** chỉ quản trị hệ thống được sửa, vì cấu hình áp cho mọi đơn vị.
+- **Áp dụng:** ô chọn tài khoản, kiểm tra khi lưu, danh mục mặt hàng và lập chứng từ từ hóa đơn điện tử đọc chung cấu hình. Chứng từ do ứng dụng tự sinh không kiểm. TK tiền giữ cố định; TK 511 (TT99) luôn dùng được cho bán hàng.
+- Chứng từ cũ dùng tài khoản ngoài danh sách vẫn ghi sổ được; khi sửa và lưu lại phải đổi tài khoản.

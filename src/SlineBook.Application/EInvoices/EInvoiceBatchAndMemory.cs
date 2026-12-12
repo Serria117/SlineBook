@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
@@ -26,7 +27,8 @@ public sealed class BatchCreateEInvoiceVouchersHandler(
     Authorizer authorizer,
     ICurrentSession session,
     IClock clock,
-    PostingAccountResolver resolver) : ICommandHandler<BatchCreateEInvoiceVouchersCommand, Result<BatchEInvoiceResult>>
+    PostingAccountResolver resolver,
+    AccountRuleStore accountRules) : ICommandHandler<BatchCreateEInvoiceVouchersCommand, Result<BatchEInvoiceResult>>
 {
     public async Task<Result<BatchEInvoiceResult>> HandleAsync(BatchCreateEInvoiceVouchersCommand command, CancellationToken cancellationToken = default)
     {
@@ -35,8 +37,8 @@ public sealed class BatchCreateEInvoiceVouchersHandler(
             return forbidden;
         }
 
-        var drafts = new GetEInvoiceDraftHandler(dbFactory, authorizer, resolver, clock);
-        var create = new CreateEInvoiceVouchersHandler(dbFactory, authorizer, session, clock, resolver);
+        var drafts = new GetEInvoiceDraftHandler(dbFactory, authorizer, resolver, clock, accountRules);
+        var create = new CreateEInvoiceVouchersHandler(dbFactory, authorizer, session, clock, resolver, accountRules);
         var skipped = new List<SkippedEInvoice>();
         var invoices = 0;
         var vouchers = 0;

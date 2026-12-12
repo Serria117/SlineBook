@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
@@ -63,7 +64,8 @@ public sealed class SaveInvoiceHandler(
     Authorizer authorizer,
     ICurrentSession session,
     IClock clock,
-    PostingAccountResolver resolver) : ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>
+    PostingAccountResolver resolver,
+    AccountRuleStore accountRules) : ICommandHandler<SaveInvoiceCommand, Result<SavedVoucher>>
 {
     public async Task<Result<SavedVoucher>> HandleAsync(SaveInvoiceCommand command, CancellationToken cancellationToken = default)
     {
@@ -155,11 +157,12 @@ public sealed class SaveInvoiceHandler(
                 var lineAccountIds = command.Lines.Select(l => l.AccountId).Distinct().ToList();
                 var numbers = await db.Accounts.AsNoTracking().Where(a => lineAccountIds.Contains(a.Id))
                     .ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
+                var rules = await accountRules.LoadAsync(cancellationToken);
                 for (var i = 0; i < command.Lines.Count; i++)
                 {
                     if (numbers.TryGetValue(command.Lines[i].AccountId, out var number) && !(isPurchase
-                            ? PurchaseDebitAccounts.IsAllowed(number, purchaseKind, command.IsFixedAsset)
-                            : SalesCreditAccounts.IsAllowed(number, purchaseKind)))
+                            ? rules.AllowsPurchase(number, purchaseKind, command.IsFixedAsset)
+                            : rules.AllowsSale(number, purchaseKind)))
                     {
                         return new Error(
                             "invoice.account_not_allowed",

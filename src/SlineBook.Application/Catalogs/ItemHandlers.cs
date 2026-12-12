@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
@@ -111,7 +112,7 @@ public sealed record SaveItemCommand(
     bool IsActive = true,
     uint RowVersion = 0);
 
-public sealed class SaveItemHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer)
+public sealed class SaveItemHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer, AccountRuleStore accountRules)
     : ICommandHandler<SaveItemCommand, Result<ItemDto>>
 {
     public async Task<Result<ItemDto>> HandleAsync(SaveItemCommand command, CancellationToken cancellationToken = default)
@@ -129,7 +130,7 @@ public sealed class SaveItemHandler(IDatasetDbContextFactory dbFactory, Authoriz
             return new Error("item.code_taken", ItemTexts.CodeTaken);
         }
 
-        var accountCheck = await CheckAccountsAsync(db, command, cancellationToken);
+        var accountCheck = await CheckAccountsAsync(db, command, await accountRules.LoadAsync(cancellationToken), cancellationToken);
         if (accountCheck is not null)
         {
             return accountCheck;
@@ -179,13 +180,13 @@ public sealed class SaveItemHandler(IDatasetDbContextFactory dbFactory, Authoriz
     }
 
     /// <summary>Default accounts must be allowed on the vouchers the item is used on (same lists the voucher pickers use).</summary>
-    private static async Task<Error?> CheckAccountsAsync(IDatasetDbContext db, SaveItemCommand command, CancellationToken cancellationToken)
+    private static async Task<Error?> CheckAccountsAsync(IDatasetDbContext db, SaveItemCommand command, AccountRules rules, CancellationToken cancellationToken)
     {
         var kind = command.Kind == ItemKind.Service ? TradeKind.Services : TradeKind.Goods;
         if (command.PurchaseAccountId is { } purchaseId)
         {
             var number = await db.Accounts.AsNoTracking().Where(a => a.Id == purchaseId).Select(a => a.Number).SingleOrDefaultAsync(cancellationToken);
-            if (number is null || !PurchaseDebitAccounts.IsAllowed(number, kind, false))
+            if (number is null || !rules.AllowsPurchase(number, kind, false))
             {
                 return new Error("item.purchase_account_not_allowed", string.Format(System.Globalization.CultureInfo.CurrentCulture, ItemTexts.PurchaseAccountNotAllowed, number ?? "?"));
             }
@@ -194,7 +195,7 @@ public sealed class SaveItemHandler(IDatasetDbContextFactory dbFactory, Authoriz
         if (command.SalesAccountId is { } salesId)
         {
             var number = await db.Accounts.AsNoTracking().Where(a => a.Id == salesId).Select(a => a.Number).SingleOrDefaultAsync(cancellationToken);
-            if (number is null || !SalesCreditAccounts.IsAllowed(number, kind))
+            if (number is null || !rules.AllowsSale(number, kind))
             {
                 return new Error("item.sales_account_not_allowed", string.Format(System.Globalization.CultureInfo.CurrentCulture, ItemTexts.SalesAccountNotAllowed, number ?? "?"));
             }
@@ -240,7 +241,8 @@ public sealed record SuggestItemAccountsQuery(ItemKind Kind);
 
 public sealed record ItemAccountSuggestion(Guid? PurchaseAccountId, Guid? SalesAccountId);
 
-public sealed class SuggestItemAccountsHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock)
+public sealed class SuggestItemAccountsHandler(IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock,
+    AccountRuleStore accountRules)
     : IQueryHandler<SuggestItemAccountsQuery, Result<ItemAccountSuggestion>>
 {
     public async Task<Result<ItemAccountSuggestion>> HandleAsync(SuggestItemAccountsQuery query, CancellationToken cancellationToken = default)
@@ -268,8 +270,9 @@ public sealed class SuggestItemAccountsHandler(IDatasetDbContextFactory dbFactor
 
         await using var db = dbFactory.Create();
         var kind = query.Kind == ItemKind.Service ? TradeKind.Services : TradeKind.Goods;
-        var purchaseId = await TryResolveAsync(db, purchase, accountNumber => PurchaseDebitAccounts.IsAllowed(accountNumber, kind, false), cancellationToken);
-        var salesId = await TryResolveAsync(db, sales, accountNumber => SalesCreditAccounts.IsAllowed(accountNumber, kind), cancellationToken);
+        var rules = await accountRules.LoadAsync(cancellationToken);
+        var purchaseId = await TryResolveAsync(db, purchase, accountNumber => rules.AllowsPurchase(accountNumber, kind, false), cancellationToken);
+        var salesId = await TryResolveAsync(db, sales, accountNumber => rules.AllowsSale(accountNumber, kind), cancellationToken);
         return Result.Success(new ItemAccountSuggestion(purchaseId, salesId));
     }
 

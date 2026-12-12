@@ -56,6 +56,7 @@ public static class BuiltInModules
         ["debt-summary"] = "reports",
         ["opening-balances"] = "setup",
         ["options"] = "setup",
+        ["account-rules"] = "setup",
         ["ui-gallery"] = "setup",
     };
 
@@ -375,6 +376,12 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuUtilities,
             Keywords = ["tùy chọn", "thiết lập", "lĩnh vực", "giá xuất kho", "thuế gtgt", "khấu hao", "chính sách kế toán"],
+        };
+        yield return new ModuleDefinition("account-rules", AccountRulesPageTexts.Title, "sum", UiText.GroupReportsSystem, typeof(AccountRulesPage), Permissions.AccountView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuUtilities,
+            Keywords = ["tài khoản", "đối ứng", "phiếu thu", "phiếu chi", "báo có", "báo nợ", "mua hàng", "bán hàng"],
         };
         yield return Pending("system", UiText.System, "gear", UiText.GroupReportsSystem, UiText.MenuUtilities) with { Keywords = ["chế độ kế toán", "người dùng", "phân quyền"] };
 

@@ -1,6 +1,7 @@
 @* Receipt / payment forms for cash (PT, PC) and bank (BC, BN). One fund (cash account or bank account) and counter
    accounts on the lines. A receipt debits the fund, a payment credits it. Transfers between bank accounts and
    withdrawals/deposits are payments whose counter account is the other fund (7.2). *@
+@using SlineBook.Application.Accounts
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Banking
 @using SlineBook.Application.Common
@@ -11,6 +12,7 @@
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
 @inject IQueryHandler<GetVoucherQuery, Result<VoucherDto>> GetVoucher
 @inject IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>> PreviewHandler
+@inject IQueryHandler<GetAccountRulesQuery, Result<AccountRules>> GetAccountRules
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject IQueryHandler<ListBankAccountsQuery, Result<IReadOnlyList<BankAccountDto>>> ListBanks
 @inject ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>> SaveHandler
@@ -215,6 +217,7 @@
                     Role="_partnerDialogRole" InitialName="@_partnerDialogName" OnCreated="OnPartnerCreated" />
 
 @code {
+    private AccountRules _accountRules = AccountRules.Default;
     private OpeningOptions _options = new([], []);
     private IReadOnlyList<SbComboOption> _cashAccountOptions = [], _accountOptions = [], _partnerOptions = [];
     private IReadOnlyList<BankAccountDto> _banks = [];
@@ -314,9 +317,15 @@
             return;
         }
 
+        if (await GetAccountRules.HandleAsync(new GetAccountRulesQuery()) is { IsSuccess: true } rules)
+        {
+            _accountRules = rules.Value;
+        }
+
         _options = options.Value;
         _cashAccountOptions = SbComboOptions.FromAccounts(_options, a => a.Number.StartsWith("111", StringComparison.Ordinal));
-        _accountOptions = SbComboOptions.FromAccounts(_options);
+        var counterRule = AccountRules.ForMoneyVoucher(Type);
+        _accountOptions = SbComboOptions.FromAccounts(_options, a => counterRule is not { } kind || _accountRules.Allows(kind, a.Number));
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _banks = banks.Value;
         _id = VoucherId;

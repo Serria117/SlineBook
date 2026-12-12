@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Catalogs;
@@ -72,7 +73,8 @@ public sealed record EInvoiceDraft(
 public sealed record GetEInvoiceDraftQuery(Guid Id, Guid? PartnerId = null, bool AsReplacement = false);
 
 public sealed class GetEInvoiceDraftHandler(
-    IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock)
+    IDatasetDbContextFactory dbFactory, Authorizer authorizer, PostingAccountResolver resolver, IClock clock,
+    AccountRuleStore accountRules)
     : IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>>
 {
     private const double SuggestionThreshold = 0.5d;
@@ -142,7 +144,7 @@ public sealed class GetEInvoiceDraftHandler(
             .FirstOrDefault() ?? defaults?.AccountId;
 
         // The regime's account for the item's kind, for an item that has none of its own.
-        var suggest = new SuggestItemAccountsHandler(dbFactory, authorizer, resolver, clock);
+        var suggest = new SuggestItemAccountsHandler(dbFactory, authorizer, resolver, clock, accountRules);
         var kindAccounts = new Dictionary<ItemKind, Guid?>();
         async Task<Guid?> AccountOfAsync(Item item)
         {

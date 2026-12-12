@@ -1,4 +1,5 @@
 @* Review of an inbox invoice before draft purchase or sales vouchers are made from it (ADR-057, ADR-058). *@
+@using SlineBook.Application.Accounts
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Catalogs
 @using SlineBook.Application.Common
@@ -8,6 +9,7 @@
 @using SlineBook.Domain.EInvoices
 @using SlineBook.Domain.Vouchers
 @inject IQueryHandler<GetEInvoiceDraftQuery, Result<EInvoiceDraft>> GetDraft
+@inject IQueryHandler<GetAccountRulesQuery, Result<AccountRules>> GetAccountRules
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
 @inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListCatalog
@@ -265,6 +267,7 @@
 </SbDialog>
 
 @code {
+    private AccountRules _accountRules = AccountRules.Default;
     private enum LineMode
     {
         Account,
@@ -362,6 +365,11 @@
         }
 
         _options = options.Value;
+        if (await GetAccountRules.HandleAsync(new GetAccountRulesQuery()) is { IsSuccess: true } rules)
+        {
+            _accountRules = rules.Value;
+        }
+
         ChooseAccounts(false);
         _partnerOptions = SbComboOptions.FromPartners(options.Value.Partners);
         _partnerIds = options.Value.Partners.ToDictionary(p => $"{p.Code} – {p.Name}", p => p.Id);
@@ -382,10 +390,10 @@
 
         _saleChoices = sale;
         bool Allowed(OpeningAccountOption a) => sale
-            ? SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Goods) || SalesCreditAccounts.IsAllowed(a.Number, TradeKind.Services)
-            : PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
-                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
-                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false);
+            ? _accountRules.AllowsSale(a.Number, TradeKind.Goods) || _accountRules.AllowsSale(a.Number, TradeKind.Services)
+            : _accountRules.AllowsPurchase(a.Number, TradeKind.Goods, false)
+                || _accountRules.AllowsPurchase(a.Number, TradeKind.Goods, true)
+                || _accountRules.AllowsPurchase(a.Number, TradeKind.Services, false);
 
         var accounts = (_options.AllAccounts ?? _options.Accounts).Where(Allowed).ToList();
         _accountOptions = SbComboOptions.FromAccounts(_options, Allowed);

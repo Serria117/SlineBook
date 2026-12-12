@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
@@ -50,7 +51,8 @@ public sealed class CreateEInvoiceVouchersHandler(
     Authorizer authorizer,
     ICurrentSession session,
     IClock clock,
-    PostingAccountResolver resolver) : ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>
+    PostingAccountResolver resolver,
+    AccountRuleStore accountRules) : ICommandHandler<CreateEInvoiceVouchersCommand, Result<CreatedEInvoiceVouchers>>
 {
     private sealed record Row(int Group, Guid AccountId, decimal Amount, decimal DiscountAmount, string? VatRateText, string Description, Item? Item, string? UnitName, decimal? Quantity, decimal? UnitPrice);
 
@@ -100,7 +102,7 @@ public sealed class CreateEInvoiceVouchersHandler(
             }
 
             var posting = EInvoicePosting.Lines(invoice.Lines, invoice.Taxes, invoice.TotalBeforeTax);
-            var rows = await RowsAsync(db, command, invoice, posting, cancellationToken);
+            var rows = await RowsAsync(db, command, invoice, posting, await accountRules.LoadAsync(cancellationToken), cancellationToken);
             if (rows.IsFailure)
             {
                 return rows.Error!;
@@ -114,7 +116,7 @@ public sealed class CreateEInvoiceVouchersHandler(
                 invoice.Taxes,
                 invoice.TotalTax);
 
-            var save = new SaveInvoiceHandler(dbFactory, authorizer, session, clock, resolver);
+            var save = new SaveInvoiceHandler(dbFactory, authorizer, session, clock, resolver, accountRules);
             var numbers = new List<string>();
             foreach (var group in groups)
             {
@@ -233,7 +235,7 @@ public sealed class CreateEInvoiceVouchersHandler(
     /// </summary>
     private static async Task<Result<List<Row>>> RowsAsync(
         IDatasetDbContext db, CreateEInvoiceVouchersCommand command, EInvoice invoice,
-        IReadOnlyList<EInvoicePostingLine> posting, CancellationToken cancellationToken)
+        IReadOnlyList<EInvoicePostingLine> posting, AccountRules rules, CancellationToken cancellationToken)
     {
         var accounts = await db.Accounts.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
         var isSale = invoice.Direction == EInvoiceDirection.Sale;
@@ -257,17 +259,17 @@ public sealed class CreateEInvoiceVouchersHandler(
                 }
 
                 // 5111/5112 are goods, 5113 services; 511 and 5118 serve both, so the user says which.
-                var goods = SalesCreditAccounts.IsAllowed(number, TradeKind.Goods);
-                var services = SalesCreditAccounts.IsAllowed(number, TradeKind.Services);
+                var goods = rules.AllowsSale(number, TradeKind.Goods);
+                var services = rules.AllowsSale(number, TradeKind.Services);
                 return goods && !services ? 0 : services && !goods ? 1 : command.UnassignedIsService ? 1 : 0;
             }
 
-            if (PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, true))
+            if (rules.AllowsPurchase(number, TradeKind.Goods, true))
             {
                 return 2;
             }
 
-            return PurchaseDebitAccounts.IsAllowed(number, TradeKind.Goods, false) ? 0 : 1;
+            return rules.AllowsPurchase(number, TradeKind.Goods, false) ? 0 : 1;
         }
 
         if (command.Collapse is { } collapse)

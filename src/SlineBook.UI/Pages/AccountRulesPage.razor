@@ -1,0 +1,236 @@
+@* Allowed accounts per voucher type (ADR-066): nine prefix lists shared by every company, edited in a dialog. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Accounts
+@using SlineBook.Application.Common
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Security
+@using SlineBook.Domain.Vouchers
+@inject IQueryHandler<GetAccountRulesQuery, Result<AccountRules>> GetRules
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject ICommandHandler<SaveAccountRuleCommand, Result> SaveHandler
+@inject Authorizer Authorizer
+@inject ToastService Toasts
+
+<div class="sb-page sb-page-fit">
+    <div class="sb-page-header">
+        <div>
+            <h1>@AccountRulesPageTexts.Title</h1>
+            <div class="sb-subtitle">@AccountRulesPageTexts.Subtitle</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rules is null)
+    {
+        <div class="sb-muted">@UiText.Loading</div>
+    }
+    else
+    {
+        <SbDataGrid TItem="AccountRuleKind" Items="Kinds" ItemKey="k => k">
+            <Columns>
+                <SbGridColumn TItem="AccountRuleKind" Title="@AccountRulesPageTexts.VoucherType" Width="200px">
+                    <Template><span class="sb-strong">@AccountRulesPageTexts.Name(context)</span></Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountRuleKind" Title="@AccountRulesPageTexts.Side" Width="220px">
+                    <Template><span class="sb-muted">@AccountRulesPageTexts.SideName(context)</span></Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountRuleKind" Title="@AccountRulesPageTexts.Prefixes">
+                    <Template><span style="white-space: normal">@string.Join(", ", _rules.Prefixes(context))</span></Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountRuleKind" Title="@AccountRulesPageTexts.State" Width="120px">
+                    <Template>
+                        <span class="sb-badge @(_rules.IsCustomized(context) ? "sb-badge-warning" : "sb-badge-muted")">
+                            @(_rules.IsCustomized(context) ? AccountRulesPageTexts.IsCustom : AccountRulesPageTexts.IsDefault)
+                        </span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="AccountRuleKind" Title="" Width="90px">
+                    <Template>
+                        <button type="button" class="sb-btn sb-btn-sm" @onclick="() => Open(context)">@(_canManage ? UiText.Edit : UiText.View)</button>
+                    </Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    }
+</div>
+
+<SbDialog @bind-IsOpen="_dialogOpen" Title="@string.Format(AccountRulesPageTexts.EditTitle, AccountRulesPageTexts.Name(_kind).ToLowerInvariant())" Width="640px">
+    <ChildContent>
+        @if (_formError is not null)
+        {
+            <div class="sb-error">@_formError</div>
+        }
+
+        <div class="sb-chip-row" style="flex-wrap: wrap; row-gap: 6px">
+            @foreach (var prefix in _draft)
+            {
+                <span class="sb-chip">
+                    @prefix
+                    @if (_canManage)
+                    {
+                        <button type="button" title="@string.Format(AccountRulesPageTexts.Remove, prefix)" @onclick="() => _draft.Remove(prefix)">×</button>
+                    }
+                </span>
+            }
+        </div>
+
+        @if (_canManage)
+        {
+            <div style="display: flex; gap: 8px; align-items: flex-end; margin-top: 12px">
+                <SbFormField Label="@AccountRulesPageTexts.AddLabel">
+                    <input @bind="_newPrefix" @bind:event="oninput" maxlength="@AccountRules.PrefixMaxLength" inputmode="numeric"
+                           placeholder="@AccountRulesPageTexts.AddPlaceholder" @onkeydown="OnKeyDown" />
+                </SbFormField>
+                <button type="button" class="sb-btn" @onclick="() => AddPrefix()">@AccountRulesPageTexts.Add</button>
+            </div>
+        }
+
+        @if (_kind is AccountRuleKind.SalesGoods or AccountRuleKind.SalesServices)
+        {
+            <p class="sb-muted">@AccountRulesPageTexts.FixedRevenue</p>
+        }
+
+        @{ var matches = Matches(); }
+        @if (Unmatched() is { Count: > 0 } unmatched)
+        {
+            <p class="sb-muted">@string.Format(AccountRulesPageTexts.Unmatched, string.Join(", ", unmatched))</p>
+        }
+
+        <p class="sb-strong">@string.Format(AccountRulesPageTexts.Matches, SbFormat.Count(matches.Count))</p>
+        <div style="max-height: 240px; overflow: auto">
+            @foreach (var account in matches)
+            {
+                <div>@account.Number – @account.Name</div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (_canManage)
+        {
+            <button type="button" class="sb-btn" @onclick="RestoreDefault">@AccountRulesPageTexts.RestoreDefault</button>
+        }
+        <button type="button" class="sb-btn" @onclick="() => _dialogOpen = false">@(_canManage ? UiText.Cancel : UiText.Close)</button>
+        @if (_canManage)
+        {
+            <button type="button" class="sb-btn sb-btn-primary" disabled="@_saving" @onclick="SaveAsync">@UiText.Save</button>
+        }
+    </Footer>
+</SbDialog>
+
+@code {
+    private static readonly IReadOnlyList<AccountRuleKind> Kinds = Enum.GetValues<AccountRuleKind>();
+
+    private AccountRules? _rules;
+    private IReadOnlyList<OpeningAccountOption> _accounts = [];
+    private string? _error, _formError;
+    private bool _canManage, _dialogOpen, _saving;
+    private AccountRuleKind _kind = AccountRuleKind.PurchaseGoods;
+    private readonly List<string> _draft = [];
+    private string _newPrefix = string.Empty;
+
+    protected override Task OnInitializedAsync()
+    {
+        _canManage = Authorizer.RequireSystemAdmin() is null;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var rules = await GetRules.HandleAsync(new GetAccountRulesQuery());
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        _error = rules.IsFailure ? rules.Error!.Message : options.IsFailure ? options.Error!.Message : null;
+        if (_error is null)
+        {
+            _rules = rules.Value;
+            _accounts = options.Value.AllAccounts ?? options.Value.Accounts;
+        }
+    }
+
+    private void Open(AccountRuleKind kind)
+    {
+        _kind = kind;
+        _draft.Clear();
+        _draft.AddRange(_rules!.Prefixes(kind));
+        _newPrefix = string.Empty;
+        _formError = null;
+        _dialogOpen = true;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddPrefix();
+        }
+    }
+
+    private bool AddPrefix()
+    {
+        var prefix = _newPrefix.Trim();
+        _formError = null;
+        if (prefix.Length == 0)
+        {
+            return true;
+        }
+
+        if (!AccountRules.IsValidPrefix(prefix))
+        {
+            _formError = string.Format(AccountRuleTexts.PrefixInvalid, prefix);
+            return false;
+        }
+
+        if (!_draft.Contains(prefix))
+        {
+            _draft.Add(prefix);
+            _draft.Sort(StringComparer.Ordinal);
+        }
+
+        _newPrefix = string.Empty;
+        return true;
+    }
+
+    private void RestoreDefault()
+    {
+        _draft.Clear();
+        _draft.AddRange(AccountRules.DefaultPrefixes(_kind));
+        _newPrefix = string.Empty;
+        _formError = null;
+    }
+
+    private List<OpeningAccountOption> Matches()
+    {
+        var draft = new AccountRules(new Dictionary<AccountRuleKind, IReadOnlyList<string>> { [_kind] = _draft });
+        return _accounts.Where(a => draft.Allows(_kind, a.Number)).OrderBy(a => a.Number, StringComparer.Ordinal).ToList();
+    }
+
+    private List<string> Unmatched() =>
+        _draft.Where(p => !_accounts.Any(a => a.Number.StartsWith(p, StringComparison.Ordinal))).ToList();
+
+    private async Task SaveAsync()
+    {
+        // A prefix typed but not yet added is part of what the user sees, so it is saved too.
+        if (!AddPrefix())
+        {
+            return;
+        }
+
+        _saving = true;
+        var result = await SaveHandler.HandleAsync(new SaveAccountRuleCommand(_kind, _draft.ToList()));
+        _saving = false;
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return;
+        }
+
+        _dialogOpen = false;
+        Toasts.Show(AccountRulesPageTexts.Saved, ToastKind.Success);
+        await LoadAsync();
+    }
+}

@@ -1,4 +1,5 @@
 @* What an adjustment or replacement invoice does to the books, shown before any voucher is made (ADR-061). *@
+@using SlineBook.Application.Accounts
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Common
 @using SlineBook.Application.EInvoices
@@ -6,6 +7,7 @@
 @using SlineBook.Domain.EInvoices
 @using SlineBook.Domain.Vouchers
 @inject IQueryHandler<GetEInvoiceCorrectionQuery, Result<EInvoiceCorrection>> Get
+@inject IQueryHandler<GetAccountRulesQuery, Result<AccountRules>> GetAccountRules
 @inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
 @inject ICommandHandler<CreateEInvoiceCorrectionCommand, Result<CreatedEInvoiceVouchers>> Create
 @inject ToastService Toasts
@@ -181,6 +183,7 @@
 </SbDialog>
 
 @code {
+    private AccountRules _accountRules = AccountRules.Default;
     private sealed class Row
     {
         public bool IsDecrease { get; init; }
@@ -257,6 +260,11 @@
                 return;
             }
 
+            if (await GetAccountRules.HandleAsync(new GetAccountRulesQuery()) is { IsSuccess: true } rules)
+            {
+                _accountRules = rules.Value;
+            }
+
             _options = options.Value;
             await LoadAsync(id, null);
         }
@@ -305,9 +313,9 @@
     {
         bool Allowed(OpeningAccountOption a) => _saleSide
             ? a.Number.StartsWith("511", StringComparison.Ordinal) || a.Number.StartsWith("521", StringComparison.Ordinal)
-            : PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, false)
-                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Goods, true)
-                || PurchaseDebitAccounts.IsAllowed(a.Number, TradeKind.Services, false)
+            : _accountRules.AllowsPurchase(a.Number, TradeKind.Goods, false)
+                || _accountRules.AllowsPurchase(a.Number, TradeKind.Goods, true)
+                || _accountRules.AllowsPurchase(a.Number, TradeKind.Services, false)
                 || a.Number.StartsWith("632", StringComparison.Ordinal);
 
         var accounts = (_options!.AllAccounts ?? _options.Accounts).Where(Allowed).ToList();

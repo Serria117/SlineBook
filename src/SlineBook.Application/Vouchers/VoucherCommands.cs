@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
@@ -31,7 +32,8 @@ public sealed class SaveVoucherHandler(
     IDatasetDbContextFactory dbFactory,
     Authorizer authorizer,
     ICurrentSession session,
-    IClock clock) : ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>
+    IClock clock,
+    AccountRuleStore accountRules) : ICommandHandler<SaveVoucherCommand, Result<SavedVoucher>>
 {
     public async Task<Result<SavedVoucher>> HandleAsync(SaveVoucherCommand command, CancellationToken cancellationToken = default)
     {
@@ -44,6 +46,11 @@ public sealed class SaveVoucherHandler(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            if (await CheckCounterAccountsAsync(db, command, cancellationToken) is { } notAllowed)
+            {
+                return notAllowed;
+            }
+
             var staged = await StageAsync(db, command, session.User?.UserName, clock.Now, cancellationToken);
             if (staged.IsFailure)
             {
@@ -67,6 +74,35 @@ public sealed class SaveVoucherHandler(
         {
             return new Error("voucher.number_taken", VoucherTexts.NumberTaken);
         }
+    }
+
+    /// <summary>
+    /// A receipt or payment typed by the user may only post against the accounts its list allows (ADR-066). Vouchers
+    /// the application generates go through <see cref="StageAsync"/> and are not checked.
+    /// </summary>
+    private async Task<Error?> CheckCounterAccountsAsync(IDatasetDbContext db, SaveVoucherCommand command, CancellationToken cancellationToken)
+    {
+        if (AccountRules.ForMoneyVoucher(command.Type) is not { } kind)
+        {
+            return null;
+        }
+
+        var receipt = command.Type is VoucherType.CashReceipt or VoucherType.BankCredit;
+        var counters = command.Lines.Select(l => receipt ? l.CreditAccountId : l.DebitAccountId).ToList();
+        var numbers = await db.Accounts.AsNoTracking().Where(a => counters.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Number, cancellationToken);
+        var rules = await accountRules.LoadAsync(cancellationToken);
+        for (var i = 0; i < counters.Count; i++)
+        {
+            if (numbers.TryGetValue(counters[i], out var number) && !rules.Allows(kind, number))
+            {
+                return new Error(
+                    "voucher.account_not_allowed",
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture, VoucherTexts.CounterAccountNotAllowed, i + 1, number, VoucherTexts.MoneyVoucherName(command.Type)));
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

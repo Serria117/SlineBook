@@ -1,3 +1,4 @@
+using SlineBook.Application.Accounts;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
@@ -304,7 +305,8 @@ public sealed class CreateEInvoiceCorrectionHandler(
     Authorizer authorizer,
     ICurrentSession session,
     IClock clock,
-    PostingAccountResolver resolver) : ICommandHandler<CreateEInvoiceCorrectionCommand, Result<CreatedEInvoiceVouchers>>
+    PostingAccountResolver resolver,
+    AccountRuleStore accountRules) : ICommandHandler<CreateEInvoiceCorrectionCommand, Result<CreatedEInvoiceVouchers>>
 {
     public async Task<Result<CreatedEInvoiceVouchers>> HandleAsync(CreateEInvoiceCorrectionCommand command, CancellationToken cancellationToken = default)
     {
@@ -349,7 +351,7 @@ public sealed class CreateEInvoiceCorrectionHandler(
                     CultureInfo.InvariantCulture, correction.IsReplacement ? EInvoiceTexts.ReplacementDescription : EInvoiceTexts.AdjustmentDescription,
                     invoice.InvoiceNo, correction.RelatedInvoiceNo ?? original.Number);
                 var originalNumber = await db.Accounts.AsNoTracking().Where(a => a.Id == correction.OriginalAccountId).Select(a => a.Number).SingleAsync(cancellationToken);
-                var isFixedAsset = !isSale && PurchaseDebitAccounts.IsAllowed(originalNumber, TradeKind.Goods, true);
+                var isFixedAsset = !isSale && (await accountRules.LoadAsync(cancellationToken)).AllowsPurchase(originalNumber, TradeKind.Goods, true);
                 List<VatLineInput> VatOf(EInvoiceCorrectionPart part) => part.Vat
                     .Select(s => new VatLineInput(
                         direction, s.GoodsAmount, s.Percent, s.VatAmount, s.IsManual, isSale || command.IsDeductible,
@@ -383,7 +385,7 @@ public sealed class CreateEInvoiceCorrectionHandler(
 
                 if (correction.Increase.Lines.Count > 0)
                 {
-                    var save = new SaveInvoiceHandler(dbFactory, authorizer, session, clock, resolver);
+                    var save = new SaveInvoiceHandler(dbFactory, authorizer, session, clock, resolver, accountRules);
                     var saved = await save.SaveInTransactionAsync(
                         db,
                         new SaveInvoiceCommand(
