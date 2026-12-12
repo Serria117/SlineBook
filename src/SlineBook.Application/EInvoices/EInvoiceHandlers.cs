@@ -179,12 +179,14 @@ public sealed class ImportEInvoicesHandler(
                 continue;
             }
 
-            match.AddIssues(invoice.Issues & (EInvoiceIssues.Canceled | EInvoiceIssues.Replaced));
+            // The portal is the authority on status: canceled, replaced, adjusted, and what it replaces.
+            var statusChanged = match.SyncPortalStatus(invoice);
 
             if (Rank(invoice) <= Rank(match))
             {
                 // The row stays. A newer detail JSON still says what the invoice says today, so it is kept.
-                if (source.Kind == EInvoiceSourceKind.PortalJson && KeepFile(match, source) is not null)
+                var kept = source.Kind == EInvoiceSourceKind.PortalJson && KeepFile(match, source) is not null;
+                if (kept || statusChanged)
                 {
                     updated++;
                 }
@@ -539,6 +541,17 @@ public sealed class DeleteEInvoiceHandler(IDatasetDbContextFactory dbFactory, Au
         {
             return Result.Failure(new Error("einvoice.already_linked", EInvoiceTexts.AlreadyLinked));
         }
+
+        // The invoice was deleted on purpose, so its place in the retry queue goes with it (otherwise a later
+        // retry would quietly bring it back).
+        var pending = await db.PortalPendingInvoices
+            .Where(p => p.Direction == invoice.Direction
+                && p.SellerTaxCode == invoice.SellerTaxCode
+                && p.TemplateCode == invoice.TemplateCode
+                && p.Series == invoice.Series
+                && p.InvoiceNo == invoice.InvoiceNo)
+            .ToListAsync(cancellationToken);
+        db.PortalPendingInvoices.RemoveRange(pending);
 
         db.EInvoices.Remove(invoice);
         await db.SaveChangesAsync(cancellationToken);

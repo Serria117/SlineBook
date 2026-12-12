@@ -79,7 +79,8 @@ public sealed record EInvoiceContent(
     IReadOnlyList<EInvoiceTaxContent> Taxes,
     string? BuyerAddress = null,
     bool FromSpreadsheet = false,
-    EInvoiceIssues SourceIssues = EInvoiceIssues.None);
+    EInvoiceIssues SourceIssues = EInvoiceIssues.None,
+    int? PortalStatus = null);
 
 /// <summary>Reads the tax rate text of an invoice: "8%", "KCT", "KKKNT" (ADR-055).</summary>
 public static class VatRateText

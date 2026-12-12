@@ -11,6 +11,17 @@ public static class UiText
     public const string MenuReports = "Báo cáo";
     public const string MenuUtilities = "Tiện ích";
 
+    public const string EInvoiceAdmin = "Quản lý hóa đơn";
+    public const string EInvoiceRuns = "Lượt tải hóa đơn";
+    public const string EInvoiceRunsEmpty = "Chưa có lượt tải nào";
+    public const string EInvoiceRunsEmptyDetail = "Các lượt tải từ cổng thuế được ghi lại ở đây, kèm số lượng và lỗi.";
+    public const string EInvoicePending = "Hóa đơn chờ tải lại";
+    public const string EInvoicePendingEmpty = "Không có hóa đơn chờ";
+    public const string EInvoicePendingEmptyDetail = "Hóa đơn đã thấy trong danh sách nhưng tải chi tiết hoặc XML thất bại sẽ nằm ở đây để tải lại riêng.";
+    public const string PendingRetry = "Tải lại {0} hóa đơn";
+    public const string PendingRetryTitle = "Tải lại hóa đơn chờ";
+    public const string PendingRetryHint = "Chỉ tải chi tiết và XML của những hóa đơn này; không tra lại danh sách nên không tốn mã xác nhận cho từng trang.";
+
     public const string Dashboard = "Tổng quan";
     public const string ConfirmCloseUnsaved = "Có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?";
     public const string GroupExtensions = "Phân hệ mở rộng";

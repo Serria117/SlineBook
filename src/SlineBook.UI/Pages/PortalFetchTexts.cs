@@ -66,6 +66,7 @@ public static class PortalFetchTexts
     public const string NoXmlHint = "Hóa đơn không có XML gốc vẫn vào hộp thư với đầy đủ dòng hàng lấy từ chi tiết. Nếu cần bản gốc, xuất bảng kê Excel của SlineEtax cho kỳ này rồi dùng \"Nạp hóa đơn\".";
     public const string Saved = "Đã ghi lượt tải vào lịch sử.";
 
+    public const string PendingCount = "Có {0} hóa đơn chờ tải lại. Chỉ tải chi tiết và XML của những hóa đơn này, không tra lại danh sách.";
     public const string CaptchaTitle = "Nhập mã xác nhận";
     public const string CaptchaRejected = "Mã tự động bị cổng thuế từ chối 3 lần. Gõ các ký tự trong ảnh:";
     public const string CaptchaNotRecognised = "Không đọc được mã tự động 3 lần. Gõ các ký tự trong ảnh:";

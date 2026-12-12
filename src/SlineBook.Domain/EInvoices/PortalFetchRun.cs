@@ -25,14 +25,18 @@ public sealed class PortalFetchRun : Entity
     {
     }
 
-    public PortalFetchRun(DateOnly fromDate, DateOnly toDate, bool includePurchase, bool includeSold, DateTimeOffset startedAt)
+    public PortalFetchRun(DateOnly fromDate, DateOnly toDate, bool includePurchase, bool includeSold, DateTimeOffset startedAt, bool isRetry = false)
     {
+        IsRetry = isRetry;
         FromDate = fromDate;
         ToDate = toDate;
         IncludePurchase = includePurchase;
         IncludeSold = includeSold;
         StartedAt = startedAt;
     }
+
+    /// <summary>True when the run only took invoices left over from an earlier one, not a fresh list.</summary>
+    public bool IsRetry { get; private set; }
 
     public DateOnly FromDate { get; private set; }
 

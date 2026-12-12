@@ -515,14 +515,30 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("invoice_no");
 
+                    b.Property<bool>("IsCashRegister")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_cash_register");
+
                     b.Property<int>("Issues")
                         .HasColumnType("integer")
                         .HasColumnName("issues");
+
+                    b.Property<DateTimeOffset?>("OriginalXmlMissingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("original_xml_missing_at");
 
                     b.Property<string>("PaymentMethodText")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("payment_method_text");
+
+                    b.Property<int?>("PortalStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("portal_status");
+
+                    b.Property<DateOnly?>("RelatedInvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("related_invoice_date");
 
                     b.Property<string>("RelatedInvoiceNo")
                         .HasMaxLength(30)
@@ -1011,6 +1027,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("include_sold");
 
+                    b.Property<bool>("IsRetry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_retry");
+
                     b.Property<string>("Outcome")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -1040,6 +1060,88 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasDatabaseName("ix_portal_fetch_run_started_at");
 
                     b.ToTable("portal_fetch_run", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.PortalPendingInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<DateTimeOffset>("FirstFailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_failed_at");
+
+                    b.Property<string>("InvoiceNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("invoice_no");
+
+                    b.Property<bool>("IsCashRegister")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_cash_register");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("LastFailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_failed_at");
+
+                    b.Property<int?>("LastStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_status");
+
+                    b.Property<bool>("NeedsDetail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_detail");
+
+                    b.Property<bool>("NeedsXml")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_xml");
+
+                    b.Property<string>("SellerTaxCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("seller_tax_code");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("series");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("template_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_portal_pending_invoice");
+
+                    b.HasIndex("LastFailedAt")
+                        .HasDatabaseName("ix_portal_pending_invoice_last_failed_at");
+
+                    b.HasIndex("Direction", "IsCashRegister", "SellerTaxCode", "TemplateCode", "Series", "InvoiceNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_portal_pending_invoice_key");
+
+                    b.ToTable("portal_pending_invoice", (string)null);
                 });
 
             modelBuilder.Entity("SlineBook.Domain.Inventory.OpeningStock", b =>

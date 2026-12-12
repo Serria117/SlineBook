@@ -135,6 +135,8 @@ public static class DependencyInjection
         // Generic catalogs.
         services.AddTransient<ICommandHandler<ImportEInvoicesCommand, Result<ImportEInvoicesResult>>, ImportEInvoicesHandler>();
         services.AddTransient<ICommandHandler<FetchPortalInvoicesCommand, Result<FetchPortalInvoicesResult>>, FetchPortalInvoicesHandler>();
+        services.AddTransient<IQueryHandler<ListPortalFetchRunsQuery, Result<IReadOnlyList<PortalFetchRunDto>>>, ListPortalFetchRunsHandler>();
+        services.AddTransient<IQueryHandler<ListPortalPendingInvoicesQuery, Result<IReadOnlyList<PortalPendingInvoiceDto>>>, ListPortalPendingInvoicesHandler>();
         services.AddTransient<IQueryHandler<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>, ListEInvoicesHandler>();
         services.AddTransient<ICommandHandler<ReceiveEInvoiceCommand, Result<ReceivedEInvoice>>, ReceiveEInvoiceHandler>();
         services.AddTransient<IQueryHandler<GetEInvoiceQuery, Result<EInvoiceDto>>, GetEInvoiceHandler>();

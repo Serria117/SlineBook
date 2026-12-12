@@ -95,7 +95,8 @@ internal static class EInvoiceSamples
     /// uses: <c>shdon</c> is a number, the tax rate is printed per line, and the invoice date is local midnight
     /// written as 17:00Z of the day before.
     /// </summary>
-    public static EInvoiceSourceFile PortalJson(Invoice invoice, string? issued = null)
+    public static EInvoiceSourceFile PortalJson(
+        Invoice invoice, string? issued = null, int status = 1, string? originalSeries = null, string? originalNo = null)
     {
         var groups = invoice.Lines.Where(l => l.Nature != 4)
             .GroupBy(l => l.Rate)
@@ -128,8 +129,12 @@ internal static class EInvoiceSamples
             tgtthue = tax,
             tgtphi = (decimal?)null,
             tgtttbso = goods + tax,
-            tthai = 1,
-            tthdclquan = invoice.Relation is not null,
+            tthai = status,
+            tthdclquan = invoice.Relation is not null || originalNo is not null,
+            khmshdgoc = originalNo is null ? (int?)null : 1,
+            khhdgoc = originalSeries,
+            shdgoc = originalNo,
+            tdlhdgoc = originalNo is null ? null : issued,
             hdhhdvu = invoice.Lines.Select((l, i) => new
             {
                 stt = i + 1,

@@ -73,7 +73,7 @@ public class ModuleRegistryTests
 
         sidebar.ShouldBe(
         [
-            "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "inventory",
+            "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "einvoice-admin", "inventory",
             "tools", "fixed-assets", "payroll", "tax", "costing", "reports", "catalogs", "setup",
         ]);
         Registry().Find("setup")!.PinToBottom.ShouldBeTrue();
@@ -88,6 +88,8 @@ public class ModuleRegistryTests
         registry.Find("settlement")!.ParentId.ShouldBe("general-ledger");
         registry.Find("account-ledger")!.ParentId.ShouldBe("reports");
         registry.Find("opening-balances")!.ParentId.ShouldBe("setup");
+        registry.Find("einvoice-runs")!.ParentId.ShouldBe("einvoice-admin");
+        registry.Find("einvoice-pending")!.ParentId.ShouldBe("einvoice-admin");
         registry.All.Where(m => m.ParentId is not null).ShouldAllBe(m => !m.ShowInSidebar && registry.Find(m.ParentId!) != null);
         registry.Search("phieu thu", null).Select(m => m.Id).ShouldContain("cash-receipts");
     }

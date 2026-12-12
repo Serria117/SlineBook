@@ -339,6 +339,14 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Lịch sử tải:** mỗi lượt tải ghi một dòng `portal_fetch_run` (kỳ, chiều, thời điểm, kết quả, số lượng, lỗi) để tra cứu về sau.
 - **Hai pha:** tra xong toàn bộ danh sách trước (biết tổng số hóa đơn), rồi mới tải chi tiết/XML từng hóa đơn, nhờ vậy màn hình hiện được "đã tải / tổng" và phần trăm. Hóa đơn được nhập theo lô 200 nên hủy giữa chừng vẫn giữ phần đã nhập.
 - **Thử lại:** khi có hóa đơn lỗi, nút thử lại chỉ tải lại đúng những hóa đơn đó (đăng nhập lại một lần), không tra lại danh sách.
+- **Hàng đợi hóa đơn chờ:** hóa đơn danh sách trả về nhưng tải chi tiết/XML thất bại (429, 500, mất mạng, hết phiên) được ghi vào `portal_pending_invoice` (một dòng mỗi hóa đơn, `needs_detail`/`needs_xml`, số lần, lỗi cuối). Tải lại thành công thì dòng tự xóa; "cổng không có XML" không vào hàng đợi. Xóa hóa đơn khỏi hộp thư thì xóa luôn dòng chờ (tránh hóa đơn đã xóa "sống lại").
+- **Trạng thái và quan hệ từ `tthai`:** 1 mới, 2 thay thế, 3 điều chỉnh, 4 bị thay thế, 5 bị điều chỉnh, 6 hủy
+  (quy tắc của SlineEtax, đã đối chiếu cổng). Với 2/3, dựng quan hệ từ `khmshdgoc`/`khhdgoc`/`shdgoc`/`tdlhdgoc`;
+  4 → `Replaced`, 6 → `Canceled` (không lập được chứng từ); 5 chỉ lưu trạng thái. Nhập lại cùng hạng nguồn thì chỉ
+  đồng bộ trạng thái/quan hệ, **không** đụng số tiền, dòng hàng hay đối tượng.
+- **Loại hóa đơn máy tính tiền** suy từ ký hiệu (ký tự thứ 4 = `M`, quy ước của cổng) và lưu lại; không đưa vào khóa
+  chống trùng (khóa vẫn là chiều + MST người bán + mẫu + ký hiệu + số; MST đơn vị ngầm định theo bộ dữ liệu).
+- **Menu "Quản lý hóa đơn":** một mục trên sidebar mở workspace với hai tab — "Lượt tải hóa đơn" (kỳ, thời điểm, kết quả, số lượng, lỗi) và "Hóa đơn chờ tải lại" (tải lại riêng, không tra danh sách).
 - **Hệ quả:** cần migration cho `EInvoiceFile.Kind`/`EInvoice.SourceKind`, bảng `portal_fetch_run` và một hộp thoại tải trong hộp thư. Phân tích và kế hoạch: `docs/handoff/tai-hoa-don-tu-cong-thue.md`.
 
 ## ADR-063 · Phân bổ thuế GTGT đầu vào không được khấu trừ (2026-12-11)

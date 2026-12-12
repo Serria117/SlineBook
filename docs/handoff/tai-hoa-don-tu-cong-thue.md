@@ -487,6 +487,8 @@ Backfill chạy trong chính migration (một câu `update ... where exists (...
     **Tải từ cổng thuế** (xanh chính) đứng trước **Nạp hóa đơn** (xanh lá); badge nguồn nhỏ trong ô số hóa đơn
     (`XML` / `JSON` / `Bảng kê`); combobox nhóm 5/6/máy tính tiền; tiến trình, hủy, fallback gõ captcha, bảng kết quả
     có cảnh báo và nút sao chép.
+  - Sau bước 7: hàng đợi `portal_pending_invoice` + menu **Quản lý hóa đơn** (tab "Lượt tải hóa đơn", "Hóa đơn chờ tải lại"),
+    migration `AddPortalPendingInvoices`; xóa hóa đơn thì xóa luôn dòng chờ.
 - **Còn lại**
   - Bước 8: phần tài liệu còn lại (`ARCHITECTURE.md`, README) và chạy thử giao diện trên máy chủ dự án.
   - Bước 8: tài liệu còn lại (`ARCHITECTURE.md`, README).
@@ -523,6 +525,8 @@ Backfill chạy trong chính migration (một câu `update ... where exists (...
   HTTP 400 "Truy vấn không hợp lệ".
 - **Giới hạn khoảng ngày** do cổng báo trong nội dung lỗi (ví dụ "không được lớn hơn 10 ngày"); phải đọc ra rồi
   chia nhỏ khoảng, không đoán trước con số.
+- **Trạng thái `tthai`**: 1 mới, 2 thay thế, 3 điều chỉnh, 4 bị thay thế, 5 bị điều chỉnh, 6 hủy. Với 2/3, hóa đơn
+  gốc nằm ở `khmshdgoc`/`khhdgoc`/`shdgoc`/`tdlhdgoc` (nguồn: quy tắc của SlineEtax).
 - **Đăng nhập**: captcha sai → HTTP `999`; sai mật khẩu → `bad_pw`/`BadCredentials`; khóa → `locked`/`AccountLocked`.
   Chỉ `999` mới được thử lại captcha.
 - **XML gốc lấy TỪNG hóa đơn bằng GET** `/api/{phân hệ}/invoices/export-xml?nbmst&khhdon&shdon&khmshdon`.

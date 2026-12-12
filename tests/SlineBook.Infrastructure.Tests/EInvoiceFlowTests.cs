@@ -190,6 +190,25 @@ public sealed class EInvoiceFlowTests
     }
 
     [Fact]
+    public async Task A_later_fetch_that_reports_the_invoice_canceled_stops_it_being_postable_without_touching_its_figures()
+    {
+        await using var books = await OpenAsync();
+        var invoice = books.PurchaseInvoice("1", new Line(Consulting, 1_000_000m));
+        await books.ImportAsync(EInvoiceSamples.PortalJson(invoice));
+
+        var canceled = JsonNode.Parse(EInvoiceSamples.PortalJson(invoice).Content)!;
+        canceled["tthai"] = 6;
+        var again = await books.ImportAsync(new EInvoiceSourceFile("portal.json", Encoding.UTF8.GetBytes(canceled.ToJsonString())));
+
+        again.Added.ShouldBe(0);
+        again.Updated.ShouldBe(1);
+
+        var row = (await books.RunAsync<ListEInvoicesQuery, Result<IReadOnlyList<EInvoiceListItem>>>(new())).Value.ShouldHaveSingleItem();
+        row.Issues.HasFlag(EInvoiceIssues.Canceled).ShouldBeTrue();
+        row.TotalAmount.ShouldBe(1_080_000m);
+    }
+
+    [Fact]
     public async Task The_original_xml_upgrades_an_invoice_taken_in_from_the_portal_json()
     {
         await using var books = await OpenAsync();

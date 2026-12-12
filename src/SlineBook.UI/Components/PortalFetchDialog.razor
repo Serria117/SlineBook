@@ -7,6 +7,7 @@
 @using SlineBook.Application.Datasets
 @using SlineBook.Application.Portal
 @inject ICommandHandler<FetchPortalInvoicesCommand, Result<FetchPortalInvoicesResult>> FetchHandler
+@inject IQueryHandler<ListPortalPendingInvoicesQuery, Result<IReadOnlyList<PortalPendingInvoiceDto>>> PendingHandler
 @inject IPortalCredentialStore Credentials
 @inject IDatasetContext Dataset
 @inject IJSRuntime JS
@@ -126,6 +127,31 @@
                     <span>@PortalFetchTexts.Failed <b>@SbFormat.Count(_failed)</b></span>
                 </div>
             }
+            else if (PendingOnly)
+            {
+                @if (_error is not null)
+                {
+                    <div class="sb-error">@_error</div>
+                }
+
+                <div class="sb-portal-fetch">
+                    <div class="sb-info-box">@string.Format(PortalFetchTexts.PendingCount, SbFormat.Count(_pending.Count))</div>
+
+                    <div class="sb-form-grid sb-form-grid-2">
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.Account</label>
+                            <input value="@_username" @oninput="e => _username = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                        <div class="sb-field">
+                            <label class="sb-field-label">@PortalFetchTexts.Password</label>
+                            <input type="password" value="@_password" @oninput="e => _password = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                    </div>
+
+                    <label class="sb-check"><input type="checkbox" checked="@_remember" @onchange="e => _remember = (bool)e.Value!" /> @PortalFetchTexts.Remember</label>
+                    <div class="sb-warning-box">@PortalFetchTexts.RateNote</div>
+                </div>
+            }
             else
             {
                 @if (_error is not null)
@@ -213,7 +239,7 @@
             else
             {
                 <button type="button" class="sb-btn" @onclick="CloseAsync">@PortalFetchTexts.Cancel</button>
-                <button type="button" class="sb-btn sb-btn-primary" disabled="@(!CanStart)" @onclick="() => RunAsync(null)">@PortalFetchTexts.Start</button>
+                <button type="button" class="sb-btn sb-btn-primary" disabled="@(!CanStart)" @onclick="StartAsync">@(PendingOnly ? string.Format(UiText.PendingRetry, SbFormat.Count(_pending.Count)) : PortalFetchTexts.Start)</button>
             }
         </Footer>
     </SbDialog>
@@ -261,6 +287,7 @@
     private PortalListGroups _groups = PortalListGroups.All;
     private string _username = string.Empty;
     private string _password = string.Empty;
+    private IReadOnlyList<PortalPendingInvoiceDto> _pending = [];
     private string? _error;
     private PortalFetchProgress? _progress;
     private FetchPortalInvoicesResult? _result;
@@ -288,6 +315,9 @@
 
     [Parameter] public EventCallback OnFetched { get; set; }
 
+    /// <summary>Only retries the queued invoices; the period and list controls are hidden.</summary>
+    [Parameter] public bool PendingOnly { get; set; }
+
     private int PurchaseScopes =>
         _purchase ? PortalQueryScope.For(PortalInvoiceDirection.Purchase, _groups).Count : 0;
 
@@ -296,7 +326,8 @@
 
     private int ScopeCount => PurchaseScopes + SaleScopes;
 
-    private bool CanStart => ScopeCount > 0 && !string.IsNullOrWhiteSpace(_username) && !string.IsNullOrWhiteSpace(_password);
+    private bool CanStart => (PendingOnly ? _pending.Count > 0 : ScopeCount > 0)
+        && !string.IsNullOrWhiteSpace(_username) && !string.IsNullOrWhiteSpace(_password);
 
     private string CurrentStepTitle => _progress?.Stage switch
     {
@@ -329,6 +360,11 @@
         }
 
         _loaded = true;
+        if (PendingOnly)
+        {
+            await LoadPendingAsync();
+        }
+
         var company = Dataset.Session?.CompanyId;
         if (company is { } id)
         {
@@ -341,6 +377,12 @@
         {
             _username = Dataset.Session?.TaxCode ?? string.Empty;
         }
+    }
+
+    private async Task LoadPendingAsync()
+    {
+        var result = await PendingHandler.HandleAsync(new ListPortalPendingInvoicesQuery());
+        _pending = result.IsSuccess ? result.Value : [];
     }
 
     private Task OnOpenChanged(bool open)
@@ -430,6 +472,11 @@
             }
 
             _result = retry is null ? result.Value : Merge(_result, result.Value);
+            if (PendingOnly)
+            {
+                await LoadPendingAsync();
+            }
+
             await OnFetched.InvokeAsync();
         }
         catch (OperationCanceledException)
@@ -484,6 +531,8 @@
             previous.WithoutOriginalXml + retry.WithoutOriginalXml,
             retry.Failures);
     }
+
+    private Task StartAsync() => RunAsync(PendingOnly ? PortalPendingRetry.Failures(_pending) : null);
 
     private Task RetryAsync() =>
         _result is { } result && result.Retryable.Count > 0 ? RunAsync(result.Retryable) : Task.CompletedTask;

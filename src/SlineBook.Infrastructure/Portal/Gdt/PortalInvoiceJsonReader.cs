@@ -86,9 +86,12 @@ public static class PortalInvoiceJsonReader
         var tax = Amount(root, "tgtthue") ?? 0m;
         var fees = Amount(root, "tgtphi") ?? 0m;
 
-        // DECISION NEEDED: `tthai` is the invoice's status (every real sample seen has 1). The values that mean
-        // canceled or replaced are not known, so nothing is concluded from it yet; one invoice of each kind from
-        // the portal is needed before it can set EInvoiceIssues.Canceled / EInvoiceIssues.Replaced.
+        // `tthai`: 1 new, 2 replacement, 3 adjustment, 4 replaced, 5 adjusted, 6 canceled. The rule comes from
+        // SlineEtax, whose values were checked against the portal.
+        int? status = Amount(root, "tthai") is { } statusValue ? (int)statusValue : null;
+        var related = Related(root, status);
+        var issues = IssuesOf(root, status, related);
+
         return new EInvoiceContent(
             XmlVersion: null,
             TemplateCode: Text(root, "khmshdon") ?? string.Empty,
@@ -108,14 +111,60 @@ public static class PortalInvoiceJsonReader
             TotalTax: tax,
             TotalFee: fees,
             TotalAmount: total,
-            // The kind of relation (replacement or adjustment) is not in the payload as far as the samples show,
-            // so it is not guessed: the invoice is flagged and cannot be posted without the Xử lý screen.
-            Related: null,
+            Related: related,
             Lines: lines,
             Taxes: taxes,
             BuyerAddress: Text(root, "nmdchi"),
             FromSpreadsheet: false,
-            SourceIssues: RefersToAnotherInvoice(root) ? EInvoiceIssues.RelatedInvoice : EInvoiceIssues.None);
+            SourceIssues: issues,
+            PortalStatus: status);
+    }
+
+    /// <summary>The invoice this one replaces or adjusts, when the status says there is one.</summary>
+    private static EInvoiceRelatedContent? Related(JsonElement root, int? status)
+    {
+        if (status is not (2 or 3))
+        {
+            return null;
+        }
+
+        var number = Text(root, "shdgoc");
+        if (string.IsNullOrWhiteSpace(number))
+        {
+            return null;
+        }
+
+        DateOnly? date = null;
+        if (Text(root, "tdlhdgoc") is { } dateText
+            && DateTimeOffset.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.None, out var issued))
+        {
+            date = DateOnly.FromDateTime(issued.ToOffset(VietnamOffset).DateTime);
+        }
+
+        return new EInvoiceRelatedContent(
+            status == 2 ? EInvoiceRelation.Replacement : EInvoiceRelation.Adjustment,
+            Text(root, "khmshdgoc"),
+            Text(root, "khhdgoc"),
+            number,
+            date);
+    }
+
+    /// <summary>What the status says about this invoice; a related invoice it cannot name is still flagged.</summary>
+    private static EInvoiceIssues IssuesOf(JsonElement root, int? status, EInvoiceRelatedContent? related)
+    {
+        var issues = status switch
+        {
+            4 => EInvoiceIssues.Replaced,
+            6 => EInvoiceIssues.Canceled,
+            _ => EInvoiceIssues.None,
+        };
+
+        if (related is null && ((status is 2 or 3) || RefersToAnotherInvoice(root)))
+        {
+            issues |= EInvoiceIssues.RelatedInvoice;
+        }
+
+        return issues;
     }
 
     private static string? VatRateTextOf(JsonElement line)

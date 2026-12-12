@@ -20,7 +20,7 @@ public static class BuiltInModules
     /// </summary>
     private static readonly string[] SidebarOrder =
     [
-        "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "inventory",
+        "dashboard", "cash", "bank", "general-ledger", "purchase", "sales", "einvoice-admin", "inventory",
         "tools", "fixed-assets", "payroll", "tax", "costing",
         "reports", "catalogs", "setup",
     ];
@@ -40,6 +40,8 @@ public static class BuiltInModules
         ["purchase-invoices"] = "purchase",
         ["purchase-einvoices"] = "purchase",
         ["sales-einvoices"] = "sales",
+        ["einvoice-runs"] = "einvoice-admin",
+        ["einvoice-pending"] = "einvoice-admin",
         ["einvoice-memory"] = "purchase",
         ["sales-invoices"] = "sales",
         ["purchase-adjustments"] = "purchase",
@@ -426,6 +428,27 @@ public static class BuiltInModules
         yield return GenericCatalog("catalog-voucher-types", "voucher-types", UiText.CatalogVoucherTypes, "inv", ["loại chứng từ", "chứng từ", "danh mục"]);
         yield return GenericCatalog("catalog-attendance-codes", "attendance-codes", UiText.CatalogAttendanceCodes, "pay", ["ký hiệu chấm công", "chấm công", "danh mục"]);
         yield return GenericCatalog("catalog-income-tax-brackets", "income-tax-brackets", UiText.CatalogIncomeTaxBrackets, "tax", ["biểu tính thuế thu nhập", "thuế tncn", "danh mục"]);
+
+        yield return new ModuleDefinition("einvoice-admin", UiText.EInvoiceAdmin, "inv", UiText.GroupBusiness, typeof(ModuleWorkspace))
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+            Keywords = ["hóa đơn điện tử", "cổng thuế", "lịch sử tải", "chờ tải lại", "captcha"],
+        };
+
+        yield return new ModuleDefinition("einvoice-runs", UiText.EInvoiceRuns, "rep", UiText.GroupBusiness, typeof(PortalRunsPage), Permissions.VoucherView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+            Keywords = ["lượt tải", "lịch sử", "hóa đơn", "cổng thuế"],
+        };
+
+        yield return new ModuleDefinition("einvoice-pending", UiText.EInvoicePending, "list", UiText.GroupBusiness, typeof(PortalPendingPage), Permissions.VoucherView)
+        {
+            Order = order++,
+            MenuGroup = UiText.MenuBusiness,
+            Keywords = ["chờ tải", "lỗi tải", "tải lại", "hóa đơn", "cổng thuế"],
+        };
 
         if (includeDeveloperPages)
         {

@@ -67,6 +67,8 @@ public interface IDatasetDbContext : IAsyncDisposable, IDisposable
 
     DbSet<PortalFetchRun> PortalFetchRuns { get; }
 
+    DbSet<PortalPendingInvoice> PortalPendingInvoices { get; }
+
     DbSet<ItemMapping> ItemMappings { get; }
 
     DbSet<PartnerImportDefault> PartnerImportDefaults { get; }

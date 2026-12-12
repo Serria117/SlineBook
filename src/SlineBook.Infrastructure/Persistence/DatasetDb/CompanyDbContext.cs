@@ -74,6 +74,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<PortalFetchRun> PortalFetchRuns => Set<PortalFetchRun>();
 
+    public DbSet<PortalPendingInvoice> PortalPendingInvoices => Set<PortalPendingInvoice>();
+
     public DbSet<ItemMapping> ItemMappings => Set<ItemMapping>();
 
     public DbSet<PartnerImportDefault> PartnerImportDefaults => Set<PartnerImportDefault>();
@@ -325,6 +327,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.TotalFee).HasPrecision(20, 2);
             b.Property(x => x.TotalAmount).HasPrecision(20, 2);
             b.Property(x => x.Relation).HasConversion<string>().HasMaxLength(15);
+            b.Property(x => x.IsCashRegister);
             b.Property(x => x.RelatedTemplateCode).HasMaxLength(EInvoice.TemplateMaxLength);
             b.Property(x => x.RelatedSeries).HasMaxLength(EInvoice.SeriesMaxLength);
             b.Property(x => x.RelatedInvoiceNo).HasMaxLength(EInvoice.InvoiceNoMaxLength);
@@ -384,6 +387,23 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
                 .IsUnique()
                 .HasDatabaseName("ix_einvoice_file_portal_json");
             b.HasOne<EInvoice>().WithMany().HasForeignKey(f => f.EInvoiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PortalPendingInvoice>(b =>
+        {
+            b.ToTable("portal_pending_invoice");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
+            b.Property(x => x.SellerTaxCode).HasMaxLength(PortalPendingInvoice.TaxCodeMaxLength).IsRequired();
+            b.Property(x => x.TemplateCode).HasMaxLength(PortalPendingInvoice.TemplateMaxLength).IsRequired();
+            b.Property(x => x.Series).HasMaxLength(PortalPendingInvoice.SeriesMaxLength).IsRequired();
+            b.Property(x => x.InvoiceNo).HasMaxLength(PortalPendingInvoice.InvoiceNoMaxLength).IsRequired();
+            b.Property(x => x.LastError).HasMaxLength(PortalPendingInvoice.ErrorMaxLength);
+            b.HasIndex(x => new { x.Direction, x.IsCashRegister, x.SellerTaxCode, x.TemplateCode, x.Series, x.InvoiceNo })
+                .IsUnique()
+                .HasDatabaseName("ix_portal_pending_invoice_key");
+            b.HasIndex(x => x.LastFailedAt);
         });
 
         modelBuilder.Entity<PortalFetchRun>(b =>

@@ -1,0 +1,87 @@
+@* History of fetches from the e-invoice portal (ADR-062). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Portal
+@using SlineBook.Domain.EInvoices
+@inject IQueryHandler<ListPortalFetchRunsQuery, Result<IReadOnlyList<PortalFetchRunDto>>> Handler
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.EInvoiceRuns</h1>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) lượt gần nhất</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@UiText.EInvoiceRunsEmpty" Text="@UiText.EInvoiceRunsEmptyDetail" Icon="rep" />
+    }
+    else
+    {
+        <SbDataGrid TItem="PortalFetchRunDto" Items="_rows" ItemKey="x => x.Id">
+            <Columns>
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Bắt đầu" Width="130px">
+                    <Template>@context.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture)</Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Kỳ" Width="180px">
+                    <Template>@SbFormat.Date(context.From) – @SbFormat.Date(context.To)</Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Kết quả" Width="130px">
+                    <Template>
+                        <span class="sb-badge @BadgeClass(context.Outcome)">@OutcomeText(context.Outcome)</span>
+                        @if (context.IsRetry)
+                        {
+                            <span class="sb-badge sb-badge-muted">Tải lại</span>
+                        }
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Hóa đơn" Width="80px" Align="ColumnAlign.Right" Value="x => x.Queried" />
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Nhập" Width="70px" Align="ColumnAlign.Right" Value="x => x.Imported" />
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Trùng" Width="70px" Align="ColumnAlign.Right" Value="x => x.Duplicates" />
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Từ chối" Width="80px" Align="ColumnAlign.Right" Value="x => x.Rejected" />
+                <SbGridColumn TItem="PortalFetchRunDto" Title="Ghi chú">
+                    <Template><span class="sb-muted">@context.Error</span></Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<PortalFetchRunDto> _rows = [];
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Handler.HandleAsync(new ListPortalFetchRunsQuery());
+        _error = result.IsFailure ? result.Error!.Message : null;
+        _rows = result.IsSuccess ? result.Value : [];
+    }
+
+    private static string OutcomeText(PortalFetchOutcome outcome) => outcome switch
+    {
+        PortalFetchOutcome.Succeeded => "Xong",
+        PortalFetchOutcome.Partial => "Xong một phần",
+        PortalFetchOutcome.Failed => "Lỗi",
+        PortalFetchOutcome.Canceled => "Đã hủy",
+        _ => "Đang chạy",
+    };
+
+    private static string BadgeClass(PortalFetchOutcome outcome) => outcome switch
+    {
+        PortalFetchOutcome.Succeeded => "sb-badge-success",
+        PortalFetchOutcome.Partial => "sb-badge-warning",
+        PortalFetchOutcome.Failed => "sb-badge-warning",
+        _ => "sb-badge-muted",
+    };
+}

@@ -118,6 +118,43 @@ public sealed class PortalInvoiceJsonReaderTests
         EInvoicePosting.CanGenerate(invoice.Issues).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(2, EInvoiceRelation.Replacement)]
+    [InlineData(3, EInvoiceRelation.Adjustment)]
+    public void Reads_the_invoice_the_portal_says_it_replaces_or_adjusts(int status, EInvoiceRelation expected)
+    {
+        var json = EInvoiceSamples.PortalJson(
+            Sample(new EInvoiceSamples.Line("Phí", 1_000_000m)),
+            status: status,
+            originalSeries: "C26TAA",
+            originalNo: "00000007").Content;
+
+        var content = PortalInvoiceJsonReader.Read("portal.json", json).Content!;
+
+        content.PortalStatus.ShouldBe(status);
+        content.Related.ShouldNotBeNull();
+        content.Related.Relation.ShouldBe(expected);
+        content.Related.Series.ShouldBe("C26TAA");
+        content.Related.InvoiceNo.ShouldBe("00000007");
+    }
+
+    [Theory]
+    [InlineData(4, EInvoiceIssues.Replaced)]
+    [InlineData(6, EInvoiceIssues.Canceled)]
+    public void Reads_a_replaced_or_canceled_invoice(int status, EInvoiceIssues expected)
+    {
+        var json = EInvoiceSamples.PortalJson(Sample(new EInvoiceSamples.Line("Phí", 1_000_000m)), status: status).Content;
+
+        var content = PortalInvoiceJsonReader.Read("portal.json", json).Content!;
+
+        content.PortalStatus.ShouldBe(status);
+        content.Related.ShouldBeNull();
+        content.SourceIssues.HasFlag(expected).ShouldBeTrue();
+
+        var invoice = EInvoice.Create(EInvoiceDirection.Purchase, content, EInvoiceSourceKind.PortalJson);
+        EInvoicePosting.CanGenerate(invoice.Issues).ShouldBeFalse();
+    }
+
     [Fact]
     public void Rejects_a_response_that_is_not_an_invoice()
     {

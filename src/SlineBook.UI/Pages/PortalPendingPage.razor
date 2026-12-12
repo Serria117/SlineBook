@@ -1,0 +1,89 @@
+@* Invoices the portal listed but whose detail or XML is still missing; retried here on their own (ADR-062). *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Portal
+@using SlineBook.Domain.EInvoices
+@inject IQueryHandler<ListPortalPendingInvoicesQuery, Result<IReadOnlyList<PortalPendingInvoiceDto>>> Handler
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@UiText.EInvoicePending</h1>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) hóa đơn</div>
+        </div>
+        <SbToolbar>
+            <SbToolbarButton Text="@string.Format(UiText.PendingRetry, SbFormat.Count(_rows.Count))" Primary="true"
+                             Disabled="@(_rows.Count == 0)" OnClick="() => _retryOpen = true" />
+            <SbToolbarButton Text="@UiText.Reload" OnClick="LoadAsync" />
+        </SbToolbar>
+    </div>
+
+    <p class="sb-hint">@UiText.PendingRetryHint</p>
+
+    @if (_error is not null)
+    {
+        <div class="sb-error">@_error</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <SbEmptyState Title="@UiText.EInvoicePendingEmpty" Text="@UiText.EInvoicePendingEmptyDetail" Icon="list" />
+    }
+    else
+    {
+        <SbDataGrid TItem="PortalPendingInvoiceDto" Items="_rows" ItemKey="x => x.Id">
+            <Columns>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Hóa đơn" Width="170px">
+                    <Template>
+                        <div class="sb-strong">@context.InvoiceNo</div>
+                        <div class="sb-muted">@(context.TemplateCode + context.Series)</div>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Người bán" Width="130px">
+                    <Template>@context.SellerTaxCode</Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Chiều" Width="90px">
+                    <Template>@(context.Direction == EInvoiceDirection.Purchase ? "Mua vào" : "Bán ra")</Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Loại" Width="110px">
+                    <Template>@(context.IsCashRegister ? "Máy tính tiền" : "Hóa đơn thường")</Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Còn thiếu" Width="120px">
+                    <Template>
+                        @if (context.NeedsDetail)
+                        {
+                            <span class="sb-badge sb-badge-warning">Chi tiết</span>
+                        }
+                        @if (context.NeedsXml)
+                        {
+                            <span class="sb-badge sb-badge-warning">XML</span>
+                        }
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Số lần" Width="70px" Align="ColumnAlign.Right" Value="x => x.Attempts" />
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Lỗi gần nhất">
+                    <Template><span class="sb-muted">@context.LastError</span></Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="PortalPendingInvoiceDto" Title="Lần cuối" Width="130px">
+                    <Template>@context.LastFailedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", SbFormat.Culture)</Template>
+                </SbGridColumn>
+            </Columns>
+        </SbDataGrid>
+    }
+
+    <PortalFetchDialog @bind-IsOpen="_retryOpen" PendingOnly="true" OnFetched="LoadAsync" />
+</div>
+
+@code {
+    private IReadOnlyList<PortalPendingInvoiceDto> _rows = [];
+    private string? _error;
+    private bool _retryOpen;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Handler.HandleAsync(new ListPortalPendingInvoicesQuery());
+        _error = result.IsFailure ? result.Error!.Message : null;
+        _rows = result.IsSuccess ? result.Value : [];
+    }
+}

@@ -136,21 +136,32 @@ public sealed class FetchPortalInvoicesHandler(
         }
 
         await using var db = dbFactory.Create();
-        var run = new PortalFetchRun(command.From, command.To, command.IncludePurchase, command.IncludeSold, clock.Now);
+        var run = new PortalFetchRun(command.From, command.To, command.IncludePurchase, command.IncludeSold, clock.Now, isRetry: retry.Count > 0);
         db.PortalFetchRuns.Add(run);
         await db.SaveChangesAsync(cancellationToken);
 
         // The original XML is only requested for invoices that do not have one yet; the detail JSON is always taken
         // again because it says what the invoice is today (canceled, replaced).
-        var withXml = (await db.EInvoices
-                .Where(x => x.SourceKind == EInvoiceSourceKind.Xml)
-                .Select(x => new { x.Direction, x.SellerTaxCode, x.Series, x.InvoiceNo })
-                .ToListAsync(cancellationToken))
-            .Select(x => (x.Direction, x.SellerTaxCode, x.Series, x.InvoiceNo))
+        var existing = await db.EInvoices.ToListAsync(cancellationToken);
+        var withXml = existing
+            .Where(x => x.SourceKind == EInvoiceSourceKind.Xml)
+            .Select(XmlKey)
             .ToHashSet();
+
+        // Invoices the portal already said have no original XML; asking again only costs a request.
+        var xmlMissing = existing
+            .Where(x => x.SourceKind != EInvoiceSourceKind.Xml && x.OriginalXmlMissingAt is not null)
+            .Select(XmlKey)
+            .ToHashSet();
+
+        // Failures are remembered per invoice so a later run can take just those, without listing the portal again.
+        var pendingRows = (await db.PortalPendingInvoices.ToListAsync(cancellationToken))
+            .ToDictionary(Key, row => row);
+        var pending = new PendingBook(db, pendingRows, clock.Now);
 
         var totals = new Totals();
         var failures = new List<PortalFetchFailure>();
+        var missingXmlNow = new List<(PortalInvoiceDirection Direction, PortalInvoiceHeader Header)>();
 
         try
         {
@@ -178,7 +189,9 @@ public sealed class FetchPortalInvoicesHandler(
             }
 
             totals.Queried = found.Count;
-            await DownloadAsync(session, command, found, withXml, totals, failures, cancellationToken);
+            await DownloadAsync(
+                session, command, found, withXml, xmlMissing, pending, totals, failures, missingXmlNow, cancellationToken);
+            await MarkOriginalXmlMissingAsync(db, missingXmlNow, clock.Now, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -273,8 +286,11 @@ public sealed class FetchPortalInvoicesHandler(
         FetchPortalInvoicesCommand command,
         List<(PortalInvoiceDirection Direction, PortalInvoiceHeader Header)> found,
         HashSet<(EInvoiceDirection, string, string, string)> withXml,
+        HashSet<(EInvoiceDirection, string, string, string)> xmlMissing,
+        PendingBook pending,
         Totals totals,
         List<PortalFetchFailure> failures,
+        List<(PortalInvoiceDirection Direction, PortalInvoiceHeader Header)> missingXmlNow,
         CancellationToken cancellationToken)
     {
         var files = new List<EInvoiceSourceFile>();
@@ -293,18 +309,28 @@ public sealed class FetchPortalInvoicesHandler(
             if (detail.Success)
             {
                 files.Add(new EInvoiceSourceFile(JsonName(header), detail.Json!));
+                pending.Taken(direction, header, detail: true, xml: false);
             }
             else
             {
                 failures.Add(new PortalFetchFailure(label, "Chi tiết", WithStatus(detail.Message, detail.HttpStatus), direction, header));
+                pending.Failed(direction, header, detail: true, xml: true, detail.Message, detail.HttpStatus);
             }
 
             var key = (
                 direction == PortalInvoiceDirection.Purchase ? EInvoiceDirection.Purchase : EInvoiceDirection.Sale,
-                header.SellerTaxCode,
-                header.Series,
-                header.InvoiceNo);
-            if (command.DownloadOriginalXml && !withXml.Contains(key))
+                EInvoice.NormalizeTaxCode(header.SellerTaxCode),
+                header.Series.Trim().ToUpperInvariant(),
+                EInvoice.NormalizeInvoiceNo(header.InvoiceNo));
+            if (withXml.Contains(key))
+            {
+                pending.Taken(direction, header, detail: false, xml: true);
+            }
+            else if (xmlMissing.Contains(key))
+            {
+                totals.WithoutOriginalXml++;
+            }
+            else if (command.DownloadOriginalXml)
             {
                 var xml = await session.GetOriginalXmlAsync(header, cancellationToken);
                 if (xml.Success)
@@ -312,14 +338,18 @@ public sealed class FetchPortalInvoicesHandler(
                     files.Add(new EInvoiceSourceFile(XmlName(header, xml.IsZip), xml.Content!));
                     totals.OriginalXml++;
                     withXml.Add(key);
+                    pending.Taken(direction, header, detail: false, xml: true);
                 }
                 else if (xml.Failure == PortalXmlFailure.NotAvailable)
                 {
                     totals.WithoutOriginalXml++;
+                    pending.Taken(direction, header, detail: false, xml: true);
+                    missingXmlNow.Add((direction, header));
                 }
                 else
                 {
                     failures.Add(new PortalFetchFailure(label, "XML gốc", WithStatus(xml.Message, xml.HttpStatus), direction, header));
+                    pending.Failed(direction, header, detail: false, xml: true, xml.Message, xml.HttpStatus);
                 }
             }
 
@@ -373,6 +403,112 @@ public sealed class FetchPortalInvoicesHandler(
     {
         run.Finish(outcome, totals.Queried, totals.Added, totals.Duplicates, totals.Rejected, error, clock.Now);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static (EInvoiceDirection Direction, bool IsCashRegister, string Seller, string Template, string Series, string No) Key(
+        PortalInvoiceDirection direction, PortalInvoiceHeader header) =>
+        (direction == PortalInvoiceDirection.Purchase ? EInvoiceDirection.Purchase : EInvoiceDirection.Sale,
+            header.Subsystem == PortalInvoiceSubsystem.Pos,
+            EInvoice.NormalizeTaxCode(header.SellerTaxCode),
+            header.TemplateCode.Trim(),
+            header.Series.Trim().ToUpperInvariant(),
+            EInvoice.NormalizeInvoiceNo(header.InvoiceNo));
+
+    private static (EInvoiceDirection, bool, string, string, string, string) Key(PortalPendingInvoice row) =>
+        (row.Direction, row.IsCashRegister, row.SellerTaxCode, row.TemplateCode, row.Series, row.InvoiceNo);
+
+    /// <summary>Keeps the queue of invoices still to download in step with what this run saw.</summary>
+    private sealed class PendingBook(
+        IDatasetDbContext db,
+        Dictionary<(EInvoiceDirection, bool, string, string, string, string), PortalPendingInvoice> rows,
+        DateTimeOffset now)
+    {
+        public void Failed(
+            PortalInvoiceDirection direction,
+            PortalInvoiceHeader header,
+            bool detail,
+            bool xml,
+            string? message,
+            int? status)
+        {
+            var key = Key(direction, header);
+            if (rows.TryGetValue(key, out var row))
+            {
+                row.FailedAgain(detail, xml, message, status, now);
+                return;
+            }
+
+            row = new PortalPendingInvoice(
+                key.Direction, key.IsCashRegister, key.Seller, key.Template, key.Series, key.No,
+                detail, xml, message, status, now);
+            rows[key] = row;
+            db.PortalPendingInvoices.Add(row);
+        }
+
+        public void Taken(PortalInvoiceDirection direction, PortalInvoiceHeader header, bool detail, bool xml)
+        {
+            var key = Key(direction, header);
+            if (!rows.TryGetValue(key, out var row))
+            {
+                return;
+            }
+
+            if (detail)
+            {
+                row.DetailTaken();
+            }
+
+            if (xml)
+            {
+                row.XmlTaken();
+            }
+
+            if (row.IsResolved)
+            {
+                rows.Remove(key);
+                db.PortalPendingInvoices.Remove(row);
+            }
+        }
+    }
+
+    private static (EInvoiceDirection, string, string, string) XmlKey(EInvoice invoice) =>
+        (invoice.Direction, invoice.SellerTaxCode, invoice.Series, invoice.InvoiceNo);
+
+    /// <summary>
+    /// Remembers, after the import, which invoices the portal has no XML for. The row may have been created by this
+    /// very run, which is why this is done once at the end instead of while downloading.
+    /// </summary>
+    private static async Task MarkOriginalXmlMissingAsync(
+        IDatasetDbContext db,
+        List<(PortalInvoiceDirection Direction, PortalInvoiceHeader Header)> missing,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        var sellers = missing.Select(x => EInvoice.NormalizeTaxCode(x.Header.SellerTaxCode)).Distinct().ToList();
+        var rows = await db.EInvoices.Where(x => sellers.Contains(x.SellerTaxCode)).ToListAsync(cancellationToken);
+        var byKey = new Dictionary<(EInvoiceDirection, string, string, string), EInvoice>();
+        foreach (var row in rows)
+        {
+            byKey.TryAdd(XmlKey(row), row);
+        }
+
+        foreach (var (direction, header) in missing)
+        {
+            var key = (
+                direction == PortalInvoiceDirection.Purchase ? EInvoiceDirection.Purchase : EInvoiceDirection.Sale,
+                EInvoice.NormalizeTaxCode(header.SellerTaxCode),
+                header.Series.Trim().ToUpperInvariant(),
+                EInvoice.NormalizeInvoiceNo(header.InvoiceNo));
+            if (byKey.TryGetValue(key, out var row))
+            {
+                row.MarkOriginalXmlMissing(now);
+            }
+        }
     }
 
     private static string WithStatus(string? message, int? status) =>
