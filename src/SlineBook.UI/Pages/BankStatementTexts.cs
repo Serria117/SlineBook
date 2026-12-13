@@ -41,6 +41,8 @@ public static class BankStatementPageTexts
     public const string FileTotals = "Vào {0} · Ra {1}";
     public const string ChooseAccount = "Chọn tài khoản ngân hàng";
     public const string MapColumns = "Ghép cột";
+    public const string AddAccount = "Thêm tài khoản ngân hàng";
+    public const string AddAccountDenied = "Bạn chưa có quyền thêm tài khoản ngân hàng.";
     public const string Ready = "Sẵn sàng nhập";
     public const string Blocked = "Chưa nhập được";
     public const string Imported = "Đã nhập";

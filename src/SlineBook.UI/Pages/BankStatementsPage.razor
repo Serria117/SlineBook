@@ -159,6 +159,12 @@
                     @if (p.Error is not null)
                     {
                         <div><span class="sb-badge sb-badge-danger">@BankStatementPageTexts.Blocked</span> <span class="sb-field-error">@p.Error</span></div>
+                        @if (p.AccountMissing)
+                        {
+                            <div class="sb-mt">
+                                <button type="button" class="sb-btn sb-btn-sm sb-btn-primary" disabled="@(!_canAddAccount || _busy)" title="@(_canAddAccount ? null : BankStatementPageTexts.AddAccountDenied)" @onclick="() => _addingFor = file">@BankStatementPageTexts.AddAccount</button>
+                            </div>
+                        }
                         @if (p.NeedsMapping)
                         {
                             <div class="sb-mt">
@@ -179,6 +185,11 @@
         <button type="button" class="sb-btn sb-btn-primary" disabled="@(_busy || Ready.Count == 0)" @onclick="ConfirmImportAsync">@string.Format(BankStatementPageTexts.DoImport, SbFormat.Count(Ready.Count))</button>
     </Footer>
 </SbDialog>
+
+@if (_addingFor is { Preview: { } missing })
+{
+    <BankAccountDialog NewAccountNumber="@missing.AccountNumber" NewBank="@missing.LayoutName" OnClose="() => _addingFor = null" OnSaved="AccountAddedAsync" />
+}
 
 <StatementColumnMapDialog FileName="@_mapping?.File.Name" Content="@_mapping?.File.Content" OnClose="() => _mapping = null" OnSaved="LayoutSavedAsync" />
 
@@ -226,10 +237,11 @@
     private IReadOnlyList<StatementLayout> _layouts = [];
     private List<ImportFile> _files = [];
     private ImportFile? _mapping;
+    private ImportFile? _addingFor;
     private StatementListItem? _selected;
     private string _search = string.Empty;
     private string? _error;
-    private bool _loading = true, _importOpen, _layoutsOpen, _busy, _canImport, _canDelete, _isAdmin;
+    private bool _loading = true, _importOpen, _layoutsOpen, _busy, _canImport, _canDelete, _canAddAccount, _isAdmin;
 
     private List<ImportFile> Ready => _files.Where(f => f.Done is null && f.Preview is { Error: null }).ToList();
 
@@ -238,6 +250,7 @@
         _canImport = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
         _canDelete = Authorizer.Require(PermissionCodes.VoucherDelete) is null;
         _isAdmin = Authorizer.RequireSystemAdmin() is null;
+        _canAddAccount = Authorizer.Require(PermissionCodes.BankAccountManage) is null;
         await LoadAsync();
     }
 
@@ -311,10 +324,28 @@
             return;
         }
 
-        var accounts = await ListAccounts.HandleAsync(new ListBankAccountsQuery(IncludeInactive: false));
-        _accounts = accounts.IsSuccess ? accounts.Value : [];
+        await LoadAccountsAsync();
         _files = picked.Select(f => new ImportFile(f)).ToList();
         _importOpen = true;
+        await PreviewAllAsync();
+    }
+
+    private async Task LoadAccountsAsync()
+    {
+        var accounts = await ListAccounts.HandleAsync(new ListBankAccountsQuery(IncludeInactive: false));
+        _accounts = accounts.IsSuccess ? accounts.Value : [];
+    }
+
+    /// <summary>Reads every file again: several may belong to the new account.</summary>
+    private async Task AccountAddedAsync(Guid id)
+    {
+        if (_addingFor is { Preview.AccountNumber: null } file)
+        {
+            file.BankAccountId = id;
+        }
+
+        _addingFor = null;
+        await LoadAccountsAsync();
         await PreviewAllAsync();
     }
 
@@ -341,7 +372,7 @@
         var result = await PreviewHandler.HandleAsync(new PreviewStatementQuery(file.File.Name, file.File.Content, file.BankAccountId));
         file.Preview = result.IsSuccess
             ? result.Value
-            : new StatementPreview(file.File.Name, null, null, null, null, null, null, null, 0m, 0m, 0, 0, result.Error!.Message, [], false);
+            : new StatementPreview(file.File.Name, null, null, null, null, null, null, null, 0m, 0m, 0, 0, result.Error!.Message, [], false, false);
         StateHasChanged();
     }
 
