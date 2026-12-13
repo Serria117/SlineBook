@@ -154,7 +154,7 @@ public sealed class ExtensionBridge : IExtensionBridge, IDisposable
 
         if (!CodeMatches(request.Headers[CodeHeader]))
         {
-            await ReplyAsync(context, HttpStatusCode.Unauthorized, new(false, "Mã kết nối không đúng. Lấy mã trong SlineBook, mục Tiện ích Chrome.")).ConfigureAwait(false);
+            await ReplyAsync(context, HttpStatusCode.Unauthorized, new(false, "Mã kết nối không đúng. Lấy mã trong SlineBook, mục Kết nối với browser.")).ConfigureAwait(false);
             return;
         }
 

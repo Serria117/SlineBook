@@ -366,7 +366,7 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 ## ADR-065 · Nhận hóa đơn từ tiện ích Chrome (2026-12-12)
 
 - **Bối cảnh:** khi duyệt hóa đơn trên hoadondientu bằng tiện ích InvoiceCapt, người dùng muốn gửi ngay hóa đơn đang xem vào phần mềm.
-- **Kết nối:** app tự mở `http://localhost:47821` (HttpListener, không cần quyền quản trị). Mặc định tắt; bật ở danh sách hóa đơn → **Tiện ích Chrome**. Mỗi yêu cầu phải có mã kết nối (tạo ngẫu nhiên, lưu `%LOCALAPPDATA%\SlineBook\extension.json`) và không được đến từ trang web (kiểm `Origin`). Không chọn native messaging (thêm chương trình trung gian, registry) và URL scheme (không chứa nổi dữ liệu).
+- **Kết nối:** app tự mở `http://localhost:47821` (HttpListener, không cần quyền quản trị). Mặc định tắt; bật ở danh sách hóa đơn → **Kết nối với browser**. Mỗi yêu cầu phải có mã kết nối (tạo ngẫu nhiên, lưu `%LOCALAPPDATA%\SlineBook\extension.json`) và không được đến từ trang web (kiểm `Origin`). Không chọn native messaging (thêm chương trình trung gian, registry) và URL scheme (không chứa nổi dữ liệu).
 - **Nhận:** tiện ích gửi JSON chi tiết và XML/ZIP nếu có; app dùng đúng luồng nạp hóa đơn sẵn có (kiểm MST, phân mua/bán, chống trùng). Chỉ nhận vào dữ liệu đang mở, không tự chuyển đơn vị.
 - **Lập chứng từ:** nút "Gửi và lập chứng từ" mở màn hình xem trước (hoặc màn hình xử lý với hóa đơn thay thế/điều chỉnh) để người dùng duyệt; không tự lưu, không tự ghi sổ.
 

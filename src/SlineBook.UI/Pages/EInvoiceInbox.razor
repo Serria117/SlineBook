@@ -26,7 +26,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.FetchPortal" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="() => _portalOpen = true" />
-            <SbToolbarButton Text="@ExtensionBridgeTexts.Button" OnClick="() => _bridgeOpen = true" />
+            <SbToolbarButton Text="@ExtensionBridgeTexts.Button" Tooltip="@ExtensionBridgeTexts.ButtonTooltip" OnClick="() => _bridgeOpen = true" />
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Success="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
             <SbSplitButton Text="@EInvoicePageTexts.Batch" MenuTitle="@EInvoicePageTexts.BatchMenu" Disabled="@(!_canImport || _busy || _rows.Count == 0)"
                            Items="BatchMenuItems" OnClick="() => OpenBatch(false)" OnItemSelected="key => OpenBatch(key == BatchSelectedKey)" />
