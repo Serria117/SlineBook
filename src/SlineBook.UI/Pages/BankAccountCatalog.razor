@@ -1,15 +1,10 @@
 @* "Danh mục tài khoản ngân hàng" (mockup docs/mockups/BankAccounts.html): own bank accounts, each linked 1-1 to a leaf account below 112 (ADR-041). *@
 @using SlineBook.Application.Abstractions
 @using SlineBook.Application.Banking
-@using SlineBook.Application.Catalogs
 @using SlineBook.Application.Common
 @using SlineBook.Application.Security
-@using SlineBook.Domain.Banking
 @using PermissionCodes = SlineBook.Domain.Security.Permissions
 @inject IQueryHandler<ListBankAccountsQuery, Result<IReadOnlyList<BankAccountDto>>> ListHandler
-@inject IQueryHandler<GetBankGlOptionsQuery, Result<BankGlOptions>> OptionsHandler
-@inject IQueryHandler<ListBanksQuery, Result<IReadOnlyList<BankDto>>> ListBanks
-@inject ICommandHandler<SaveBankAccountCommand, Result<SavedBankAccount>> SaveHandler
 @inject ICommandHandler<SetBankAccountActiveCommand, Result> ActiveHandler
 @inject Authorizer Authorizer
 @inject ToastService Toasts
@@ -78,134 +73,23 @@
     }
 </div>
 
-<SbDialog @bind-IsOpen="_dialogOpen" Title="@(_form?.Id is null ? BankAccountPageTexts.NewTitle : string.Format(BankAccountPageTexts.EditTitle, _form.Code))" Width="600px">
-    <ChildContent>
-        @if (_form is not null)
-        {
-            <div class="sb-form-grid">
-                <div class="sb-form-grid sb-form-grid-2">
-                    <SbFormField Label="@UiText.Code">
-                        <input @bind="_form.Code" @bind:event="oninput" maxlength="20" />
-                    </SbFormField>
-                    <SbFormField Label="@BankAccountPageTexts.Bank" Required="true" Error="@_errBank">
-                        <SbComboBox Items="_bankOptions" @bind-Value="_form.BankText" AllowFreeText="true"
-                                    Placeholder="@UiText.ComboSelectBankPlaceholder"
-                                    CodeHeader="@UiText.ComboBankCodeHeader" NameHeader="@UiText.ComboBankNameHeader" CodeWidth="90px" />
-                    </SbFormField>
-                </div>
-                <div class="sb-form-grid sb-form-grid-2">
-                    <SbFormField Label="@BankAccountPageTexts.AccountNumber" Required="true" Error="@_errNumber">
-                        <input value="@_form.AccountNumber" @oninput="e => _form.AccountNumber = DigitsOnly(e.Value?.ToString())" inputmode="numeric" maxlength="30" />
-                    </SbFormField>
-                    <SbFormField Label="@BankAccountPageTexts.Holder">
-                        <input @bind="_form.Holder" @bind:event="oninput" maxlength="200" />
-                    </SbFormField>
-                </div>
-                <SbFormField Label="@BankAccountPageTexts.Branch">
-                    <input @bind="_form.Branch" @bind:event="oninput" maxlength="200" />
-                </SbFormField>
-
-                <div class="sb-section-header sb-mt">@BankAccountPageTexts.GlSection</div>
-                @if (_form.Id is null)
-                {
-                    <div class="sb-segmented">
-                        <button type="button" class="@(!_form.CreateChild ? "active" : null)" @onclick="() => _form.CreateChild = false">@BankAccountPageTexts.ModePick</button>
-                        <button type="button" class="@(_form.CreateChild ? "active" : null)" @onclick="() => _form.CreateChild = true">@BankAccountPageTexts.ModeNew</button>
-                    </div>
-                    <div class="sb-muted sb-small">@(_form.CreateChild ? BankAccountPageTexts.ModeNewHint : BankAccountPageTexts.ModePickHint)</div>
-                }
-
-                @if (!_form.CreateChild)
-                {
-                    <SbFormField Label="@BankAccountPageTexts.GlAccount" Required="true" Error="@_errGl">
-                        <SbComboBox Items="_glLeafOptions" @bind-Value="_form.GlText"
-                                    Placeholder="@BankAccountPageTexts.GlPlaceholder"
-                                    CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
-                    </SbFormField>
-                }
-                else
-                {
-                    <SbFormField Label="@BankAccountPageTexts.ParentAccount" Required="true" Error="@_errGl">
-                        <SbComboBox Items="_glParentOptions" @bind-Value="_form.ParentText"
-                                    Placeholder="@BankAccountPageTexts.ParentPlaceholder"
-                                    CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
-                    </SbFormField>
-                    @if (ResolveParent() is { } parent)
-                    {
-                        <div class="sb-apply-box">
-                            <div class="sb-strong">@string.Format(BankAccountPageTexts.Preview, NextChildNumber(parent), BankAccountRules.DefaultChildName(_form.ToInfo(SelectedBank())))</div>
-                            <div class="sb-muted sb-small">@parent.Number · @parent.Name</div>
-                        </div>
-                    }
-                    <div class="sb-muted sb-small">@BankAccountPageTexts.NewAccountNote</div>
-                }
-
-                @if (_formError is not null)
-                {
-                    <div class="sb-field-error">@_formError</div>
-                }
-            </div>
-        }
-    </ChildContent>
-    <Footer>
-        <button type="button" class="sb-btn" @onclick="Cancel">@UiText.Cancel</button>
-        <button type="button" class="sb-btn sb-btn-primary" disabled="@(_saving || !_canManage)" @onclick="SaveAsync">@UiText.Save</button>
-    </Footer>
-</SbDialog>
+@if (_dialogOpen)
+{
+    <BankAccountDialog Account="_editing" OnClose="() => _dialogOpen = false" OnSaved="SavedAsync" />
+}
 
 @code {
     private IReadOnlyList<BankAccountDto> _all = [];
     private IReadOnlyList<BankAccountDto> _rows = [];
-    private IReadOnlyList<BankDto> _banks = [];
-    private BankGlOptions _options = new([], []);
-    private IReadOnlyList<SbComboOption> _bankOptions = [], _glLeafOptions = [], _glParentOptions = [];
     private BankAccountDto? _selected;
-    private Form? _form;
+    private BankAccountDto? _editing;
     private string _search = string.Empty;
-    private string? _error, _errBank, _errNumber, _errGl;
-
-    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
-    private string? _formError { get => field; set => field = Toasts.Report(value); }
-    private bool _loading = true, _dialogOpen, _saving, _canManage;
-
-    private sealed class Form
-    {
-        public Guid? Id { get; init; }
-
-        public uint RowVersion { get; init; }
-
-        public Guid? OriginalGlId { get; init; }
-
-        public string Code { get; set; } = string.Empty;
-
-        public string BankText { get; set; } = string.Empty;
-
-        public string AccountNumber { get; set; } = string.Empty;
-
-        public string Holder { get; set; } = string.Empty;
-
-        public string Branch { get; set; } = string.Empty;
-
-        public string GlText { get; set; } = string.Empty;
-
-        public string ParentText { get; set; } = string.Empty;
-
-        public bool CreateChild { get; set; }
-
-        public BankAccountInfo ToInfo(BankDto? bank) => new(
-            AccountNumber.Trim(),
-            string.IsNullOrWhiteSpace(Holder) ? null : Holder.Trim(),
-            bank?.Code,
-            bank?.ShortName ?? (string.IsNullOrWhiteSpace(BankText) ? null : BankText.Trim()),
-            string.IsNullOrWhiteSpace(Branch) ? null : Branch.Trim());
-    }
+    private string? _error;
+    private bool _loading = true, _dialogOpen, _canManage;
 
     protected override async Task OnInitializedAsync()
     {
         _canManage = Authorizer.Require(PermissionCodes.BankAccountManage) is null;
-        var banks = await ListBanks.HandleAsync(new ListBanksQuery());
-        _banks = banks.IsSuccess ? banks.Value.Where(b => b.IsActive).ToList() : [];
-        _bankOptions = SbComboOptions.FromBanks(_banks);
         await LoadAsync();
     }
 
@@ -242,112 +126,23 @@
         return Task.CompletedTask;
     }
 
-    private static string Label(GlOption o) => $"{o.Number} – {o.Name}";
-
-    private static string DigitsOnly(string? text) => new((text ?? string.Empty).Where(char.IsDigit).ToArray());
-
-    private BankDto? SelectedBank() =>
-        _banks.FirstOrDefault(b => string.Equals(b.ShortName, _form?.BankText?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    private GlOption? ResolveLeaf() => _options.Leaves.FirstOrDefault(o => Label(o) == _form?.GlText || o.Number == _form?.GlText?.Trim());
-
-    private GlOption? ResolveParent() => _options.Parents.FirstOrDefault(o => Label(o) == _form?.ParentText || o.Number == _form?.ParentText?.Trim());
-
-    private static string NextChildNumber(GlOption parent) => parent.Number + "01…";
-
-    private async Task OpenAsync(BankAccountDto? bank)
+    private void OpenAsync(BankAccountDto? bank)
     {
         if (!_canManage)
         {
             return;
         }
 
-        var options = await OptionsHandler.HandleAsync(new GetBankGlOptionsQuery(bank?.Id));
-        if (options.IsFailure)
-        {
-            Toasts.Show(options.Error!.Message, ToastKind.Error);
-            return;
-        }
-
-        _options = options.Value;
-        _glLeafOptions = SbComboOptions.FromBankGlLeaves(_options);
-        _glParentOptions = SbComboOptions.FromBankGlParents(_options);
         _selected = bank ?? _selected;
-        _form = bank is null
-            ? new Form()
-            : new Form
-            {
-                Id = bank.Id,
-                RowVersion = bank.RowVersion,
-                OriginalGlId = bank.GlAccountId,
-                Code = bank.Code,
-                BankText = bank.BankCode is null ? bank.BankName ?? string.Empty : _banks.FirstOrDefault(b => b.Code == bank.BankCode)?.ShortName ?? bank.BankName ?? string.Empty,
-                AccountNumber = bank.AccountNumber,
-                Holder = bank.AccountHolder ?? string.Empty,
-                Branch = bank.Branch ?? string.Empty,
-                GlText = $"{bank.GlAccountNumber} – {bank.GlAccountName}",
-            };
-        _formError = _errBank = _errNumber = _errGl = null;
+        _editing = bank;
         _dialogOpen = true;
     }
 
-    private void Cancel()
+    private async Task SavedAsync(Guid id)
     {
         _dialogOpen = false;
-        _form = null;
-    }
-
-    private async Task SaveAsync()
-    {
-        if (_form is null || _saving)
-        {
-            return;
-        }
-
-        _formError = null;
-        var bank = SelectedBank();
-        _errBank = string.IsNullOrWhiteSpace(_form.BankText) ? BankAccountPageTexts.PickBank : null;
-        _errNumber = string.IsNullOrWhiteSpace(_form.AccountNumber) ? BankAccountPageTexts.NeedNumber : null;
-        Guid? glId = null;
-        Guid? parentId = null;
-        if (_form.CreateChild)
-        {
-            parentId = ResolveParent()?.Id;
-            _errGl = parentId is null ? BankAccountPageTexts.PickParent : null;
-        }
-        else
-        {
-            glId = ResolveLeaf()?.Id;
-            _errGl = glId is null ? BankAccountPageTexts.PickGl : null;
-        }
-
-        if (_errBank is not null || _errNumber is not null || _errGl is not null)
-        {
-            Toasts.Report(_errBank ?? _errNumber ?? _errGl);
-            return;
-        }
-
-        _saving = true;
-        try
-        {
-            var result = await SaveHandler.HandleAsync(new SaveBankAccountCommand(
-                _form.Id, _form.Code, _form.ToInfo(bank), glId, parentId, null, null, _form.RowVersion));
-            if (result.IsFailure)
-            {
-                _formError = result.Error!.Message;
-                return;
-            }
-
-            Toasts.Show(string.Format(BankAccountPageTexts.Saved, _form.AccountNumber), ToastKind.Success);
-            _dialogOpen = false;
-            _form = null;
-            await LoadAsync();
-            _selected = _rows.FirstOrDefault(r => r.Id == result.Value.Id);
-        }
-        finally
-        {
-            _saving = false;
-        }
+        await LoadAsync();
+        _selected = _rows.FirstOrDefault(r => r.Id == id);
     }
 
     private async Task ToggleActiveAsync()

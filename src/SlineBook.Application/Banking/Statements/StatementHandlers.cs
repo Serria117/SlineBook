@@ -14,6 +14,7 @@ using PermissionCodes = SlineBook.Domain.Security.Permissions;
 namespace SlineBook.Application.Banking.Statements;
 
 /// <summary>What importing a file would do. <see cref="Error"/> set means it cannot be imported as it is.</summary>
+/// <param name="AccountMissing">The file was read but its bank account is not in the catalog yet, or none is chosen.</param>
 /// <param name="NeedsMapping">No layout fits, or the one that does reads the amounts wrong: the user can map the columns.</param>
 public sealed record StatementPreview(
     string FileName,
@@ -30,7 +31,8 @@ public sealed record StatementPreview(
     int DuplicateCount,
     string? Error,
     IReadOnlyList<string> Warnings,
-    bool NeedsMapping);
+    bool NeedsMapping,
+    bool AccountMissing);
 
 /// <param name="BankAccountId">Chosen by the user for a file that does not print its account number.</param>
 public sealed record PreviewStatementQuery(string FileName, byte[] Content, Guid? BankAccountId = null);
@@ -137,7 +139,7 @@ public sealed class StatementReading(
         var preview = new StatementPreview(
             fileName, layout.Name, account?.Id, statement.AccountNumber, statement.PeriodFrom, statement.PeriodTo,
             statement.OpeningBalance, statement.ClosingBalance, statement.Lines.Sum(l => l.MoneyIn),
-            statement.Lines.Sum(l => l.MoneyOut + l.Fee + l.FeeVat), statement.Lines.Count, duplicates, error, warnings, statement.Errors.Count > 0);
+            statement.Lines.Sum(l => l.MoneyOut + l.Fee + l.FeeVat), statement.Lines.Count, duplicates, error, warnings, statement.Errors.Count > 0, account is null);
         return new Outcome(preview, statement, newLines);
     }
 
@@ -168,7 +170,7 @@ public sealed class StatementReading(
     }
 
     private static Outcome Failed(string fileName, string error, bool needsMapping = false) =>
-        new(new StatementPreview(fileName, null, null, null, null, null, null, null, 0m, 0m, 0, 0, error, [], needsMapping), null, []);
+        new(new StatementPreview(fileName, null, null, null, null, null, null, null, 0m, 0m, 0, 0, error, [], needsMapping, false), null, []);
 
     private static string Digits(string? value) => string.Concat((value ?? string.Empty).Where(char.IsAsciiDigit));
 }
