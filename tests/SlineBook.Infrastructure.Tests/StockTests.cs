@@ -91,8 +91,18 @@ public sealed class StockTests
 
         await PostOkAsync(await SaveAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m));
         var sale = await SaveAsync(VoucherType.SalesInvoice, Day.AddDays(1), 4m, 300_000m);
+
+        // The preview of the draft shows the cost posting will book, and writes nothing.
+        var preview = (await RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(sale))).Value;
+        preview.Errors.ShouldBeEmpty();
+        preview.HasEstimatedCost.ShouldBeTrue();
+        preview.Entries.Single(e => e.IsDebit && e.AccountNumber.StartsWith("632", StringComparison.Ordinal)).Amount.ShouldBe(400_000m);
+        (await CostBookedAsync()).ShouldBe(0m);
         await PostOkAsync(sale);
         (await CostBookedAsync()).ShouldBe(400_000m);
+        var after = (await RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(sale))).Value;
+        after.HasEstimatedCost.ShouldBeFalse();
+        after.Entries.Count(e => e.IsDebit && e.AccountNumber.StartsWith("632", StringComparison.Ordinal)).ShouldBe(1);
 
         // A later receipt of the same month changes the period average once it is calculated.
         await PostOkAsync(await SaveAsync(VoucherType.PurchaseInvoice, Day.AddDays(2), 10m, 200_000m));
@@ -104,6 +114,8 @@ public sealed class StockTests
         var blocked = await PostAsync(tooMuch);
         blocked.IsFailure.ShouldBeTrue();
         blocked.Error!.Code.ShouldBe("stock.negative");
+        (await RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(tooMuch))).Value
+            .Errors.ShouldContain(e => e.Code == "stock.negative");
 
         (await RunAsync<SetStockSettingsCommand, Result>(new SetStockSettingsCommand(true))).IsSuccess.ShouldBeTrue();
         var warned = await PostAsync(tooMuch);
@@ -128,5 +140,11 @@ public sealed class StockTests
         (await CostBookedAsync()).ShouldBe(400_000m);
         (await RunAsync<CalculateStockCostCommand, Result<StockCostResult>>(new CalculateStockCostCommand(2026, 5))).IsSuccess.ShouldBeTrue();
         (await CostBookedAsync()).ShouldBe(600_000m);
+
+        // Goods sold past the warehouse book no cost: the user is told.
+        var outside = await RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(new SaveInvoiceCommand(
+            null, VoucherType.SalesInvoice, null, Day, Day, Day, customer, "Không qua kho", [new InvoiceLineInput(revenue, 100_000m)], []));
+        outside.IsSuccess.ShouldBeTrue(outside.Error?.Message);
+        (await PostAsync(outside.Value.Id)).Value.Warnings.ShouldContain(w => w.Code == "invoice.no_cost");
     }
 }

@@ -102,9 +102,7 @@ public sealed class SaveInvoiceHandler(
 
             await transaction.CommitAsync(cancellationToken);
             var (invoice, vatLines) = saved.Value;
-            var warnings = command.Type == VoucherType.PurchaseInvoice
-                ? await DuplicateInvoiceWarningsAsync(db, invoice.Id, command.PartnerId, vatLines, cancellationToken)
-                : [];
+            var warnings = await DuplicateInvoiceWarningsAsync(db, invoice, vatLines, cancellationToken);
             return Result.Success(new SavedVoucher(invoice.Id, invoice.Number, invoice.RowVersion, warnings));
         }
         catch (DomainException ex)
@@ -228,18 +226,21 @@ public sealed class SaveInvoiceHandler(
         : kind == TradeKind.Services ? "bán dịch vụ" : "bán hàng hóa";
 
     /// <summary>
-    /// A supplier invoice may be split over several vouchers (e.g. goods and services), so a repeated invoice is only a
-    /// warning: it names the other voucher and the goods amount already entered there.
+    /// An invoice may be split over several vouchers (e.g. goods and services), so a repeated invoice is only a
+    /// warning: it names the other voucher and the goods amount already entered there. Suppliers number their own
+    /// invoices, so a purchase is compared within its supplier; our own invoice numbers are unique over all customers.
     /// </summary>
     private static async Task<IReadOnlyList<string>> DuplicateInvoiceWarningsAsync(
-        IDatasetDbContext db, Guid voucherId, Guid? partnerId, IReadOnlyList<VatLineInput> vatLines, CancellationToken cancellationToken)
+        IDatasetDbContext db, Voucher invoice, IReadOnlyList<VatLineInput> vatLines, CancellationToken cancellationToken)
     {
+        var (voucherId, type, partnerId) = (invoice.Id, invoice.Type, invoice.PartnerId);
+        var anyPartner = type == VoucherType.SalesInvoice;
         var warnings = new List<string>();
         foreach (var key in vatLines.Where(v => !string.IsNullOrWhiteSpace(v.InvoiceNo))
                      .Select(v => (Series: v.InvoiceSeries?.Trim() ?? string.Empty, No: v.InvoiceNo!.Trim())).Distinct())
         {
             var others = await db.Vouchers.AsNoTracking()
-                .Where(v => v.Id != voucherId && v.PartnerId == partnerId && v.Type == VoucherType.PurchaseInvoice)
+                .Where(v => v.Id != voucherId && v.Type == type && (anyPartner || v.PartnerId == partnerId))
                 .SelectMany(v => v.VatLines.Where(l => l.InvoiceNo == key.No && (l.InvoiceSeries ?? string.Empty) == key.Series)
                     .Select(l => new { v.Number, l.GoodsAmount }))
                 .ToListAsync(cancellationToken);

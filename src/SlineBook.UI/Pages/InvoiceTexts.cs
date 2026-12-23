@@ -34,6 +34,7 @@ public static class InvoiceTexts
     public const string PaymentBank = "Chuyển khoản";
     public const string PaymentAmount = "Số tiền thanh toán";
     public const string BankAccount = "Tài khoản ngân hàng";
+    public const string EstimatedCost = "Giá vốn là số tạm tính theo tồn kho hiện tại, số chính thức được tính khi ghi sổ.";
     public const string PaymentHint = "Hệ thống tự lập phiếu thu/chi kèm hóa đơn và gạch nợ khi ghi sổ; phần còn lại là công nợ.";
     public const string GoodsTotal = "Cộng tiền hàng";
     public const string VatTotal = "Tiền thuế";

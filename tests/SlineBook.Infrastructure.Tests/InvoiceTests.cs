@@ -266,6 +266,53 @@ public sealed class InvoiceTests
     }
 
     [Fact]
+    public async Task Posting_warns_about_missing_vat_lines_and_cash_below_zero()
+    {
+        await using var ctx = await CreateAsync();
+        async Task<PostVoucherOutcome> TryPostAsync(SaveInvoiceCommand command)
+        {
+            var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(command);
+            saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+            var outcome = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(saved.Value.Id));
+            outcome.IsSuccess.ShouldBeTrue(outcome.Error?.Message);
+            return outcome.Value;
+        }
+
+        (await TryPostAsync(Purchase(ctx))).Posted.ShouldBeTrue();
+        var noVat = await TryPostAsync(Purchase(ctx) with { VatLines = [] });
+        noVat.Posted.ShouldBeFalse();
+        noVat.Warnings.Single().Code.ShouldBe("invoice.no_vat_lines");
+
+        // The payment generated for the invoice counts, and so does cash that only comes in later.
+        (await TryPostAsync(Purchase(ctx, PaymentMethod.Cash, 1_000_000m))).Warnings.Single().Code.ShouldBe("cash.negative");
+        SaveInvoiceCommand CashSale(DateOnly day) => new(
+            null, VoucherType.SalesInvoice, null, day, day, day, ctx.Customer, "Bán", [new InvoiceLineInput(ctx.Revenue, 2_000_000m)],
+            [Vat(VatDirection.Output, 2_000_000m, 10m)], PaymentMethod.Cash, null, 2_200_000m);
+        await PostedAsync(ctx, CashSale(Day.AddDays(1)));
+        (await TryPostAsync(Purchase(ctx, PaymentMethod.Cash, 1_000_000m))).Posted.ShouldBeFalse();
+        await PostedAsync(ctx, CashSale(Day.AddDays(-1)));
+        (await TryPostAsync(Purchase(ctx, PaymentMethod.Cash, 1_000_000m))).Posted.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_repeated_sales_invoice_number_is_warned_about_for_any_customer()
+    {
+        await using var ctx = await CreateAsync();
+        async Task<SavedVoucher> SaleAsync(Guid customer, string number)
+        {
+            var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(new SaveInvoiceCommand(
+                null, VoucherType.SalesInvoice, null, Day, Day, Day, customer, "Bán", [new InvoiceLineInput(ctx.Revenue, 2_000_000m)],
+                [Vat(VatDirection.Output, 2_000_000m, 10m) with { InvoiceSeries = "1C26TAA", InvoiceNo = number }]));
+            saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+            return saved.Value;
+        }
+
+        (await SaleAsync(ctx.Customer, "15")).Warnings.ShouldBeEmpty();
+        (await SaleAsync(ctx.Customer, "16")).Warnings.ShouldBeEmpty();
+        (await SaleAsync(ctx.Supplier, "15")).Warnings!.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Aging_uses_the_payment_term_of_the_group_when_the_partner_has_none()
     {
         await using var ctx = await CreateAsync();

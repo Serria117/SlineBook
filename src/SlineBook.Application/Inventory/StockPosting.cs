@@ -30,6 +30,9 @@ public sealed record StockCheck(IReadOnlyList<VoucherIssue> Errors, IReadOnlyLis
     public static StockCheck Empty { get; } = new([], []);
 }
 
+/// <summary>Cost of one sold line: debit cost of goods sold, credit the inventory account.</summary>
+public sealed record CostEstimate(Guid CostAccountId, Guid InventoryAccountId, decimal Amount);
+
 /// <summary>
 /// The stock side of posting a purchase or sales voucher: lines with a warehouse write receipts or issues, issues are
 /// priced, and the cost of goods sold is booked as Cost lines on the sales voucher.
@@ -109,6 +112,48 @@ public static class StockPosting
         }
 
         return new StockCheck(errors, warnings);
+    }
+
+    /// <summary>
+    /// The cost of goods a draft sale would book if posted now, one row per stock line; nothing is written. Call it only
+    /// when <see cref="CheckAsync"/> found no error.
+    /// </summary>
+    public static async Task<Result<IReadOnlyList<CostEstimate>>> EstimateCostAsync(
+        IDatasetDbContext db, PostingAccountResolver resolver, Voucher voucher, CancellationToken cancellationToken)
+    {
+        var lines = StockLines(voucher);
+        if (lines.Count == 0 || voucher.Type != VoucherType.SalesInvoice)
+        {
+            return Result.Success<IReadOnlyList<CostEstimate>>([]);
+        }
+
+        var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
+        if (roles.IsFailure)
+        {
+            return roles.Error!;
+        }
+
+        var lockDate = (await db.PeriodLock.AsNoTracking().SingleOrDefaultAsync(cancellationToken))?.LockDate;
+        var estimates = new List<(int LineNo, CostEstimate Cost)>();
+        foreach (var group in lines.GroupBy(l => (Item: l.ItemId!.Value, Warehouse: l.WarehouseId!.Value)))
+        {
+            var account = await InventoryAccountAsync(db, resolver, group.Key.Item, group.Key.Warehouse, voucher.PostingDate, cancellationToken);
+            if (account.IsFailure)
+            {
+                return account.Error!;
+            }
+
+            var (openingQuantity, openingAmount) = await OpeningAsync(db, group.Key.Item, group.Key.Warehouse, cancellationToken);
+            var movements = await db.StockMovements.AsNoTracking()
+                .Where(m => m.ItemId == group.Key.Item && m.WarehouseId == group.Key.Warehouse).ToListAsync(cancellationToken);
+
+            // The new issues come last on their day, as when they are posted.
+            var issues = group.Select(l => new CostingMove(l.Id, voucher.PostingDate, false, l.Quantity!.Value, 0m, long.MaxValue - 100_000 + l.LineNo));
+            var costs = StockCosting.MovingAverage(openingQuantity, openingAmount, movements.Select(m => Move(m, lockDate)).Concat(issues));
+            estimates.AddRange(group.Select(l => (l.LineNo, new CostEstimate(roles.Value[PostingRole.CostOfGoodsSold], account.Value, costs[l.Id]))));
+        }
+
+        return Result.Success<IReadOnlyList<CostEstimate>>(estimates.OrderBy(e => e.LineNo).Select(e => e.Cost).Where(c => c.Amount > 0m).ToList());
     }
 
     /// <summary>Writes the movements of a voucher being posted and prices the issues. Saves changes.</summary>

@@ -396,3 +396,13 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Kỳ kê khai:** đổi ngày hạch toán thì các dòng thuế đang ở kỳ mặc định đổi theo; kỳ nhập tay khác kỳ mặc định và giảm trừ lý do "hóa đơn gốc lập sai" (ADR-061) giữ nguyên.
 - **Mua TSCĐ:** không lưu cờ; suy từ TK 1332 hoặc từ dòng hàng dùng TK chỉ có trong danh sách TSCĐ (ADR-066).
 - **Tuổi nợ:** hạn nợ lấy của đối tượng, không có thì lấy mặc định của nhóm.
+
+## ADR-069 · Cảnh báo trước khi ghi sổ mua, bán và quỹ tiền mặt (2026-12-23)
+
+- **Chỉ cảnh báo, không chặn;** người dùng xác nhận thì vẫn ghi sổ, như cảnh báo xuất quá tồn (ADR-053).
+- **Không có dòng thuế:** hóa đơn mua, bán không có dòng thuế GTGT nào. Bộ dữ liệu thuế trực tiếp không cảnh báo.
+- **Bán hàng hóa không qua kho:** nhắc không có giá vốn tự động. Chỉ nhắc khi danh mục có kho đang dùng và không theo kiểm kê định kỳ.
+- **Âm quỹ:** mọi chứng từ làm giảm TK 111, kể cả phiếu chi sinh từ hóa đơn. Xét số dư cuối từng ngày, từ ngày hạch toán trở đi, theo từng TK quỹ.
+- **Trùng số hóa đơn:** hóa đơn bán cũng được nhắc khi lưu, so theo ký hiệu và số trên mọi khách hàng (hóa đơn mua so trong cùng nhà cung cấp).
+- **Xem trước bút toán:** hiện đủ lỗi, cảnh báo như khi ghi sổ, và giá vốn tạm tính của chứng từ bán lưu tạm (không ghi gì vào cơ sở dữ liệu).
+- **Dòng hàng nhập dở:** chỉ dòng trống hoàn toàn được bỏ qua khi lưu; dòng đã có mặt hàng, số lượng, diễn giải mà thiếu tài khoản hoặc số tiền thì báo lỗi.

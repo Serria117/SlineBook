@@ -452,6 +452,10 @@
             {
                 <div class="sb-text-warning">! @warning.Message</div>
             }
+            @if (_preview.HasEstimatedCost)
+            {
+                <div class="sb-muted">@InvoiceTexts.EstimatedCost</div>
+            }
             <div class="sb-table-wrap">
                 <table class="sb-table sb-striped">
                     <thead><tr><th style="width:70px">Bên</th><th style="width:120px">TK</th><th>Tên TK</th><th style="width:120px">TK đối ứng</th><th style="width:150px" class="num">@VoucherPageTexts.Amount</th><th>@VoucherPageTexts.Partner</th></tr></thead>
@@ -570,6 +574,10 @@
 
         /// <summary>Warehouse of this line when it differs from the voucher's; empty follows the voucher.</summary>
         public string WarehouseId { get; set; } = string.Empty;
+
+        /// <summary>Nothing was entered on the line, so saving may leave it out.</summary>
+        public bool IsEmpty => string.IsNullOrWhiteSpace(AccountText) && ItemId is null && string.IsNullOrWhiteSpace(ItemName)
+            && string.IsNullOrWhiteSpace(Description) && (Amount ?? 0m) == 0m && (Quantity ?? 0m) == 0m && (UnitPrice ?? 0m) == 0m;
     }
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
@@ -1150,7 +1158,7 @@
         }
 
         var fill = result.Value;
-        _lines.RemoveAll(l => l.AccountText.Length == 0 && l.ItemId is null && l.ItemName.Length == 0 && l.Description.Length == 0 && (l.Amount ?? 0m) == 0m);
+        _lines.RemoveAll(l => l.IsEmpty);
         var empty = _lines.Count == 0;
         var assets = IsPurchase && fill.IsFixedAsset;
         if (fill.Kind is { } kind && (kind != _purchaseKind || assets != _isFixedAsset))
@@ -1261,7 +1269,7 @@
         foreach (var line in _lines)
         {
             no++;
-            if (string.IsNullOrWhiteSpace(line.AccountText) && (line.Amount ?? 0m) == 0m)
+            if (line.IsEmpty)
             {
                 continue;
             }
