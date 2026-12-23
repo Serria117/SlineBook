@@ -21,6 +21,8 @@ public static class QuickCreate
         new("bank-debits", VoucherType.BankDebit, "BN"),
         new("general-vouchers", VoucherType.General, "NK"),
         new("offset-vouchers", VoucherType.Offset, "BT"),
+        new("stock-receipts", VoucherType.StockReceipt, "PNK"),
+        new("stock-issues", VoucherType.StockIssue, "PXK"),
     ];
 
     /// <summary>

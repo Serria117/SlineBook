@@ -40,6 +40,14 @@ public static class VoucherPostingChecker
     public static bool IsDebtAccount(string number) =>
         DebtPrefixes.Any(p => number.StartsWith(p, StringComparison.Ordinal));
 
+    /// <summary>
+    /// A count difference on a stock voucher waits on 1381 or 3381 without anybody owing it yet, so it needs no partner (ADR-074).
+    /// </summary>
+    private static bool NeedsPartner(VoucherType type, string number) =>
+        IsDebtAccount(number)
+        && !(VoucherTypeInfo.IsStockVoucher(type)
+            && (number.StartsWith("1381", StringComparison.Ordinal) || number.StartsWith("3381", StringComparison.Ordinal)));
+
     public static bool IsCashAccountNumber(string number) => number.StartsWith("111", StringComparison.Ordinal);
 
     public static bool IsBankAccountNumber(string number) => number.StartsWith(BankPrefix, StringComparison.Ordinal);
@@ -122,9 +130,9 @@ public static class VoucherPostingChecker
             {
                 CheckPartner(linePartner);
             }
-            else if (IsDebtAccount(debit.Number) || IsDebtAccount(credit.Number))
+            else if (NeedsPartner(voucher.Type, debit.Number) || NeedsPartner(voucher.Type, credit.Number))
             {
-                var debtNumber = IsDebtAccount(debit.Number) ? debit.Number : credit.Number;
+                var debtNumber = NeedsPartner(voucher.Type, debit.Number) ? debit.Number : credit.Number;
                 Error("voucher.partner_required", Format(VoucherTexts.PartnerRequired, line.LineNo, debtNumber));
             }
 

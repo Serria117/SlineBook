@@ -42,6 +42,12 @@ public sealed class SaveVoucherHandler(
             return forbidden;
         }
 
+        // Stock vouchers have checks of their own (ADR-074); only their form may write them.
+        if (VoucherTypeInfo.IsStockVoucher(command.Type))
+        {
+            return new Error("voucher.stock_form_only", VoucherTexts.StockFormOnly);
+        }
+
         await using var db = dbFactory.Create();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try

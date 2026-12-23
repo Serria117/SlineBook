@@ -4,12 +4,16 @@
 @using SlineBook.UI.Pages
 
 <SbDialog IsOpen="@(Voucher is not null)" IsOpenChanged="open => { if (!open) OnClose.InvokeAsync(); }" Title="@Voucher?.Number"
-          Width="@(Voucher is { } w && IsInvoice(w.Type) ? "1400px" : "1160px")" Dismissible="false">
+          Width="@(Voucher is { } w && (IsInvoice(w.Type) || VoucherTypeInfo.IsStockVoucher(w.Type)) ? "1400px" : "1160px")" Dismissible="false">
     @if (Voucher is { } v)
     {
         @if (IsInvoice(v.Type))
         {
             <InvoiceForm @key="v.Id" VoucherId="v.Id" Type="v.Type" OnClose="() => OnClose.InvokeAsync()" />
+        }
+        else if (VoucherTypeInfo.IsStockVoucher(v.Type))
+        {
+            <StockVoucherForm @key="v.Id" VoucherId="v.Id" Type="v.Type" IsDialog="true" OnClose="() => OnClose.InvokeAsync()" />
         }
         else if (v.Type is VoucherType.General or VoucherType.Offset)
         {

@@ -127,7 +127,7 @@ public sealed record PreviewEntryDto(int Seq, bool IsDebit, string AccountNumber
 
 /// <summary>
 /// What posting a saved voucher would write, with the errors and warnings posting would give. Writes nothing. The cost of
-/// goods of a draft sale, and the value difference of a draft purchase return, are estimates from the stock of the moment
+/// goods of a draft sale or stock issue, and the value difference of a draft purchase return, are estimates from the stock of the moment
 /// (<see cref="HasEstimatedCost"/>).
 /// </summary>
 public sealed record VoucherPreview(
@@ -163,15 +163,18 @@ public sealed class PreviewVoucherHandler(IDatasetDbContextFactory dbFactory, Au
 
         var byId = accounts.ToDictionary(a => a.Id);
         var names = partners.ToDictionary(p => p.Id, p => p.Name);
+        string? NameOf(Guid? id) => id is { } value && names.TryGetValue(value, out var name) ? name : null;
         var entries = new List<PreviewEntryDto>();
         foreach (var line in voucher.Lines.OrderBy(l => l.LineNo))
         {
-            if (!byId.TryGetValue(line.DebitAccountId, out var debit) || !byId.TryGetValue(line.CreditAccountId, out var credit))
+            // The entered line of a stock issue writes no entry; its Cost line, or the estimate below, does.
+            if (line.Kind == VoucherLineKind.StockIssue
+                || !byId.TryGetValue(line.DebitAccountId, out var debit) || !byId.TryGetValue(line.CreditAccountId, out var credit))
             {
                 continue;
             }
 
-            var partner = line.PartnerId is { } pid && names.TryGetValue(pid, out var name) ? name : null;
+            var partner = NameOf(line.PartnerId);
             entries.Add(new PreviewEntryDto(line.LineNo * 2 - 1, true, debit.Number, debit.Name, credit.Number, line.Amount, partner));
             entries.Add(new PreviewEntryDto(line.LineNo * 2, false, credit.Number, credit.Name, debit.Number, line.Amount, partner));
         }
@@ -208,8 +211,8 @@ public sealed class PreviewVoucherHandler(IDatasetDbContextFactory dbFactory, Au
         {
             lineNo++;
             var (debit, credit) = (byId[cost.DebitAccountId], byId[cost.CreditAccountId]);
-            entries.Add(new PreviewEntryDto(lineNo * 2 - 1, true, debit.Number, debit.Name, credit.Number, cost.Amount, null));
-            entries.Add(new PreviewEntryDto(lineNo * 2, false, credit.Number, credit.Name, debit.Number, cost.Amount, null));
+            entries.Add(new PreviewEntryDto(lineNo * 2 - 1, true, debit.Number, debit.Name, credit.Number, cost.Amount, NameOf(cost.PartnerId)));
+            entries.Add(new PreviewEntryDto(lineNo * 2, false, credit.Number, credit.Name, debit.Number, cost.Amount, NameOf(cost.PartnerId)));
         }
 
         return Result.Success(new VoucherPreview(entries, errors, warnings, costs.Count > 0));

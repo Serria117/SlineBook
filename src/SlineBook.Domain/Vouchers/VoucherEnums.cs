@@ -47,6 +47,12 @@ public enum VoucherType
 
     /// <summary>Đầu năm tài chính: chuyển lợi nhuận 4212 sang 4211.</summary>
     ProfitCarryForward = 15,
+
+    /// <summary>Phiếu nhập kho khác: goods received at a typed value against a chosen account (ADR-074).</summary>
+    StockReceipt = 16,
+
+    /// <summary>Phiếu xuất kho khác: goods issued at cost to a chosen account (ADR-074).</summary>
+    StockIssue = 17,
 }
 
 /// <summary>What an invoice or purchase voucher trades (owner decisions 2026-12-09): decides the accounts its lines may use.</summary>
@@ -108,4 +114,10 @@ public enum VoucherLineKind
 
     /// <summary>Dòng giá vốn sinh tự động khi xuất kho; không tính vào tổng tiền chứng từ.</summary>
     Cost = 3,
+
+    /// <summary>
+    /// Entered line of a stock issue voucher: the account that takes the cost against the inventory account, with amount 0
+    /// because the cost is only known from the stock costing. It never makes ledger rows (ADR-074).
+    /// </summary>
+    StockIssue = 4,
 }

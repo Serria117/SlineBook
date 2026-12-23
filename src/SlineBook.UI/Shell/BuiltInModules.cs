@@ -49,6 +49,10 @@ public static class BuiltInModules
         ["sales-adjustments"] = "sales",
         ["settlement"] = "general-ledger",
         ["offset-vouchers"] = "general-ledger",
+        ["stock-receipts"] = "inventory",
+        ["stock-issues"] = "inventory",
+        ["stock-report"] = "inventory",
+        ["opening-stock"] = "inventory",
         ["einvoice"] = "sales",
         ["account-ledger"] = "reports",
         ["vat-purchases"] = "reports",
@@ -59,11 +63,6 @@ public static class BuiltInModules
         ["options"] = "setup",
         ["account-rules"] = "setup",
         ["ui-gallery"] = "setup",
-    };
-
-    private static readonly Dictionary<string, string> Badges = new()
-    {
-        ["inventory"] = UiText.WaveBadge9,
     };
 
     public static IEnumerable<ModuleDefinition> All(bool includeDeveloperPages)
@@ -109,11 +108,6 @@ public static class BuiltInModules
                 if (id == "setup")
                 {
                     result = result with { PinToBottom = true };
-                }
-
-                if (Badges.TryGetValue(id, out var badge))
-                {
-                    result = result with { Badge = badge };
                 }
             }
 
@@ -314,6 +308,21 @@ public static class BuiltInModules
             Order = order++,
             MenuGroup = UiText.MenuBusiness,
         };
+        foreach (var (id, type, keywords) in new (string, VoucherType, string[])[]
+        {
+            ("stock-receipts", VoucherType.StockReceipt, ["phiếu nhập kho", "nhập kho khác", "nhập thừa", "kiểm kê", "pnk", "152", "156", "kho"]),
+            ("stock-issues", VoucherType.StockIssue, ["phiếu xuất kho", "xuất kho khác", "xuất dùng", "xuất thiếu", "kiểm kê", "pxk", "152", "156", "kho"]),
+        })
+        {
+            yield return new ModuleDefinition(id, VoucherPageTexts.TypeName(type), "box", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
+                keywords, new Dictionary<string, object?> { [nameof(VoucherList.Type)] = type, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(type) })
+            {
+                Order = order++,
+                MenuGroup = UiText.MenuBusiness,
+                Sectors = BusinessSector.Trade | BusinessSector.Manufacturing | BusinessSector.Construction,
+            };
+        }
+
         yield return new ModuleDefinition("general-vouchers", VoucherPageTexts.TypeName(VoucherType.General), "list", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,
             ["chứng từ nghiệp vụ khác", "bút toán", "nk", "định khoản"],
             new Dictionary<string, object?> { [nameof(VoucherList.Type)] = VoucherType.General, [nameof(VoucherList.Title)] = VoucherPageTexts.TypeName(VoucherType.General) })

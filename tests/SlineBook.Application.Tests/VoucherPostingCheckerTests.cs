@@ -73,6 +73,24 @@ public class VoucherPostingCheckerTests
             .ShouldContain("voucher.account_missing");
     }
 
+    [Theory]
+    [InlineData("1381", "3381", false)]
+    [InlineData("1388", "3388", true)]
+    public void A_count_difference_on_a_stock_voucher_needs_no_partner(string shortage, string surplus, bool partnerNeeded)
+    {
+        var goods = Regime("156");
+        var missing = Regime(shortage);
+        var extra = Regime(surplus);
+        var context = Context([goods, missing, extra]);
+
+        string[] Post(VoucherType type, VoucherLineInput line) => Codes(VoucherPostingChecker.Check(General(type, line), context));
+
+        Post(VoucherType.StockReceipt, new VoucherLineInput(goods.Id, extra.Id, 50m)).Contains("voucher.partner_required").ShouldBe(partnerNeeded);
+        Post(VoucherType.StockIssue, new VoucherLineInput(missing.Id, goods.Id, 0m, Kind: VoucherLineKind.StockIssue))
+            .Contains("voucher.partner_required").ShouldBe(partnerNeeded);
+        Post(VoucherType.General, new VoucherLineInput(goods.Id, extra.Id, 50m)).ShouldContain("voucher.partner_required");
+    }
+
     [Fact]
     public void A_debt_account_needs_an_active_partner()
     {

@@ -87,6 +87,7 @@ public static class VoucherTexts
 
     public const string ActionCreated = "Tạo";
     public const string ActionEdited = "Sửa";
+    public const string StockFormOnly = "Phiếu nhập kho, xuất kho chỉ được lập và sửa trên màn hình phiếu kho.";
     public const string ActionPosted = "Ghi sổ";
     public const string ActionUnposted = "Bỏ ghi sổ";
 }

@@ -1,0 +1,871 @@
+@* "Phiếu nhập kho khác" and "Phiếu xuất kho khác" (ADR-074): header and item lines. A receipt has a typed value per
+   line; the value of an issue comes from the stock costing when it is posted. A posted voucher is read-only until unposted. *@
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Catalogs
+@using SlineBook.Application.Common
+@using SlineBook.Application.Inventory
+@using SlineBook.Application.Opening
+@using SlineBook.Application.Security
+@using SlineBook.Application.Vouchers
+@using SlineBook.Domain.Catalogs
+@using SlineBook.Domain.Vouchers
+@using PermissionCodes = SlineBook.Domain.Security.Permissions
+@inject IQueryHandler<GetVoucherQuery, Result<VoucherDto>> GetVoucher
+@inject IQueryHandler<PreviewVoucherQuery, Result<VoucherPreview>> PreviewHandler
+@inject IQueryHandler<GetOpeningOptionsQuery, Result<OpeningOptions>> GetOptions
+@inject IQueryHandler<ListItemsQuery, Result<IReadOnlyList<ItemDto>>> ListItems
+@inject IQueryHandler<ListCatalogItemsQuery, Result<IReadOnlyList<CatalogItemDto>>> ListWarehouses
+@inject ICommandHandler<SaveStockVoucherCommand, Result<SavedVoucher>> SaveHandler
+@inject ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>> PostHandler
+@inject ICommandHandler<UnpostVoucherCommand, Result> UnpostHandler
+@inject ICommandHandler<DeleteVoucherCommand, Result> DeleteHandler
+@inject Authorizer Authorizer
+@inject IShellService Shell
+@inject ToastService Toasts
+@inject ShortcutService Shortcuts
+@inject TabContext Tab
+@implements IDisposable
+
+@{
+    RenderFragment actions = @<text>
+        @if (IsNewEntry)
+        {
+            <label class="sb-check" style="margin-right:auto">
+                <input type="checkbox" @bind="_continueEntry" />
+                @VoucherPageTexts.ContinueEntry
+            </label>
+        }
+        <SbToolbar>
+            <SbToolbarButton Text="@UiText.Save" Primary="true" Tooltip="Ctrl+S" Disabled="@(!CanEdit || _busy || !_canPost)" OnClick="SaveAndPostAsync" />
+            <SbToolbarButton Text="@VoucherPageTexts.SaveDraft" Tooltip="Ctrl+Shift+S" Disabled="@(!CanEdit || _busy)" OnClick="() => SaveAsync()" />
+            @if (!IsNewEntry)
+            {
+                <SbToolbarButton Text="@VoucherPageTexts.Post" Tooltip="F9" Disabled="@(_posted || _busy || !_canPost)" OnClick="PostAsync" />
+                @if (_posted)
+                {
+                    <SbToolbarButton Text="@UiText.Edit" Tooltip="@VoucherPageTexts.EditTooltip" Disabled="@(_busy || !_canUnpost || !_canUpdate)" OnClick="EditAsync" />
+                }
+                <SbToolbarButton Text="@VoucherPageTexts.Unpost" Disabled="@(!_posted || _busy || !_canUnpost)" OnClick="UnpostAsync" />
+            }
+            <SbToolbarButton Text="@UiText.Delete" Danger="true" Disabled="@(_posted || _id is null || _busy || !_canDelete)" OnClick="DeleteAsync" />
+            @if (IsDialog)
+            {
+                <SbToolbarButton Text="@UiText.Close" OnClick="CloseClickAsync" />
+            }
+        </SbToolbar>
+    </text>;
+}
+
+<div class="sb-page">
+    <div class="sb-page-header">
+        <div>
+            <h1>@VoucherPageTexts.TypeName(Type) @_number</h1>
+            <div class="sb-subtitle">
+                <span class="sb-badge @(_posted ? "sb-badge-success" : "sb-badge-muted")">@(_posted ? VoucherPageTexts.Posted : VoucherPageTexts.Draft)</span>
+                @if (_posted)
+                {
+                    <span class="sb-muted"> · @VoucherPageTexts.Locked</span>
+                }
+            </div>
+        </div>
+        @if (!IsDialog)
+        {
+            @actions
+        }
+    </div>
+
+    @if (_loadError is not null)
+    {
+        <div class="sb-error">@_loadError</div>
+    }
+    else
+    {
+        <div class="sb-form-grid sb-form-grid-2">
+            <SbFormField Label="@VoucherPageTexts.Partner">
+                <SbComboBox Items="_partnerOptions" @bind-Value="_partnerText" @bind-Value:after="MarkDirty"
+                            OnCreateNew="@(n => OpenPartnerDialog(n))" AllowCreate="CanCreatePartner"
+                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectPartnerPlaceholder"
+                            CodeHeader="@UiText.ComboPartnerCodeHeader" NameHeader="@UiText.ComboPartnerNameHeader" CodeWidth="90px" />
+            </SbFormField>
+            <SbFormField Label="@VoucherPageTexts.Number">
+                <input @bind="_number" @bind:event="oninput" @bind:after="MarkDirty" maxlength="30" disabled="@(!CanEdit)" placeholder="@VoucherPageTexts.AutoNumber" />
+            </SbFormField>
+            <SbFormField Label="@VoucherPageTexts.VoucherDate" Required="true">
+                <SbDateInput Value="_voucherDate" ValueChanged="d => { _voucherDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+            </SbFormField>
+            <SbFormField Label="@VoucherPageTexts.PostingDate" Required="true">
+                <SbDateInput Value="_postingDate" ValueChanged="d => { _postingDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
+            </SbFormField>
+            <SbFormField Label="@VoucherPageTexts.Description">
+                <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
+            </SbFormField>
+        </div>
+
+        <div class="sb-section-header sb-mt">
+            <span>@(IsReceipt ? StockVoucherTexts.ReceiptLines : StockVoucherTexts.IssueLines)</span>
+            <div class="sb-warehouse-pick">
+                <label>@StockPageTexts.Warehouse</label>
+                <select class="sb-input" disabled="@(!CanEdit)" value="@_warehouseId" @onchange="e => { _warehouseId = e.Value?.ToString() ?? string.Empty; MarkDirty(); }">
+                    <option value="">@StockPageTexts.ChooseWarehouse</option>
+                    @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == _warehouseId))
+                    {
+                        <option value="@w.Id" selected="@(w.Id.ToString() == _warehouseId)">@w.Name</option>
+                    }
+                </select>
+                @if (_warehouses.Count == 0)
+                {
+                    <span class="sb-muted">@StockPageTexts.NoWarehouseHint</span>
+                }
+            </div>
+        </div>
+        <div class="sb-table-wrap">
+            @* The minimum width keeps codes and names readable; the wrapper scrolls sideways on a narrow window. *@
+            <table class="sb-table sb-line-table" style="min-width:@(IsReceipt ? "1560px" : "1340px")">
+                <thead>
+                    <tr>
+                        <th style="width:150px">@StockPageTexts.ItemCode</th>
+                        <th style="width:230px">@StockPageTexts.ItemName</th>
+                        <th style="width:70px">@StockPageTexts.Unit</th>
+                        <th style="width:170px">@StockPageTexts.Warehouse</th>
+                        <th style="width:100px" class="num">@StockPageTexts.Quantity</th>
+                        @if (IsReceipt)
+                        {
+                            <th style="width:120px" class="num">@StockVoucherTexts.UnitPrice</th>
+                            <th style="width:135px" class="num">@StockVoucherTexts.LineAmount</th>
+                            <th style="width:190px">@StockVoucherTexts.CounterAccount</th>
+                            <th style="width:160px">@StockVoucherTexts.InventoryAccount</th>
+                        }
+                        else
+                        {
+                            <th style="width:220px">@StockVoucherTexts.CostAccount</th>
+                            @if (_posted)
+                            {
+                                <th style="width:135px" class="num">@StockVoucherTexts.IssueValue</th>
+                            }
+                        }
+                        <th style="min-width:180px">@VoucherPageTexts.Description</th>
+                        <th style="width:70px"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in _lines)
+                    {
+                        <tr>
+                            <td>
+                                <SbComboBox Items="_itemOptions" Value="@line.ItemText" ValueChanged="v => OnItemChanged(line, v)"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ItemPlaceholder"
+                                            CodeHeader="@UiText.ItemCodeHeader" NameHeader="@UiText.ItemNameHeader" CodeWidth="110px"
+                                            OnCreateNew="@(n => OpenItemDialog(n, line))" AllowCreate="CanCreateItem" />
+                            </td>
+                            <td><input class="sb-input" @bind="line.ItemName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="255" disabled="@(!CanEdit)" /></td>
+                            <td><input class="sb-input" @bind="line.UnitName" @bind:event="oninput" @bind:after="MarkDirty" maxlength="50" disabled="@(!CanEdit)" /></td>
+                            <td>
+                                <select class="sb-input" disabled="@(!CanEdit)" value="@line.WarehouseId" @onchange="e => { line.WarehouseId = e.Value?.ToString() ?? string.Empty; line.InventoryText = string.Empty; MarkDirty(); }">
+                                    <option value="">@StockPageTexts.SameWarehouse</option>
+                                    @foreach (var w in _warehouses.Where(w => w.IsActive || w.Id.ToString() == line.WarehouseId))
+                                    {
+                                        <option value="@w.Id" selected="@(w.Id.ToString() == line.WarehouseId)">@w.Name</option>
+                                    }
+                                </select>
+                            </td>
+                            <td class="num"><SbNumberInput Decimals="6" Value="line.Quantity" ValueChanged="v => OnQuantityChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                            @if (IsReceipt)
+                            {
+                                <td class="num"><SbNumberInput Decimals="6" Value="line.UnitPrice" ValueChanged="v => OnUnitPriceChanged(line, v)" Disabled="@(!CanEdit)" /></td>
+                                <td class="num"><SbNumberInput Value="line.Amount" ValueChanged="v => { line.Amount = v; MarkDirty(); }" Disabled="@(!CanEdit)" /></td>
+                            }
+                            <td>
+                                <SbComboBox Items="_accountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
+                                            Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                            CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                            </td>
+                            @if (IsReceipt)
+                            {
+                                <td>
+                                    <SbComboBox Items="_inventoryOptions" @bind-Value="line.InventoryText" @bind-Value:after="MarkDirty"
+                                                Disabled="@(!CanEdit)" Placeholder="@StockVoucherTexts.AutoAccount"
+                                                CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
+                                </td>
+                            }
+                            else if (_posted)
+                            {
+                                <td class="num">@SbFormat.Number(line.Cost, 0)</td>
+                            }
+                            <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
+                            <td class="num"><button type="button" class="sb-btn sb-btn-danger" disabled="@(!CanEdit)" @onclick="() => RemoveLine(line)">@UiText.Delete</button></td>
+                        </tr>
+                    }
+                </tbody>
+                @if (IsReceipt)
+                {
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="6">@VoucherPageTexts.Total</td>
+                            <td class="num">@SbFormat.Number(_lines.Sum(l => l.Amount ?? 0m), 0)</td>
+                            <td colspan="4"></td>
+                        </tr>
+                    </tfoot>
+                }
+                else if (_posted)
+                {
+                    <tfoot>
+                        <tr class="sb-strong">
+                            <td colspan="6">@VoucherPageTexts.Total</td>
+                            <td class="num">@SbFormat.Number(_total, 0)</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+        <div class="sb-actions sb-pad">
+            <button type="button" class="sb-btn" disabled="@(!CanEdit)" @onclick="AddLine">@VoucherPageTexts.AddLine</button>
+        </div>
+        @if (!IsReceipt && !_posted)
+        {
+            <div class="sb-muted sb-pad">@StockVoucherTexts.CostAtPosting</div>
+        }
+
+        @if (_formError is not null)
+        {
+            <div class="sb-field-error sb-pad">@_formError</div>
+        }
+
+        @if (_preview is not null)
+        {
+            <div class="sb-section-header sb-mt">@VoucherPageTexts.Preview</div>
+            @foreach (var error in _preview.Errors)
+            {
+                <div class="sb-text-danger">✗ @error.Message</div>
+            }
+            @foreach (var warning in _preview.Warnings)
+            {
+                <div class="sb-text-warning">! @warning.Message</div>
+            }
+            @if (!IsReceipt && _preview.HasEstimatedCost)
+            {
+                <div class="sb-strong">@string.Format(StockVoucherTexts.EstimatedCost, SbFormat.Number(_preview.Entries.Where(e => e.IsDebit).Sum(e => e.Amount), 0))</div>
+            }
+            <div class="sb-table-wrap">
+                <table class="sb-table sb-striped">
+                    <thead><tr><th style="width:70px">@StockVoucherTexts.PreviewSide</th><th style="width:120px">@StockVoucherTexts.PreviewAccount</th><th>@StockVoucherTexts.PreviewAccountName</th><th style="width:120px">@StockVoucherTexts.CounterAccount</th><th style="width:150px" class="num">@VoucherPageTexts.Amount</th><th style="width:200px">@VoucherPageTexts.Partner</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in _preview.Entries)
+                        {
+                            <tr>
+                                <td>@(e.IsDebit ? StockVoucherTexts.Debit : StockVoucherTexts.Credit)</td>
+                                <td class="sb-strong" style="padding-left:@(e.IsDebit ? 8 : 28)px">@e.AccountNumber</td>
+                                <td>@e.AccountName</td>
+                                <td>@e.CounterAccountNumber</td>
+                                <td class="num">@SbFormat.Number(e.Amount, 0)</td>
+                                <td>@e.PartnerName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (_history.Count > 0)
+        {
+            <div class="sb-section-header sb-mt">@VoucherPageTexts.History</div>
+            <ul class="sb-muted">
+                @foreach (var h in _history)
+                {
+                    <li>@h.At.LocalDateTime.ToString("dd/MM/yyyy HH:mm") · @h.By · @h.Action @h.Summary</li>
+                }
+            </ul>
+        }
+    }
+
+    @if (IsDialog)
+    {
+        <div class="sb-dialog-actions">@actions</div>
+    }
+</div>
+
+<PartnerQuickCreate IsOpen="_partnerDialogOpen" IsOpenChanged="v => _partnerDialogOpen = v"
+                    Role="PartnerRole" InitialName="@_partnerDialogName" OnCreated="OnPartnerCreated" />
+
+<ItemDialog IsOpen="_itemDialogOpen" IsOpenChanged="v => _itemDialogOpen = v"
+            InitialName="@_itemDialogName" Kinds="StockKinds" OnSaved="OnItemCreated" />
+
+@code {
+    private static readonly IReadOnlyList<ItemKind> StockKinds = Enum.GetValues<ItemKind>().Where(k => k != ItemKind.Service).ToList();
+
+    private OpeningOptions _options = new([], []);
+    private IReadOnlyList<SbComboOption> _accountOptions = [], _inventoryOptions = [], _partnerOptions = [], _itemOptions = [];
+    private Dictionary<Guid, ItemDto> _itemsById = [];
+    private List<CatalogItemDto> _warehouses = [];
+    private readonly List<LineRow> _lines = [];
+    private IReadOnlyList<VoucherHistoryDto> _history = [];
+    private VoucherPreview? _preview;
+    private Guid? _id;
+    private uint _rowVersion;
+    private decimal _total;
+    private string _number = string.Empty, _description = string.Empty, _partnerText = string.Empty, _warehouseId = string.Empty;
+    private string? _loadError;
+
+    // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
+    private string? _formError { get => field; set => field = Toasts.Report(value); }
+    private DateOnly? _voucherDate, _postingDate;
+    private bool _posted, _busy, _canCreate, _canUpdate, _canPost, _canUnpost, _canDelete;
+
+    [Parameter] public Guid? VoucherId { get; set; }
+
+    /// <summary>Shown in a modal dialog of the voucher list instead of its own tab.</summary>
+    [Parameter] public bool IsDialog { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Opened with "Sửa": a posted voucher is unposted on load so it can be edited at once.</summary>
+    [Parameter] public bool StartEditing { get; set; }
+
+    [Parameter, EditorRequired] public VoucherType Type { get; set; }
+
+    private sealed class LineRow
+    {
+        public Guid? ItemId { get; set; }
+
+        public string ItemText { get; set; } = string.Empty;
+
+        public string ItemName { get; set; } = string.Empty;
+
+        public string UnitName { get; set; } = string.Empty;
+
+        /// <summary>Warehouse of this line when it differs from the voucher's; empty follows the voucher.</summary>
+        public string WarehouseId { get; set; } = string.Empty;
+
+        public decimal? Quantity { get; set; }
+
+        public decimal? UnitPrice { get; set; }
+
+        public decimal? Amount { get; set; }
+
+        public string InventoryText { get; set; } = string.Empty;
+
+        /// <summary>Counterpart of a receipt, cost account of an issue.</summary>
+        public string AccountText { get; set; } = string.Empty;
+
+        public string Description { get; set; } = string.Empty;
+
+        /// <summary>Value of the goods issued, once posted.</summary>
+        public decimal Cost { get; set; }
+    }
+
+    private bool IsReceipt => Type == VoucherType.StockReceipt;
+
+    private bool CanEdit => !_posted && (_id is null ? _canCreate : _canUpdate);
+
+    private static string AccountLabel(OpeningAccountOption a) => $"{a.Number} – {a.Name}";
+
+    private static string PartnerLabel(OpeningPartnerOption p) => $"{p.Code} – {p.Name}";
+
+    private OpeningAccountOption? FindAccount(string text) =>
+        _options.Accounts.FirstOrDefault(a => AccountLabel(a) == text || a.Number == text.Trim());
+
+    private OpeningPartnerOption? FindPartner(string text) =>
+        _options.Partners.FirstOrDefault(p => PartnerLabel(p) == text || p.Code == text.Trim());
+
+    // Partner quick creation
+    private bool _partnerDialogOpen;
+    private string? _partnerDialogName;
+    private bool? _canCreatePartner;
+
+    private bool CanCreatePartner => _canCreatePartner ??= Authorizer.Require(PermissionCodes.PartnerCreate) is null;
+
+    private SlineBook.Domain.Partners.PartnerRoleType PartnerRole =>
+        IsReceipt ? SlineBook.Domain.Partners.PartnerRoleType.Supplier : SlineBook.Domain.Partners.PartnerRoleType.Customer;
+
+    private void OpenPartnerDialog(string typed)
+    {
+        _partnerDialogName = typed;
+        _partnerDialogOpen = true;
+    }
+
+    private void OnPartnerCreated(OpeningPartnerOption created)
+    {
+        _options = _options with { Partners = _options.Partners.Append(created).OrderBy(p => p.Code, StringComparer.Ordinal).ToList() };
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
+        _partnerText = PartnerLabel(created);
+        MarkDirty();
+    }
+
+    // Item quick creation
+    private bool _itemDialogOpen;
+    private string? _itemDialogName;
+    private LineRow? _itemDialogLine;
+    private bool? _canCreateItem;
+
+    private bool CanCreateItem => _canCreateItem ??= Authorizer.Require(PermissionCodes.CatalogManage) is null;
+
+    private void OpenItemDialog(string typed, LineRow line)
+    {
+        _itemDialogName = typed;
+        _itemDialogLine = line;
+        _itemDialogOpen = true;
+    }
+
+    private void OnItemCreated(ItemDto created)
+    {
+        _itemsById[created.Id] = created;
+        RebuildItemOptions();
+        if (_itemDialogLine is { } line)
+        {
+            OnItemChanged(line, created.Code);
+        }
+
+        _itemDialogLine = null;
+    }
+
+    private void RebuildItemOptions() =>
+        _itemOptions = _itemsById.Values.Where(i => i.IsActive && StockKinds.Contains(i.Kind)).OrderBy(i => i.Code, StringComparer.OrdinalIgnoreCase)
+            .Select(i => new SbComboOption(i.Code, i.Code, i.Name, displayText: i.Code)).ToList();
+
+    private void OnItemChanged(LineRow line, string? code)
+    {
+        var item = _itemsById.Values.FirstOrDefault(i => i.IsActive && string.Equals(i.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            line.ItemId = null;
+            line.ItemText = string.Empty;
+        }
+        else
+        {
+            line.ItemId = item.Id;
+            line.ItemText = item.Code;
+            line.ItemName = item.Name;
+            line.UnitName = item.UnitName ?? string.Empty;
+        }
+
+        // The inventory account follows the goods again.
+        line.InventoryText = string.Empty;
+        MarkDirty();
+    }
+
+    private void OnQuantityChanged(LineRow line, decimal? quantity)
+    {
+        line.Quantity = quantity;
+        RecalculateAmount(line);
+        MarkDirty();
+    }
+
+    private void OnUnitPriceChanged(LineRow line, decimal? price)
+    {
+        line.UnitPrice = price;
+        RecalculateAmount(line);
+        MarkDirty();
+    }
+
+    /// <summary>Amount = quantity × unit price (rounded to VND) whenever both are present; the amount can still be typed over.</summary>
+    private void RecalculateAmount(LineRow line)
+    {
+        if (IsReceipt && line.Quantity is { } quantity && line.UnitPrice is { } price)
+        {
+            line.Amount = Math.Round(quantity * price, 0, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _continueEntry = ContinueEntry;
+        _canCreate = Authorizer.Require(PermissionCodes.VoucherCreate) is null;
+        _canUpdate = Authorizer.Require(PermissionCodes.VoucherUpdate) is null;
+        _canPost = Authorizer.Require(PermissionCodes.VoucherPost) is null;
+        _canUnpost = Authorizer.Require(PermissionCodes.VoucherUnpost) is null;
+        _canDelete = Authorizer.Require(PermissionCodes.VoucherDelete) is null;
+        Shortcuts.Pressed += OnShortcut;
+        var options = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        if (options.IsFailure)
+        {
+            _loadError = options.Error!.Message;
+            return;
+        }
+
+        _options = options.Value;
+        _accountOptions = SbComboOptions.FromAccounts(_options, a => !StockAccounts.IsStockCardAccount(a.Number));
+        _inventoryOptions = SbComboOptions.FromAccounts(_options, a => StockAccounts.IsStockCardAccount(a.Number));
+        _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
+        var items = await ListItems.HandleAsync(new ListItemsQuery(null, true));
+        _itemsById = items.IsSuccess ? items.Value.ToDictionary(i => i.Id) : [];
+        RebuildItemOptions();
+        var warehouses = await ListWarehouses.HandleAsync(new ListCatalogItemsQuery("warehouses", null, true));
+        _warehouses = warehouses.IsSuccess ? warehouses.Value.ToList() : [];
+
+        _id = VoucherId;
+        if (_id is { } id)
+        {
+            await LoadAsync(id);
+            if (StartEditing && _posted)
+            {
+                await UnpostForEditAsync(id);
+            }
+        }
+        else
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            _voucherDate = _postingDate = today;
+            _warehouseId = _warehouses.FirstOrDefault(w => w.IsActive)?.Id.ToString() ?? string.Empty;
+            AddLine();
+        }
+    }
+
+    private async Task LoadAsync(Guid id)
+    {
+        var result = await GetVoucher.HandleAsync(new GetVoucherQuery(id));
+        if (result.IsFailure)
+        {
+            _loadError = result.Error!.Message;
+            return;
+        }
+
+        var v = result.Value;
+        _id = v.Id;
+        _rowVersion = v.RowVersion;
+        _number = v.Number;
+        _description = v.Description ?? string.Empty;
+        _voucherDate = v.VoucherDate;
+        _postingDate = v.PostingDate;
+        _posted = v.Status == VoucherStatus.Posted;
+        _history = v.History;
+        _total = v.TotalAmount;
+        var accounts = _options.Accounts.ToDictionary(a => a.Id);
+        string AccountText(Guid accountId) => accounts.TryGetValue(accountId, out var a) ? AccountLabel(a) : string.Empty;
+        _partnerText = v.PartnerId is { } pid && _options.Partners.FirstOrDefault(p => p.Id == pid) is { } partner ? PartnerLabel(partner) : string.Empty;
+
+        var entered = v.Lines.Where(l => l.Kind != VoucherLineKind.Cost).OrderBy(l => l.LineNo).ToList();
+        var mainWarehouse = entered.Where(l => l.WarehouseId != null)
+            .GroupBy(l => l.WarehouseId!.Value).OrderByDescending(g => g.Count()).Select(g => (Guid?)g.Key).FirstOrDefault();
+        _warehouseId = mainWarehouse?.ToString() ?? _warehouses.FirstOrDefault(w => w.IsActive)?.Id.ToString() ?? string.Empty;
+        _lines.Clear();
+        foreach (var l in entered)
+        {
+            _lines.Add(new LineRow
+            {
+                ItemId = l.ItemId,
+                ItemText = l.ItemId is { } itemId && _itemsById.TryGetValue(itemId, out var item) ? item.Code : string.Empty,
+                ItemName = l.ItemName ?? string.Empty,
+                UnitName = l.UnitName ?? string.Empty,
+                WarehouseId = l.WarehouseId is { } wid && wid != mainWarehouse ? wid.ToString() : string.Empty,
+                Quantity = l.Quantity,
+                UnitPrice = l.UnitPrice,
+                Amount = IsReceipt ? l.Amount : null,
+                InventoryText = IsReceipt ? AccountText(l.DebitAccountId) : string.Empty,
+                AccountText = AccountText(IsReceipt ? l.CreditAccountId : l.DebitAccountId),
+                Description = l.Description ?? string.Empty,
+                Cost = v.Lines.Where(c => c.Kind == VoucherLineKind.Cost && c.SourceLineId == l.Id).Sum(c => c.Amount),
+            });
+        }
+
+        if (_lines.Count == 0)
+        {
+            AddLine();
+        }
+
+        if (!IsDialog)
+        {
+            Tab.SetTitle(v.Number);
+        }
+
+        Tab.SetDirty(false);
+        var preview = await PreviewHandler.HandleAsync(new PreviewVoucherQuery(id));
+        _preview = preview.IsSuccess ? preview.Value : null;
+    }
+
+    private void AddLine() => _lines.Add(new LineRow());
+
+    private void RemoveLine(LineRow line)
+    {
+        _lines.Remove(line);
+        MarkDirty();
+    }
+
+    private void MarkDirty() => Tab.SetDirty(true);
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_busy || !CanEdit)
+        {
+            return false;
+        }
+
+        _formError = null;
+        if (_voucherDate is null || _postingDate is null)
+        {
+            _formError = StockVoucherTexts.DatesRequired;
+            return false;
+        }
+
+        Guid? partnerId = null;
+        if (!string.IsNullOrWhiteSpace(_partnerText))
+        {
+            partnerId = FindPartner(_partnerText)?.Id;
+            if (partnerId is null)
+            {
+                _formError = StockVoucherTexts.PickHeaderPartner;
+                return false;
+            }
+        }
+
+        var inputs = new List<StockVoucherLineInput>();
+        var no = 0;
+        foreach (var line in _lines)
+        {
+            no++;
+            if (line.ItemId is null && line.Quantity is null && line.Amount is null
+                && string.IsNullOrWhiteSpace(line.AccountText) && string.IsNullOrWhiteSpace(line.ItemName))
+            {
+                continue;
+            }
+
+            if (line.ItemId is null)
+            {
+                _formError = string.Format(StockVoucherTexts.PickItem, no);
+                return false;
+            }
+
+            Guid? accountId = null;
+            if (!string.IsNullOrWhiteSpace(line.AccountText))
+            {
+                accountId = FindAccount(line.AccountText)?.Id;
+                if (accountId is null)
+                {
+                    _formError = string.Format(VoucherPageTexts.PickAccount, no);
+                    return false;
+                }
+            }
+
+            Guid? inventoryId = null;
+            if (IsReceipt && !string.IsNullOrWhiteSpace(line.InventoryText))
+            {
+                inventoryId = FindAccount(line.InventoryText)?.Id;
+                if (inventoryId is null)
+                {
+                    _formError = string.Format(VoucherPageTexts.PickAccount, no);
+                    return false;
+                }
+            }
+
+            var warehouse = string.IsNullOrEmpty(line.WarehouseId) ? _warehouseId : line.WarehouseId;
+            inputs.Add(new StockVoucherLineInput(
+                line.ItemId,
+                Trimmed(line.ItemName),
+                Trimmed(line.UnitName),
+                line.Quantity,
+                Guid.TryParse(warehouse, out var warehouseId) ? warehouseId : null,
+                accountId,
+                IsReceipt ? line.Amount ?? 0m : 0m,
+                IsReceipt ? line.UnitPrice : null,
+                inventoryId,
+                Trimmed(line.Description)));
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await SaveHandler.HandleAsync(new SaveStockVoucherCommand(
+                _id, Type, Trimmed(_number), _voucherDate.Value, _postingDate.Value, partnerId, Trimmed(_description), inputs, _rowVersion));
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return false;
+            }
+
+            _id = result.Value.Id;
+            _unpostedForEdit = false;
+            Toasts.Show(string.Format(VoucherPageTexts.Saved, result.Value.Number), ToastKind.Success);
+            await LoadAsync(result.Value.Id);
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string? Trimmed(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private bool _continueEntry;
+
+    /// <summary>Ticked "Tiếp tục nhập", carried over to the next new voucher.</summary>
+    [Parameter] public bool ContinueEntry { get; set; }
+
+    /// <summary>Asks the list to replace this form with an empty one after "Lưu".</summary>
+    [Parameter] public EventCallback OnContinue { get; set; }
+
+    /// <summary>Adding a voucher that is not posted yet: the footer offers no "Ghi sổ" / "Bỏ ghi sổ".</summary>
+    private bool IsNewEntry => VoucherId is null && !_posted;
+
+    /// <summary>"Lưu": saves and posts; with "Tiếp tục nhập" a new empty voucher follows.</summary>
+    private async Task SaveAndPostAsync()
+    {
+        if (!CanEdit || !_canPost || _busy || !await SaveAsync() || !await PostCoreAsync())
+        {
+            return;
+        }
+
+        if (VoucherId is null && _continueEntry)
+        {
+            await OnContinue.InvokeAsync();
+        }
+    }
+
+    private async Task PostAsync() => await PostCoreAsync();
+
+    private async Task<bool> PostCoreAsync()
+    {
+        if (Tab.IsDirty || _id is null)
+        {
+            if (!await SaveAsync())
+            {
+                return false;
+            }
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await PostHandler.HandleAsync(new PostVoucherCommand(_id!.Value));
+            if (result.IsSuccess && !result.Value.Posted && result.Value.Warnings.Count > 0)
+            {
+                var message = string.Format(VoucherPageTexts.ConfirmWarnings, string.Join('\n', result.Value.Warnings.Select(w => "- " + w.Message)));
+                if (await Shell.ConfirmAsync(message))
+                {
+                    result = await PostHandler.HandleAsync(new PostVoucherCommand(_id!.Value, true));
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            if (result.IsFailure)
+            {
+                _formError = result.Error!.Message;
+                return false;
+            }
+
+            _unpostedForEdit = false;
+            Toasts.Show(string.Format(VoucherPageTexts.PostedToast, _number), ToastKind.Success);
+            await LoadAsync(_id!.Value);
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UnpostAsync()
+    {
+        if (_id is not { } id || !await Shell.ConfirmAsync(string.Format(VoucherPageTexts.ConfirmUnpost, _number)))
+        {
+            return;
+        }
+
+        await UnpostCoreAsync(id);
+    }
+
+    /// <summary>"Sửa" on a posted voucher: unposts it without a prompt and leaves the form editable.</summary>
+    private Task EditAsync() => _id is { } id ? UnpostForEditAsync(id) : Task.CompletedTask;
+
+    private async Task UnpostForEditAsync(Guid id)
+    {
+        if (await UnpostCoreAsync(id))
+        {
+            _unpostedForEdit = true;
+        }
+        else if (_formError is { } message)
+        {
+            Toasts.Show(message, ToastKind.Error, 8000);
+        }
+    }
+
+    private async Task<bool> UnpostCoreAsync(Guid id)
+    {
+        _formError = null;
+        var result = await UnpostHandler.HandleAsync(new UnpostVoucherCommand(id));
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return false;
+        }
+
+        Toasts.Show(string.Format(VoucherPageTexts.UnpostedToast, _number), ToastKind.Success);
+        await LoadAsync(id);
+        return true;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_id is not { } id || !await Shell.ConfirmAsync(string.Format(VoucherPageTexts.ConfirmDelete, _number)))
+        {
+            return;
+        }
+
+        var result = await DeleteHandler.HandleAsync(new DeleteVoucherCommand(id));
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return;
+        }
+
+        Tab.SetDirty(false);
+        await CloseFormAsync();
+    }
+
+    private async Task CloseFormAsync()
+    {
+        if (IsDialog)
+        {
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            await Shell.CloseTabAsync(Tab.Key);
+        }
+    }
+
+    /// <summary>"Sửa" took the voucher out of the ledger and nothing has been saved since.</summary>
+    private bool _unpostedForEdit;
+
+    private async Task CloseClickAsync()
+    {
+        if (_busy || (Tab.IsDirty && !await Shell.ConfirmAsync(UiText.ConfirmCloseUnsaved)))
+        {
+            return;
+        }
+
+        if (_unpostedForEdit && _id is { } id)
+        {
+            _busy = true;
+            try
+            {
+                if (!await VoucherRepost.BeforeCloseAsync(PostHandler, Shell, Toasts, id, _number))
+                {
+                    return;
+                }
+
+                _unpostedForEdit = false;
+            }
+            finally
+            {
+                _busy = false;
+            }
+        }
+
+        Tab.SetDirty(false);
+        await CloseFormAsync();
+    }
+
+    private Task OnShortcut(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.Save => InvokeAsync(SaveAndPostAsync),
+        Shortcut.SaveDraft => InvokeAsync(() => SaveAsync()),
+        Shortcut.Post => InvokeAsync(IsNewEntry ? SaveAndPostAsync : PostAsync),
+        Shortcut.Escape when IsDialog => InvokeAsync(CloseClickAsync),
+        _ => Task.CompletedTask,
+    };
+
+    public void Dispose() => Shortcuts.Pressed -= OnShortcut;
+}

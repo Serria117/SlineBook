@@ -183,6 +183,7 @@ public static class DependencyInjection
         services.AddTransient<ICommandHandler<SaveOpeningStockCommand, Result>, SaveOpeningStockHandler>();
         services.AddTransient<ICommandHandler<DeleteOpeningStockCommand, Result>, DeleteOpeningStockHandler>();
         services.AddTransient<ICommandHandler<CalculateStockCostCommand, Result<StockCostResult>>, CalculateStockCostHandler>();
+        services.AddTransient<ICommandHandler<SaveStockVoucherCommand, Result<SavedVoucher>>, SaveStockVoucherHandler>();
         services.AddTransient<IQueryHandler<StockSummaryQuery, Result<IReadOnlyList<StockSummaryRow>>>, StockSummaryHandler>();
         services.AddTransient<IQueryHandler<StockCardQuery, Result<StockCard>>, StockCardHandler>();
         services.AddTransient<IQueryHandler<GetStockSettingsQuery, Result<StockSettingsDto>>, GetStockSettingsHandler>();

@@ -65,21 +65,21 @@ public static class PolicyTexts
     public static IReadOnlyList<PolicyOption<InventorySystem>> InventorySystems { get; } =
     [
         new(InventorySystem.Perpetual, "Kê khai thường xuyên"),
-        new(InventorySystem.Periodic, "Kiểm kê định kỳ"),
+        new(InventorySystem.Periodic, "Kiểm kê định kỳ (chưa hỗ trợ)"),
     ];
 
     public static IReadOnlyList<PolicyOption<InventoryCostingMethod>> InventoryCostingMethods { get; } =
     [
         new(InventoryCostingMethod.PeriodAverage, "Bình quân cuối kỳ"),
         new(InventoryCostingMethod.MovingAverage, "Bình quân tức thời"),
-        new(InventoryCostingMethod.Fifo, "Nhập trước xuất trước"),
-        new(InventoryCostingMethod.SpecificIdentification, "Đích danh"),
+        new(InventoryCostingMethod.Fifo, "Nhập trước xuất trước (chưa hỗ trợ)"),
+        new(InventoryCostingMethod.SpecificIdentification, "Đích danh (chưa hỗ trợ)"),
     ];
 
     public static IReadOnlyList<PolicyOption<InventoryCostingScope>> InventoryCostingScopes { get; } =
     [
         new(InventoryCostingScope.Uniform, "Một phương pháp cho mọi vật tư hàng hóa"),
-        new(InventoryCostingScope.PerItem, "Cho phép đặt riêng theo từng vật tư hàng hóa"),
+        new(InventoryCostingScope.PerItem, "Cho phép đặt riêng theo từng vật tư hàng hóa (chưa hỗ trợ)"),
     ];
 
     public static IReadOnlyList<PolicyOption<VatMethod>> VatMethods { get; } =

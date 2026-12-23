@@ -10,6 +10,7 @@ using SlineBook.Application.Partners;
 using SlineBook.Application.Vouchers;
 using SlineBook.Domain.Catalogs;
 using SlineBook.Domain.Partners;
+using SlineBook.Domain.Policies;
 using SlineBook.Domain.Vouchers;
 
 namespace SlineBook.Infrastructure.Tests;
@@ -340,7 +341,112 @@ public sealed class StockTests
         (await books.PostAsync(byHand.Value.Id)).Value.Warnings.ShouldContain(w => w.Code == "stock.allowance_outside");
     }
 
-    /// <summary>A TT200 dataset with one partner, warehouse and item, for the return and allowance tests.</summary>
+    [Fact]
+    public async Task Stock_vouchers_receive_at_a_typed_value_and_issue_at_cost_to_the_chosen_account()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(
+            pg, "Công ty phiếu kho", ct, new InitialPolicies(InventoryCosting: InventoryCostingMethod.MovingAverage));
+        var surplus = await books.LeafAsync("3381");
+        var workInProgress = await books.LeafAsync("154");
+        var expense = await books.LeafAsync("642");
+
+        Task<Result<SavedVoucher>> SaveAsync(VoucherType type, DateOnly date, params StockVoucherLineInput[] lines) =>
+            books.RunAsync<SaveStockVoucherCommand, Result<SavedVoucher>>(new SaveStockVoucherCommand(
+                null, type, null, date, date, books.Partner, "Kho khác", lines));
+
+        StockVoucherLineInput Line(Guid account, decimal quantity, decimal amount = 0m, Guid? inventory = null) =>
+            new(books.Item, null, null, quantity, books.Warehouse, account, amount, InventoryAccountId: inventory);
+
+        async Task<Guid> SavedAsync(VoucherType type, DateOnly date, params StockVoucherLineInput[] lines)
+        {
+            var saved = await SaveAsync(type, date, lines);
+            saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+            return saved.Value.Id;
+        }
+
+        async Task<VoucherDto> GetAsync(Guid id) => (await books.RunAsync<GetVoucherQuery, Result<VoucherDto>>(new GetVoucherQuery(id))).Value;
+
+        async Task StockShouldBeAsync(decimal quantity, decimal amount)
+        {
+            var summary = await books.RunAsync<StockSummaryQuery, Result<IReadOnlyList<StockSummaryRow>>>(new StockSummaryQuery(Day, Day.AddDays(10)));
+            summary.Value.Single().ClosingQuantity.ShouldBe(quantity);
+            summary.Value.Single().ClosingAmount.ShouldBe(amount);
+            (await books.BalanceAsync("156")).ShouldBe(amount);
+        }
+
+        // Only the stock form writes these vouchers, and goods on the stock card are not a counterpart.
+        var generic = await books.RunAsync<SaveVoucherCommand, Result<SavedVoucher>>(new SaveVoucherCommand(
+            null, VoucherType.StockReceipt, null, new VoucherHeader(Day, Day), [new VoucherLineInput(books.Inventory, workInProgress, 1m)]));
+        generic.Error!.Code.ShouldBe("voucher.stock_form_only");
+        var intoStock = await SaveAsync(VoucherType.StockReceipt, Day, Line(books.Inventory, 1m, 1_000m, books.Inventory));
+        intoStock.Error!.Code.ShouldBe("stock_voucher.stock_account");
+        var outToStock = await SaveAsync(VoucherType.StockIssue, Day, Line(books.Inventory, 1m));
+        outToStock.Error!.Code.ShouldBe("stock_voucher.stock_account");
+
+        // 10 units for 1.000.000 against 3381 and 10 units for 1.400.000 against 154: 20 units worth 2.400.000.
+        var receipt = await SavedAsync(
+            VoucherType.StockReceipt, Day,
+            Line(surplus, 10m, 1_000_000m, books.Inventory),
+            Line(workInProgress, 10m, 1_400_000m, books.Inventory));
+        await books.PostOkAsync(receipt);
+        (await GetAsync(receipt)).TotalAmount.ShouldBe(2_400_000m);
+        (await books.BalanceAsync("3381")).ShouldBe(-1_000_000m);
+        (await books.BalanceAsync("154")).ShouldBe(-1_400_000m);
+        await StockShouldBeAsync(20m, 2_400_000m);
+
+        // A draft issue of 5 units: nothing in the books and no total; the preview shows 5 × (2.400.000 / 20) = 600.000.
+        var issue = await SavedAsync(VoucherType.StockIssue, Day.AddDays(2), Line(expense, 5m));
+        (await GetAsync(issue)).TotalAmount.ShouldBe(0m);
+        var preview = (await books.RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(issue))).Value;
+        preview.Errors.ShouldBeEmpty();
+        preview.HasEstimatedCost.ShouldBeTrue();
+        preview.Entries.Count.ShouldBe(2);
+        preview.Entries.Single(e => e.IsDebit).AccountNumber.ShouldStartWith("642");
+        preview.Entries.Single(e => e.IsDebit).Amount.ShouldBe(600_000m);
+
+        // Posted: Nợ 642 / Có 156 600.000, and 2.400.000 - 600.000 = 1.800.000 left on 15 units.
+        await books.PostOkAsync(issue);
+        (await books.BalanceAsync("642")).ShouldBe(600_000m);
+        (await GetAsync(issue)).TotalAmount.ShouldBe(600_000m);
+        await StockShouldBeAsync(15m, 1_800_000m);
+
+        // 16 units when 15 are left.
+        var tooMuch = await SavedAsync(VoucherType.StockIssue, Day.AddDays(3), Line(expense, 16m));
+        (await books.PostAsync(tooMuch, true)).Error!.Code.ShouldBe("stock.negative");
+
+        // A receipt dated before the issue (10 units, 1.800.000): 30 units worth 4.200.000, so 140.000 a unit.
+        // The issue becomes 5 × 140.000 = 700.000 and leaves 25 units worth 4.200.000 - 700.000 = 3.500.000.
+        await books.PostOkAsync(await SavedAsync(VoucherType.StockReceipt, Day.AddDays(1), Line(workInProgress, 10m, 1_800_000m)));
+        (await books.BalanceAsync("642")).ShouldBe(700_000m);
+        (await GetAsync(issue)).TotalAmount.ShouldBe(700_000m);
+        await StockShouldBeAsync(25m, 3_500_000m);
+
+        // Unposted: no entry, no cost line, no total, and all 30 units are back.
+        (await books.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(issue))).IsSuccess.ShouldBeTrue();
+        (await books.BalanceAsync("642")).ShouldBe(0m);
+        (await GetAsync(issue)).TotalAmount.ShouldBe(0m);
+        (await GetAsync(issue)).Lines.ShouldHaveSingleItem().Kind.ShouldBe(VoucherLineKind.StockIssue);
+        await StockShouldBeAsync(30m, 4_200_000m);
+        await books.PostOkAsync(issue);
+
+        // Period average from here. A further receipt (10 units, 2.200.000) makes the month 40 units worth
+        // 2.400.000 + 1.800.000 + 2.200.000 = 6.400.000, so 160.000 a unit once calculated: the issue is
+        // 5 × 160.000 = 800.000 and 35 units worth 6.400.000 - 800.000 = 5.600.000 are left.
+        await pg.ScalarAsync<string>(
+            books.Session.DatabaseName, "update accounting_policy set value = 'PeriodAverage' where kind = 'InventoryCosting' returning value");
+        await books.PostOkAsync(await SavedAsync(VoucherType.StockReceipt, Day.AddDays(4), Line(workInProgress, 10m, 2_200_000m)));
+        (await GetAsync(issue)).TotalAmount.ShouldBe(700_000m);
+        var calculated = await books.RunAsync<CalculateStockCostCommand, Result<StockCostResult>>(new CalculateStockCostCommand(Day.Year, Day.Month));
+        calculated.IsSuccess.ShouldBeTrue(calculated.Error?.Message);
+        calculated.Value.Issues.ShouldBe(1);
+        (await GetAsync(issue)).TotalAmount.ShouldBe(800_000m);
+        (await books.BalanceAsync("642")).ShouldBe(800_000m);
+        await StockShouldBeAsync(35m, 5_600_000m);
+    }
+
+    /// <summary>A TT200 dataset with one partner, warehouse and item, for the return, allowance and stock voucher tests.</summary>
     private sealed class ReturnBooks
     {
         private PostgresFixture _pg = null!;
@@ -354,14 +460,21 @@ public sealed class StockTests
 
         public Guid Inventory { get; private set; }
 
-        public static async Task<ReturnBooks> CreateAsync(PostgresFixture pg, string companyName, CancellationToken ct)
+        public Guid Partner => _partner;
+
+        public Guid Warehouse => _warehouse;
+
+        public Guid Item => _item;
+
+        public static async Task<ReturnBooks> CreateAsync(
+            PostgresFixture pg, string companyName, CancellationToken ct, InitialPolicies? policies = null)
         {
             await pg.SignInAsAdminAsync();
             var taxCode = "7" + RandomNumberGenerator.GetInt32(100_000_000, 999_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var company = await pg.Get<ICommandHandler<CreateCompanyCommand, Result<CompanyOption>>>()
                 .HandleAsync(new CreateCompanyCommand(companyName, taxCode, null), ct);
             var created = await pg.Get<ICommandHandler<CreateDatasetCommand, Result<CreatedDataset>>>()
-                .HandleAsync(new CreateDatasetCommand(company.Value.Id, "Dữ liệu trả hàng", "TT200", new DateOnly(2026, 1, 1)), ct);
+                .HandleAsync(new CreateDatasetCommand(company.Value.Id, "Dữ liệu trả hàng", "TT200", new DateOnly(2026, 1, 1), Policies: policies), ct);
             created.IsSuccess.ShouldBeTrue(created.Error?.Message);
             pg.Track(created.Value.DatabaseName);
             var books = new ReturnBooks
@@ -435,7 +548,7 @@ public sealed class StockTests
             (await BalanceAsync("156")).ShouldBe(amount);
         }
 
-        private Task<Guid> LeafAsync(string prefix) => _pg.ScalarAsync<Guid>(
+        public Task<Guid> LeafAsync(string prefix) => _pg.ScalarAsync<Guid>(
             Session.DatabaseName,
             $"select a.id from account a where a.number like '{prefix}%' and a.is_active and not exists (select 1 from account c where c.parent_id = a.id) order by a.number limit 1");
     }

@@ -88,7 +88,10 @@ public sealed class Voucher : AuditableEntity
 
     public decimal ExchangeRate { get; private set; } = 1m;
 
-    /// <summary>Sum of the Main and Tax lines (Cost lines are excluded).</summary>
+    /// <summary>
+    /// Sum of the Main and Tax lines (Cost lines are excluded). On a stock issue, whose entered lines carry no amount, the
+    /// sum of its Cost lines, and 0 while it is a draft (<see cref="SetStockIssueCost"/>).
+    /// </summary>
     public decimal TotalAmount { get; private set; }
 
     public DateTimeOffset? PostedAt { get; private set; }
@@ -172,8 +175,14 @@ public sealed class Voucher : AuditableEntity
     public void ReplaceLines(IEnumerable<VoucherLineInput> inputs, IEnumerable<VatLineInput>? vatInputs = null, int moneyDecimals = 0)
     {
         EnsureDraft();
+        var vats = (vatInputs ?? []).ToList();
+        if (VoucherTypeInfo.IsStockVoucher(Type) && vats.Count > 0)
+        {
+            throw new DomainException("voucher.vat_not_supported", "Phiếu nhập xuất kho không có thuế GTGT.");
+        }
+
         var vatLines = new List<VatLine>();
-        foreach (var vatInput in vatInputs ?? [])
+        foreach (var vatInput in vats)
         {
             vatLines.Add(VatLine.Create(Id, vatLines.Count + 1, vatInput, moneyDecimals));
         }
@@ -182,6 +191,12 @@ public sealed class Voucher : AuditableEntity
         var lineNo = 1;
         foreach (var input in inputs)
         {
+            // A stock issue has only issue lines, and no other voucher has any.
+            if (input.Kind != VoucherLineKind.Cost && (input.Kind == VoucherLineKind.StockIssue) != (Type == VoucherType.StockIssue))
+            {
+                throw new DomainException("voucher.line_kind_invalid", $"Dòng {lineNo}: loại dòng không hợp với loại chứng từ.");
+            }
+
             Guid? vatLineId = null;
             if (input.VatLineNo is { } vatLineNo)
             {
@@ -237,6 +252,23 @@ public sealed class Voucher : AuditableEntity
         Status = VoucherStatus.Draft;
         PostedAt = null;
         PostedBy = null;
+
+        // The cost goes with the Cost lines that unposting removes.
+        if (Type == VoucherType.StockIssue)
+        {
+            TotalAmount = 0m;
+        }
+    }
+
+    /// <summary>The total of a posted stock issue: the cost the stock costing booked, rewritten with its Cost lines.</summary>
+    public void SetStockIssueCost(decimal total)
+    {
+        if (Type != VoucherType.StockIssue || Status != VoucherStatus.Posted || total < 0m)
+        {
+            throw new DomainException("voucher.stock_cost_invalid", "Chỉ phiếu xuất kho đã ghi sổ mới nhận giá trị xuất kho.");
+        }
+
+        TotalAmount = total;
     }
 
     private void ApplyHeader(VoucherHeader header)

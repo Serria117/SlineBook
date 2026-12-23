@@ -92,8 +92,8 @@ public sealed class VoucherLine : Entity
     public Guid? VatLineId { get; private set; }
 
     /// <summary>
-    /// On a line of a purchase return or of a sales return, the line of the original invoice whose goods go back; null on
-    /// every other line.
+    /// On a line of a purchase return or of a sales return, the line of the original invoice whose goods go back; on a Cost
+    /// line of a stock issue voucher, the issue line it prices; null on every other line.
     /// </summary>
     public Guid? SourceLineId { get; private set; }
 
@@ -119,7 +119,14 @@ public sealed class VoucherLine : Entity
             throw new DomainException("voucher.line_same_account", $"Dòng {lineNo}: TK Nợ và TK Có không được trùng nhau.");
         }
 
-        if (input.Amount <= 0m)
+        if (input.Kind == VoucherLineKind.StockIssue)
+        {
+            if (input.Amount != 0m)
+            {
+                throw new DomainException("voucher.line_amount_invalid", $"Dòng {lineNo}: giá trị xuất kho do hệ thống tính, không nhập số tiền.");
+            }
+        }
+        else if (input.Amount <= 0m)
         {
             throw new DomainException("voucher.line_amount_invalid", $"Dòng {lineNo}: số tiền phải lớn hơn 0.");
         }

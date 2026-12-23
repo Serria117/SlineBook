@@ -35,6 +35,45 @@ public class VoucherTests
     }
 
     [Fact]
+    public void Only_a_stock_issue_has_lines_without_an_amount_and_it_has_no_other_entered_lines()
+    {
+        var issue = Voucher.Create(VoucherType.StockIssue, "PXK00001", Header());
+        issue.ReplaceLines([new VoucherLineInput(A, B, 0m, Kind: VoucherLineKind.StockIssue, Quantity: 2m)]);
+        issue.TotalAmount.ShouldBe(0m);
+        LedgerEntry.FromLine(issue, issue.Lines[0]).ShouldBeEmpty();
+
+        Should.Throw<DomainException>(() => issue.ReplaceLines([new VoucherLineInput(A, B, 1m, Kind: VoucherLineKind.StockIssue)]))
+            .Code.ShouldBe("voucher.line_amount_invalid");
+        Should.Throw<DomainException>(() => issue.ReplaceLines([new VoucherLineInput(A, B, 1m)]))
+            .Code.ShouldBe("voucher.line_kind_invalid");
+        Should.Throw<DomainException>(() => Invoice().ReplaceLines([new VoucherLineInput(A, B, 0m, Kind: VoucherLineKind.StockIssue)]))
+            .Code.ShouldBe("voucher.line_kind_invalid");
+        Should.Throw<DomainException>(() => Voucher.Create(VoucherType.StockReceipt, "PNK00001", Header())
+                .ReplaceLines([new VoucherLineInput(A, B, 0m)]))
+            .Code.ShouldBe("voucher.line_amount_invalid");
+    }
+
+    [Fact]
+    public void The_total_of_a_stock_issue_is_its_cost_while_it_is_posted()
+    {
+        var issue = Voucher.Create(VoucherType.StockIssue, "PXK00001", Header());
+        issue.ReplaceLines([new VoucherLineInput(A, B, 0m, Kind: VoucherLineKind.StockIssue, Quantity: 2m)]);
+        Should.Throw<DomainException>(() => issue.SetStockIssueCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
+
+        issue.Post(DateTimeOffset.UtcNow, "admin");
+        issue.SetStockIssueCost(600_000m);
+        issue.TotalAmount.ShouldBe(600_000m);
+
+        issue.Unpost();
+        issue.TotalAmount.ShouldBe(0m);
+
+        var receipt = Voucher.Create(VoucherType.StockReceipt, "PNK00001", Header());
+        receipt.ReplaceLines([new VoucherLineInput(A, B, 5m)]);
+        receipt.Post(DateTimeOffset.UtcNow, "admin");
+        Should.Throw<DomainException>(() => receipt.SetStockIssueCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
+    }
+
+    [Fact]
     public void A_due_date_belongs_to_invoices_and_is_not_before_the_invoice_date()
     {
         var invoiced = Day.AddDays(-5);

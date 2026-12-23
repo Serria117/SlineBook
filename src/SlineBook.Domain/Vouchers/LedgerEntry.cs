@@ -52,36 +52,40 @@ public sealed class LedgerEntry : Entity
     /// <summary>Order inside the voucher: line number, with the debit row before the credit row.</summary>
     public int Seq { get; private set; }
 
-    /// <summary>The two entries of a posted line: debit side first.</summary>
-    public static IReadOnlyList<LedgerEntry> FromLine(Voucher voucher, VoucherLine line) =>
-    [
-        new LedgerEntry
-        {
-            VoucherId = voucher.Id,
-            VoucherLineId = line.Id,
-            PostingDate = voucher.PostingDate,
-            Side = LedgerSide.Debit,
-            AccountId = line.DebitAccountId,
-            CounterAccountId = line.CreditAccountId,
-            Amount = line.Amount,
-            PartnerId = line.PartnerId,
-            BankAccountId = line.DebitBankAccountId,
-            Seq = line.LineNo * 2 - 1,
-        },
-        new LedgerEntry
-        {
-            VoucherId = voucher.Id,
-            VoucherLineId = line.Id,
-            PostingDate = voucher.PostingDate,
-            Side = LedgerSide.Credit,
-            AccountId = line.CreditAccountId,
-            CounterAccountId = line.DebitAccountId,
-            Amount = line.Amount,
-            PartnerId = line.PartnerId,
-            BankAccountId = line.CreditBankAccountId,
-            Seq = line.LineNo * 2,
-        },
-    ];
+    /// <summary>
+    /// The two entries of a posted line: debit side first. The entered line of a stock issue has none: its cost is booked by
+    /// the Cost lines (ADR-074).
+    /// </summary>
+    public static IReadOnlyList<LedgerEntry> FromLine(Voucher voucher, VoucherLine line) => line.Kind == VoucherLineKind.StockIssue
+        ? []
+        : [
+            new LedgerEntry
+            {
+                VoucherId = voucher.Id,
+                VoucherLineId = line.Id,
+                PostingDate = voucher.PostingDate,
+                Side = LedgerSide.Debit,
+                AccountId = line.DebitAccountId,
+                CounterAccountId = line.CreditAccountId,
+                Amount = line.Amount,
+                PartnerId = line.PartnerId,
+                BankAccountId = line.DebitBankAccountId,
+                Seq = line.LineNo * 2 - 1,
+            },
+            new LedgerEntry
+            {
+                VoucherId = voucher.Id,
+                VoucherLineId = line.Id,
+                PostingDate = voucher.PostingDate,
+                Side = LedgerSide.Credit,
+                AccountId = line.CreditAccountId,
+                CounterAccountId = line.DebitAccountId,
+                Amount = line.Amount,
+                PartnerId = line.PartnerId,
+                BankAccountId = line.CreditBankAccountId,
+                Seq = line.LineNo * 2,
+            },
+        ];
 
     /// <summary>A one-sided opening balance (quỹ, tài khoản ngân hàng, hóa đơn còn nợ).</summary>
     public static LedgerEntry Opening(

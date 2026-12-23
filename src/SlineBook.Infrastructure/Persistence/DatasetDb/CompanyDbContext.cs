@@ -594,7 +594,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         {
             b.ToTable("voucher_line", t =>
             {
-                t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0");
+                // The entered line of a stock issue has no amount: its cost is on the Cost lines (ADR-074).
+                t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind = 'StockIssue' and amount = 0)");
                 t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
             });
             b.HasKey(l => l.Id);

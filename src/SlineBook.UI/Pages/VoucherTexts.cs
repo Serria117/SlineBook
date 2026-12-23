@@ -62,6 +62,8 @@ public static class VoucherPageTexts
         VoucherType.ProfitCarryForward => "Chuyển lợi nhuận năm trước",
         VoucherType.PurchaseAdjustment => "Giảm giá, trả lại hàng mua",
         VoucherType.SalesAdjustment => "Giảm trừ doanh thu",
+        VoucherType.StockReceipt => "Phiếu nhập kho khác",
+        VoucherType.StockIssue => "Phiếu xuất kho khác",
         _ => type.ToString(),
     };
 }

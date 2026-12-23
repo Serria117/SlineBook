@@ -128,6 +128,10 @@
     {
         <InvoiceForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" InitialKind="_newKind" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="ContinueAsync" OnClose="CloseFormAsync" />
     }
+    else if (VoucherTypeInfo.IsStockVoucher(Type))
+    {
+        <StockVoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="() => ContinueAsync(_newKind)" OnClose="CloseFormAsync" />
+    }
     else if (Type is VoucherType.General or VoucherType.Offset)
     {
         <VoucherForm @key="_formKey" VoucherId="_formVoucherId" Type="Type" IsDialog="true" StartEditing="_startEditing" ContinueEntry="_continueEntry" OnContinue="() => ContinueAsync(_newKind)" OnClose="CloseFormAsync" />
@@ -157,8 +161,8 @@
 
     private bool IsInvoiceType => Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice or VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment;
 
-    // Invoices carry a VAT line grid, which needs more room than the other voucher forms.
-    private string FormWidth => IsInvoiceType ? "1400px" : "1160px";
+    // The VAT line grid of an invoice and the item grid of a stock voucher need more room than the other voucher forms.
+    private string FormWidth => IsInvoiceType || VoucherTypeInfo.IsStockVoucher(Type) ? "1400px" : "1160px";
 
     protected override async Task OnInitializedAsync()
     {

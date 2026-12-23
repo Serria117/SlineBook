@@ -1660,6 +1660,20 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                             NextNumber = 1L,
                             Padding = 5,
                             Prefix = "CL"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.StockReceipt",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "PNK"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.StockIssue",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "PXK"
                         });
                 });
 
@@ -2956,7 +2970,7 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         {
                             t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
 
-                            t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0");
+                            t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind = 'StockIssue' and amount = 0)");
                         });
                 });
 

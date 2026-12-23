@@ -268,7 +268,7 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Bình quân tức thời:** ghi, bỏ ghi chứng từ ngày cũ thì tính lại các phiếu xuất sau đó, trừ kỳ đã khóa sổ. **Bình quân cuối kỳ:** giá tạm khi ghi sổ, nút "Tính giá xuất kho" chốt theo tháng.
 - Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
 - Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
-- **Chưa làm:** trả lại, giảm giá có kho (3B, đã làm ở ADR-070, ADR-071, ADR-072); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C).
+- **Chưa làm:** trả lại, giảm giá có kho (3B, đã làm ở ADR-070, ADR-071, ADR-072); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Xuất dùng và nhập xuất kho khác đã làm ở ADR-074 (3C-1).
 
 ## ADR-054 · Chiết khấu trên dòng chứng từ mua, bán (2026-12-10)
 - Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
@@ -446,3 +446,22 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Cảnh báo khi ghi sổ hóa đơn bán** (chỉ khi làm tăng nợ: ghi Nợ 131 trừ số thu ngay): vượt hạn mức khi dư 131 của khách (mọi chứng từ đã ghi sổ, không xét ngày) cộng nợ mới lớn hơn hạn mức của khách, không có thì của nhóm; để trống là không kiểm, 0 là hạn mức thật. Đang nợ quá hạn tính đến ngày hạch toán của hóa đơn.
 - **Thuế trực tiếp:** bộ dữ liệu kê khai trực tiếp mà hóa đơn mua, bán hoặc chứng từ điều chỉnh có tiền thuế thì cảnh báo, vì phần mềm chưa hỗ trợ phương pháp này trên hóa đơn (ADR-047). Không có dòng thuế thì không nhắc.
 - **Giới hạn:** chỉ tính chứng từ đã ghi sổ; khoản đã thu nhưng chưa đối trừ vẫn để hóa đơn bị tính quá hạn; hạn mức so với dư sổ hiện tại kể cả chứng từ ghi ngày sau. Ghi sổ lại khi đóng form sau "Sửa" không hỏi lại cảnh báo.
+
+## ADR-074 · Phiếu nhập kho khác, phiếu xuất kho khác, đợt 3C-1 (2026-12-23)
+Chủ dự án duyệt:
+- **E1:** khi xuất kho, người dùng chọn TK nhận giá trị. Công cụ dùng nhiều kỳ đưa vào 242; phân bổ để mô-đun CCDC làm.
+- **E2:** nhập kho gõ giá trị và chọn TK đối ứng.
+- **E3:** chênh lệch kiểm kê (thừa, thiếu) lập bằng hai phiếu này, không có phiếu kiểm kê riêng.
+- **E8:** tùy chọn chưa dùng được (kiểm kê định kỳ, nhập trước xuất trước, đích danh, đặt giá xuất riêng theo vật tư) ghi "(chưa hỗ trợ)".
+
+Thiết kế:
+- Loại chứng từ `StockReceipt` (tiền tố PNK) và `StockIssue` (PXK), đánh số riêng theo loại; chỉ màn hình phiếu kho lập và sửa được (`SaveStockVoucherCommand`), lệnh lưu chứng từ chung từ chối hai loại này. Không có thuế GTGT, thanh toán ngay; đối tượng ở đầu phiếu là tùy chọn và chỉ ghi vào dòng có TK theo dõi công nợ (131, 331, 141, 334, 138, 338).
+- **Phiếu nhập:** dòng thường, Nợ TK kho / Có TK đối ứng, giá trị nhập bằng thành tiền. TK kho là 152, 153, 155, 156 (hoặc chi tiết); để trống thì theo mã hàng như phiếu xuất.
+- **Phiếu xuất:** dòng nhập tay loại `StockIssue`: Nợ TK chi phí / Có TK kho, có số lượng, số tiền bằng 0 vì giá chỉ biết khi tính giá; dòng này không sinh bút toán. Giá trị được ghi bằng dòng `Cost` như giá vốn bán hàng, chép đối tượng từ dòng gốc và trỏ về dòng đó (`source_line_id`). TK kho theo lần nhập gần nhất; lúc ghi sổ khác lúc lưu thì lấy theo lúc ghi sổ.
+- **Tổng tiền phiếu xuất** bằng tổng các dòng `Cost`, viết lại mỗi lần tính lại giá (kể cả "Tính giá xuất kho" cuối kỳ); phiếu lưu tạm và phiếu đã bỏ ghi sổ là 0. Xuất quá tồn chặn hoặc cảnh báo như bán hàng (ADR-053).
+- **TK đối ứng và TK chi phí không được là 152, 153, 155, 156:** số dư TK sẽ đổi mà thẻ kho không đổi. 151, 154, 157 được dùng.
+- **Migration `AddStockVouchers`:** ràng buộc `ck_voucher_line_amount` cho phép số tiền 0 riêng cho dòng `StockIssue`; thêm hai bộ đánh số. Hạ phiên bản (Down) dừng và không đổi gì khi còn phiếu nhập hoặc xuất kho.
+- **Chênh lệch kiểm kê:** riêng trên hai phiếu này, TK 1381 và 3381 không bắt buộc đối tượng vì chưa xác định ai chịu. Chứng từ khác giữ quy tắc cũ.
+- **Màn hình:** không gian làm việc "Kho" gồm Phiếu nhập kho khác, Phiếu xuất kho khác, Nhập - xuất - tồn và Tồn đầu kỳ.
+- **Giới hạn:** kiểm kê định kỳ, nhập trước xuất trước, đích danh chưa ghi sổ được; chưa có mục chi phí, bộ phận trên phiếu.
+- **Chưa làm:** chuyển kho (3C-2); FIFO, đích danh, kiểm kê định kỳ.

@@ -32,12 +32,13 @@ public sealed record StockCheck(IReadOnlyList<VoucherIssue> Errors, IReadOnlyLis
 
 /// <summary>
 /// One entry the stock costing would add: cost of goods sold against the inventory account for a sold line, or the value
-/// difference of a returned line.
+/// difference of a returned line. A stock issue voucher books the cost of its line on the account chosen there.
 /// </summary>
-public sealed record CostEstimate(Guid DebitAccountId, Guid CreditAccountId, decimal Amount);
+public sealed record CostEstimate(Guid DebitAccountId, Guid CreditAccountId, decimal Amount, Guid? PartnerId = null);
 
 /// <summary>
-/// The stock side of posting a purchase or sales voucher, a return, or a purchase allowance or discount: lines with a
+/// The stock side of posting a purchase or sales voucher, a return, a purchase allowance or discount, or a stock voucher
+/// (ADR-074, whose issue cost goes to the account chosen on its line instead of cost of goods sold): lines with a
 /// warehouse write receipts, issues or (for an allowance) value-only issues; issues and customer returns are priced, and
 /// the cost of goods sold (reduced by a customer return; on a purchase return or allowance, the difference between what
 /// the voucher credits to inventory and what is taken from stock) is booked as Cost lines on the voucher.
@@ -59,11 +60,16 @@ public static class StockPosting
     /// <summary>Movements whose amount the costing sets: issues and goods a customer returns.</summary>
     internal static bool IsPriced(StockMovement m) => !m.IsReceipt || m.SourceMovementId != null;
 
-    private static List<VoucherLine> StockLines(Voucher voucher) =>
-        voucher.Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice || IsPurchaseReturn(voucher) || IsSalesReturn(voucher)
-            || IsPurchaseAllowance(voucher)
-            ? voucher.Lines.Where(l => l.Kind == VoucherLineKind.Main && l.WarehouseId != null).OrderBy(l => l.LineNo).ToList()
+    private static bool IsStockIssue(Voucher voucher) => voucher.Type == VoucherType.StockIssue;
+
+    private static List<VoucherLine> StockLines(Voucher voucher)
+    {
+        var entered = IsStockIssue(voucher) ? VoucherLineKind.StockIssue : VoucherLineKind.Main;
+        return voucher.Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice || VoucherTypeInfo.IsStockVoucher(voucher.Type)
+            || IsPurchaseReturn(voucher) || IsSalesReturn(voucher) || IsPurchaseAllowance(voucher)
+            ? voucher.Lines.Where(l => l.Kind == entered && l.WarehouseId != null).OrderBy(l => l.LineNo).ToList()
             : [];
+    }
 
     /// <summary>Checks before posting. Too little stock is an error, or a warning when the dataset allows it.</summary>
     public static async Task<StockCheck> CheckAsync(IDatasetDbContext db, PostingAccountResolver resolver, Voucher voucher, CancellationToken cancellationToken)
@@ -77,13 +83,15 @@ public static class StockPosting
         var errors = new List<VoucherIssue>();
         var warnings = new List<VoucherIssue>();
         var policy = await StockPolicy.LoadAsync(db, voucher.PostingDate, cancellationToken);
+        // A stock voucher has no "Không qua kho" to fall back on.
+        var isStockVoucher = VoucherTypeInfo.IsStockVoucher(voucher.Type);
         if (policy.System == InventorySystem.Periodic)
         {
-            errors.Add(new VoucherIssue("stock.periodic", StockTexts.PeriodicNotSupported));
+            errors.Add(new VoucherIssue("stock.periodic", isStockVoucher ? StockTexts.PeriodicNoStockVoucher : StockTexts.PeriodicNotSupported));
         }
         else if (policy.Method is InventoryCostingMethod.Fifo or InventoryCostingMethod.SpecificIdentification)
         {
-            errors.Add(new VoucherIssue("stock.method", StockTexts.MethodNotSupported));
+            errors.Add(new VoucherIssue("stock.method", isStockVoucher ? StockTexts.MethodNoStockVoucher : StockTexts.MethodNotSupported));
         }
 
         var isAllowance = IsPurchaseAllowance(voucher);
@@ -108,7 +116,8 @@ public static class StockPosting
 
         var isReturn = IsPurchaseReturn(voucher);
         var isSalesReturn = IsSalesReturn(voucher);
-        if (errors.Count > 0 || (voucher.Type != VoucherType.SalesInvoice && !isReturn && !isSalesReturn && !isAllowance))
+        var isIssue = IsStockIssue(voucher);
+        if (errors.Count > 0 || (voucher.Type != VoucherType.SalesInvoice && !isIssue && !isReturn && !isSalesReturn && !isAllowance))
         {
             return new StockCheck(errors, warnings);
         }
@@ -118,10 +127,17 @@ public static class StockPosting
             await CheckReturnSourcesAsync(db, voucher, lines, items, errors, cancellationToken);
         }
 
-        var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
-        if (roles.IsFailure)
+        if (isIssue)
         {
-            errors.Add(new VoucherIssue(roles.Error!.Code, roles.Error.Message));
+            await CheckIssueAccountsAsync(db, resolver, voucher, lines, errors, cancellationToken);
+        }
+        else
+        {
+            var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
+            if (roles.IsFailure)
+            {
+                errors.Add(new VoucherIssue(roles.Error!.Code, roles.Error.Message));
+            }
         }
 
         // Goods coming back from a customer are a receipt, and an allowance moves no goods: neither can leave the stock short.
@@ -140,6 +156,25 @@ public static class StockPosting
         }
 
         return new StockCheck(errors, warnings);
+    }
+
+    /// <summary>The account taking the cost of a stock issue line must not be the one the goods come off.</summary>
+    private static async Task CheckIssueAccountsAsync(
+        IDatasetDbContext db, PostingAccountResolver resolver, Voucher voucher, List<VoucherLine> lines,
+        List<VoucherIssue> errors, CancellationToken cancellationToken)
+    {
+        foreach (var line in lines)
+        {
+            var account = await InventoryAccountAsync(db, resolver, line.ItemId!.Value, line.WarehouseId!.Value, voucher.PostingDate, cancellationToken);
+            if (account.IsFailure)
+            {
+                errors.Add(new VoucherIssue(account.Error!.Code, account.Error.Message));
+            }
+            else if (account.Value == line.DebitAccountId)
+            {
+                errors.Add(new VoucherIssue("stock.issue_account", string.Format(Vietnamese, StockTexts.IssueAccountIsInventory, line.LineNo)));
+            }
+        }
     }
 
     /// <summary>
@@ -230,7 +265,7 @@ public static class StockPosting
     }
 
     /// <summary>
-    /// The entries the stock costing of a draft sale, return or purchase allowance would add if posted now, at most one per
+    /// The entries the stock costing of a draft sale, stock issue, return or purchase allowance would add if posted now, at most one per
     /// stock line; nothing is written. Call it only when <see cref="CheckAsync"/> found no error.
     /// </summary>
     public static async Task<Result<IReadOnlyList<CostEstimate>>> EstimateCostAsync(
@@ -240,19 +275,25 @@ public static class StockPosting
         var isReturn = IsPurchaseReturn(voucher);
         var isSalesReturn = IsSalesReturn(voucher);
         var isAllowance = IsPurchaseAllowance(voucher);
-        if (lines.Count == 0 || (voucher.Type != VoucherType.SalesInvoice && !isReturn && !isSalesReturn && !isAllowance))
+        var isIssue = IsStockIssue(voucher);
+        if (lines.Count == 0 || (voucher.Type != VoucherType.SalesInvoice && !isIssue && !isReturn && !isSalesReturn && !isAllowance))
         {
             return Result.Success<IReadOnlyList<CostEstimate>>([]);
         }
 
-        var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
-        if (roles.IsFailure)
+        var costOfGoods = Guid.Empty;
+        if (!isIssue)
         {
-            return roles.Error!;
+            var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
+            if (roles.IsFailure)
+            {
+                return roles.Error!;
+            }
+
+            costOfGoods = roles.Value[PostingRole.CostOfGoodsSold];
         }
 
         var lockDate = (await db.PeriodLock.AsNoTracking().SingleOrDefaultAsync(cancellationToken))?.LockDate;
-        var costOfGoods = roles.Value[PostingRole.CostOfGoodsSold];
         var returnValues = isReturn || isAllowance ? LineValues(voucher, lines, l => l.CreditAccountId) : [];
         var allowances = isAllowance ? await AllowanceQuantitiesAsync(db, voucher, lines, cancellationToken) : [];
         var estimates = new List<(int LineNo, CostEstimate Cost)>();
@@ -290,6 +331,7 @@ public static class StockPosting
             estimates.AddRange(group.Select(l => (l.LineNo,
                 isSalesReturn ? new CostEstimate(sold[l.SourceLineId!.Value].AccountId, costOfGoods, costs[l.Id])
                 : isReturn || isAllowance ? Difference(costOfGoods, l.CreditAccountId, returnValues[l.Id] - costs[l.Id])
+                : isIssue ? new CostEstimate(l.DebitAccountId, account, costs[l.Id], l.PartnerId)
                 : new CostEstimate(costOfGoods, account, costs[l.Id]))));
         }
 
@@ -306,7 +348,7 @@ public static class StockPosting
             return Result.Success();
         }
 
-        var receipt = voucher.Type == VoucherType.PurchaseInvoice;
+        var receipt = voucher.Type is VoucherType.PurchaseInvoice or VoucherType.StockReceipt;
         var isReturn = IsPurchaseReturn(voucher);
         var isSalesReturn = IsSalesReturn(voucher);
         var sold = isSalesReturn ? await SaleIssuesAsync(db, voucher, lines, cancellationToken) : [];
@@ -433,7 +475,8 @@ public static class StockPosting
 
     /// <summary>
     /// Rewrites the Cost lines and their ledger rows of the given vouchers: 632 / inventory on a sale, inventory / 632 on
-    /// a sales return, the value difference between 632 and inventory on a purchase return or allowance. Saves changes.
+    /// a sales return, the value difference between 632 and inventory on a purchase return or allowance, and the chosen
+    /// account / inventory on a stock issue, whose total becomes the sum of those lines. Saves changes.
     /// </summary>
     public static async Task<Result> RebuildCostLinesAsync(
         IDatasetDbContext db, PostingAccountResolver resolver, IReadOnlyCollection<Guid> voucherIds, CancellationToken cancellationToken)
@@ -444,15 +487,22 @@ public static class StockPosting
             var isReturn = IsPurchaseReturn(voucher);
             var isSalesReturn = IsSalesReturn(voucher);
             var isAllowance = IsPurchaseAllowance(voucher);
-            if (voucher.Type != VoucherType.SalesInvoice && !isReturn && !isSalesReturn && !isAllowance)
+            var isIssue = IsStockIssue(voucher);
+            if (voucher.Type != VoucherType.SalesInvoice && !isIssue && !isReturn && !isSalesReturn && !isAllowance)
             {
                 continue;
             }
 
-            var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
-            if (roles.IsFailure)
+            var costOfGoods = Guid.Empty;
+            if (!isIssue)
             {
-                return Result.Failure(roles.Error!);
+                var roles = await resolver.ResolveAsync(db, voucher.PostingDate, [PostingRole.CostOfGoodsSold], cancellationToken);
+                if (roles.IsFailure)
+                {
+                    return Result.Failure(roles.Error!);
+                }
+
+                costOfGoods = roles.Value[PostingRole.CostOfGoodsSold];
             }
 
             var lines = await db.VoucherLines.Where(l => l.VoucherId == voucherId).ToListAsync(cancellationToken);
@@ -468,11 +518,13 @@ public static class StockPosting
                 .OrderBy(m => m.Sequence)
                 .ToListAsync(cancellationToken);
             var lineNo = lastLineNo;
+            var total = 0m;
             foreach (var movement in movements)
             {
                 var source = lines.FirstOrDefault(l => l.Id == movement.VoucherLineId);
-                var costOfGoods = roles.Value[PostingRole.CostOfGoodsSold];
-                var entry = isSalesReturn
+                var entry = isIssue
+                    ? new CostEstimate(source!.DebitAccountId, movement.AccountId, movement.Amount, source.PartnerId)
+                    : isSalesReturn
                     ? new CostEstimate(movement.AccountId, costOfGoods, movement.Amount)
                     : isReturn || isAllowance
                     ? Difference(costOfGoods, movement.AccountId, (movement.ReturnValue ?? movement.Amount) - movement.Amount)
@@ -484,13 +536,22 @@ public static class StockPosting
 
                 var cost = VoucherLine.CreateCost(voucherId, ++lineNo, new VoucherLineInput(
                     entry.DebitAccountId, entry.CreditAccountId, entry.Amount,
-                    ItemId: movement.ItemId, Description: isSalesReturn ? StockTexts.SalesReturnCostDescription
+                    PartnerId: entry.PartnerId, CostItemId: isIssue ? source!.CostItemId : null,
+                    DepartmentId: isIssue ? source!.DepartmentId : null, DebitBankAccountId: isIssue ? source!.DebitBankAccountId : null,
+                    ItemId: movement.ItemId, Description: isIssue ? source!.Description ?? StockTexts.IssueCostDescription
+                        : isSalesReturn ? StockTexts.SalesReturnCostDescription
                         : isReturn ? StockTexts.ReturnDifferenceDescription
                         : isAllowance ? StockTexts.AllowanceCostDescription : StockTexts.CostDescription,
                     ItemName: source?.ItemName, Quantity: isReturn || isAllowance ? null : movement.Quantity, UnitName: source?.UnitName,
-                    WarehouseId: movement.WarehouseId));
+                    WarehouseId: movement.WarehouseId, SourceLineId: isIssue ? movement.VoucherLineId : null));
                 db.VoucherLines.Add(cost);
                 db.LedgerEntries.AddRange(LedgerEntry.FromLine(voucher, cost));
+                total += entry.Amount;
+            }
+
+            if (isIssue)
+            {
+                voucher.SetStockIssueCost(total);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -602,6 +663,10 @@ internal static class StockTexts
 {
     public const string PeriodicNotSupported = "Bộ dữ liệu dùng kiểm kê định kỳ, chưa hỗ trợ nhập xuất kho. Hãy chọn \"Không qua kho\".";
     public const string MethodNotSupported = "Chưa hỗ trợ giá xuất kho nhập trước xuất trước và đích danh. Hãy chọn \"Không qua kho\" hoặc đổi phương pháp trong Tùy chọn.";
+    public const string PeriodicNoStockVoucher = "Bộ dữ liệu dùng kiểm kê định kỳ, chưa hỗ trợ phiếu nhập kho, xuất kho.";
+    public const string MethodNoStockVoucher = "Chưa hỗ trợ giá xuất kho nhập trước xuất trước và đích danh. Hãy đổi phương pháp trong Tùy chọn.";
+    public const string IssueAccountIsInventory = "Dòng {0}: TK chi phí trùng với TK kho của hàng.";
+    public const string IssueCostDescription = "Giá trị hàng xuất kho";
     public const string LineNeedsItemAndQuantity = "Dòng {0}: hàng qua kho phải có mã hàng và số lượng.";
     public const string ServiceNotStocked = "Dòng {0}: {1} là dịch vụ, không nhập xuất kho.";
     public const string WarehouseMissing = "Dòng {0}: kho không còn trong danh mục.";
