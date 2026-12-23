@@ -23,6 +23,14 @@ public class AccountRulesTests
     public void Default_lists_follow_the_owner_decisions(AccountRuleKind kind, string account, bool allowed) =>
         AccountRules.Default.Allows(kind, account).ShouldBe(allowed);
 
+    [Theory]
+    [InlineData("2111", true)]
+    [InlineData("2411", true)]
+    [InlineData("156", false)]
+    [InlineData("6422", false)]
+    public void A_fixed_asset_purchase_is_told_by_its_accounts(string account, bool expected) =>
+        AccountRules.Default.IsFixedAssetPurchase([account]).ShouldBe(expected);
+
     [Fact]
     public void Receipts_and_bank_credits_share_defaults_as_do_payments_and_bank_debits()
     {

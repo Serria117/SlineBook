@@ -388,3 +388,11 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Đơn vị:** số tài khoản trên file phải có trong danh mục tài khoản ngân hàng của đơn vị đang mở. Mã số thuế khác chỉ cảnh báo.
 - **Chống trùng:** dấu vân tay gồm tài khoản, ngày giờ, các số tiền, số dư, số bút toán, nội dung đã bỏ khoảng trắng; chỉ mục duy nhất theo tài khoản. Giao dịch đã có thì bỏ qua.
 - **Dữ liệu:** `bank_statement`, `bank_statement_line` (tiền vào, ra, phí, VAT tách cột). Sao kê không sửa được, chỉ xóa rồi nhập lại. Chưa có khớp chứng từ; thuộc đợt S2 trở đi.
+
+## ADR-068 · Sửa lỗi mua, bán: sửa rồi đóng, giảm trừ, kỳ kê khai, TSCĐ, tuổi nợ (2026-12-23)
+
+- **"Sửa" rồi đóng mà không lưu:** "Sửa" vẫn bỏ ghi sổ ngay, nhưng khi đóng form chưa lưu gì thì chứng từ được ghi sổ lại nguyên trạng (cả ba form chứng từ). Không ghi sổ lại được thì hỏi trước khi đóng. Đã bấm Lưu tạm thì giữ trạng thái lưu tạm.
+- **Bỏ ghi sổ hóa đơn gốc:** chặn khi còn chứng từ giảm trừ đã ghi sổ trỏ vào, kể cả khi giảm trừ không gạch được khoản nợ nào (hóa đơn đã thanh toán đủ).
+- **Kỳ kê khai:** đổi ngày hạch toán thì các dòng thuế đang ở kỳ mặc định đổi theo; kỳ nhập tay khác kỳ mặc định và giảm trừ lý do "hóa đơn gốc lập sai" (ADR-061) giữ nguyên.
+- **Mua TSCĐ:** không lưu cờ; suy từ TK 1332 hoặc từ dòng hàng dùng TK chỉ có trong danh sách TSCĐ (ADR-066).
+- **Tuổi nợ:** hạn nợ lấy của đối tượng, không có thì lấy mặc định của nhóm.

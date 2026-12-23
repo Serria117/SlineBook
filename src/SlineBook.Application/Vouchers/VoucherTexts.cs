@@ -41,6 +41,7 @@ public static class VoucherTexts
     public const string VatClosingNothing = "Kỳ này không có số thuế để bù trừ.";
     public const string VatClosingDescription = "Kết chuyển thuế GTGT kỳ {0:dd/MM/yyyy} - {1:dd/MM/yyyy}";
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
+    public const string HasPostedAdjustments = "Chứng từ đang có giảm trừ đã ghi sổ ({0}). Bỏ ghi sổ các chứng từ giảm trừ đó trước.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
     public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";
     public const string OffsetPartner = "Dòng {0}: bù trừ công nợ phải chọn đối tượng, cùng một đối tượng trên cả chứng từ.";

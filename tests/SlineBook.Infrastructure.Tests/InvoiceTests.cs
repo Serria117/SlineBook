@@ -247,6 +247,41 @@ public sealed class InvoiceTests
     }
 
     [Fact]
+    public async Task A_paid_invoice_cannot_be_unposted_while_a_posted_return_points_at_it()
+    {
+        await using var ctx = await CreateAsync();
+        var invoice = await PostedAsync(ctx, Purchase(ctx, PaymentMethod.Cash, 1_650_000m));
+        var back = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.PurchaseAdjustment, invoice, VatDirection.Input, 200_000m));
+        back.IsSuccess.ShouldBeTrue(back.Error?.Message);
+        (await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(back.Value.Id, true))).IsSuccess.ShouldBeTrue();
+        (await ctx.CountAsync("select count(*) from settlement where kind = 'Adjustment'")).ShouldBe(0);
+
+        // Refused as a whole: the payment and its settlement stay too.
+        (await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(invoice))).Error!.Code.ShouldBe("voucher.has_adjustments");
+        (await ctx.CountAsync("select count(*) from voucher where status = 'Posted'")).ShouldBe(3);
+        (await ctx.Pg.ScalarAsync<decimal>(ctx.Database, "select sum(amount) from settlement")).ShouldBe(1_650_000m);
+
+        (await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(back.Value.Id))).IsSuccess.ShouldBeTrue();
+        (await ctx.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(invoice))).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Aging_uses_the_payment_term_of_the_group_when_the_partner_has_none()
+    {
+        await using var ctx = await CreateAsync();
+        await PostedAsync(ctx, Purchase(ctx));
+        var group = await ctx.RunAsync<SavePartnerGroupCommand, Result<PartnerGroupDto>>(
+            new SavePartnerGroupCommand(null, PartnerRoleType.Supplier, "NCC30", "Nhà cung cấp 30 ngày", null, new GroupDefaults(PaymentTermDays: 30)));
+        group.IsSuccess.ShouldBeTrue(group.Error?.Message);
+
+        async Task<decimal> OverdueAsync() => (await ctx.RunAsync<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>>(
+            new GetDebtAgingQuery(DebtSide.Payable, Day.AddDays(42)))).Value.Single().Overdue;
+        (await OverdueAsync()).ShouldBe(0m);
+        await ctx.CountAsync("with u as (update partner_role set group_id = (select id from partner_group where code = 'NCC30') where role = 'Supplier' returning 1) select count(*) from u");
+        (await OverdueAsync()).ShouldBe(1_650_000m);
+    }
+
+    [Fact]
     public async Task A_purchase_return_and_a_payment_discount_both_reduce_the_supplier_debt()
     {
         await using var ctx = await CreateAsync();

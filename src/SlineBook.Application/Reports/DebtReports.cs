@@ -18,7 +18,7 @@ public enum DebtSide
 
 /// <summary>
 /// Tuổi nợ at a date: what is still unsettled of each debt entry, by days since the invoice date, plus what is past the
-/// partner's payment term. Unsettled payments (advances, unused returns) are shown apart, so
+/// payment term of the partner or, when it has none, of its group. Unsettled payments (advances, unused returns) are shown apart, so
 /// <see cref="DebtAgingRow.Balance"/> equals the ledger balance.
 /// </summary>
 public sealed record GetDebtAgingQuery(DebtSide Side, DateOnly AsOf);
@@ -116,9 +116,15 @@ public sealed class GetDebtAgingHandler(IDatasetDbContextFactory dbFactory, Auth
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
 
         var role = query.Side == DebtSide.Receivable ? PartnerRoleType.Customer : PartnerRoleType.Supplier;
-        var terms = await db.PartnerRoles.AsNoTracking()
-            .Where(r => r.Role == role && r.PaymentTermDays != null)
-            .ToDictionaryAsync(r => r.PartnerId, r => r.PaymentTermDays!.Value, cancellationToken);
+        // The partner's own term, else the default of its group (as on the partner list).
+        var terms = await (
+            from r in db.PartnerRoles.AsNoTracking()
+            join g in db.PartnerGroups.AsNoTracking() on r.GroupId equals g.Id into groups
+            from g in groups.DefaultIfEmpty()
+            where r.Role == role
+            select new { r.PartnerId, Days = r.PaymentTermDays ?? (g == null ? null : g.DefaultPaymentTermDays) })
+            .Where(x => x.Days != null)
+            .ToDictionaryAsync(x => x.PartnerId, x => x.Days!.Value, cancellationToken);
         var partners = await DebtData.PartnersAsync(db, entries.Select(e => e.PartnerId), cancellationToken);
 
         var rows = new List<DebtAgingRow>();

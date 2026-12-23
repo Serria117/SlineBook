@@ -1036,10 +1036,13 @@
             });
         }
 
-        // Input tax booked to 1332 means a fixed-asset invoice (the choice itself is not stored).
-        _isFixedAsset = IsPurchase && v.Lines.Any(l => l.Kind == VoucherLineKind.Tax
-            && accounts.TryGetValue(l.DebitAccountId, out var taxAccount)
-            && taxAccount.Number.StartsWith("1332", StringComparison.Ordinal));
+        // The choice itself is not stored: input tax on 1332 or lines on fixed-asset accounts tell it.
+        // An adjustment books the opposite way round from its invoice.
+        string? PurchaseSide(VoucherLineDto l) =>
+            accounts.TryGetValue(IsAdjustment ? l.CreditAccountId : l.DebitAccountId, out var account) ? account.Number : null;
+        _isFixedAsset = IsPurchase && _purchaseKind == TradeKind.Goods
+            && (v.Lines.Any(l => l.Kind == VoucherLineKind.Tax && PurchaseSide(l)?.StartsWith("1332", StringComparison.Ordinal) == true)
+                || _accountRules.IsFixedAssetPurchase(v.Lines.Where(l => l.Kind == VoucherLineKind.Main).Select(PurchaseSide).OfType<string>()));
         _vatRows.Clear();
         _vatRows.AddRange((v.VatLines ?? []).Select(VatLineRow.From));
         _filledTaxCode = PartnerTaxCode;
@@ -1067,8 +1070,20 @@
 
     private async Task OnPostingDateChangedAsync(DateOnly? date)
     {
+        var before = _filingStart;
         _postingDate = date;
         await RefreshFilingStartAsync();
+
+        // Lines still on the old default period follow the date; a period typed by hand stays. A correction is declared
+        // in the period of its original invoice, whatever its posting date (ADR-061).
+        if (_filingStart is { } start && !(IsAdjustment && _kind == AdjustmentKind.Correction))
+        {
+            foreach (var row in _vatRows.Where(r => r.FilingPeriodStart is null || r.FilingPeriodStart == before))
+            {
+                row.FilingPeriodStart = start;
+            }
+        }
+
         MarkDirty();
     }
 
@@ -1344,6 +1359,7 @@
             }
 
             _id = result.Value.Id;
+            _unpostedForEdit = false;
             _picked.Clear();
             Toasts.Show(string.Format(VoucherPageTexts.Saved, result.Value.Number), ToastKind.Success);
             foreach (var warning in result.Value.Warnings ?? [])
@@ -1418,6 +1434,7 @@
                 return false;
             }
 
+            _unpostedForEdit = false;
             Toasts.Show(string.Format(VoucherPageTexts.PostedToast, _number), ToastKind.Success);
             await LoadAsync(_id!.Value);
             return true;
@@ -1443,7 +1460,11 @@
 
     private async Task UnpostForEditAsync(Guid id)
     {
-        if (await UnpostCoreAsync(id) is false && _formError is { } message)
+        if (await UnpostCoreAsync(id))
+        {
+            _unpostedForEdit = true;
+        }
+        else if (_formError is { } message)
         {
             Toasts.Show(message, ToastKind.Error, 8000);
         }
@@ -1482,11 +1503,32 @@
         await OnClose.InvokeAsync();
     }
 
+    /// <summary>"Sửa" took the voucher out of the ledger and nothing has been saved since.</summary>
+    private bool _unpostedForEdit;
+
     private async Task CloseClickAsync()
     {
-        if (Tab.IsDirty && !await Shell.ConfirmAsync(UiText.ConfirmCloseUnsaved))
+        if (_busy || (Tab.IsDirty && !await Shell.ConfirmAsync(UiText.ConfirmCloseUnsaved)))
         {
             return;
+        }
+
+        if (_unpostedForEdit && _id is { } id)
+        {
+            _busy = true;
+            try
+            {
+                if (!await VoucherRepost.BeforeCloseAsync(PostHandler, Shell, Toasts, id, _number))
+                {
+                    return;
+                }
+
+                _unpostedForEdit = false;
+            }
+            finally
+            {
+                _busy = false;
+            }
         }
 
         Tab.SetDirty(false);

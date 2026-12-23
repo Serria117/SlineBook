@@ -88,6 +88,13 @@ public sealed class AccountRules(IReadOnlyDictionary<AccountRuleKind, IReadOnlyL
             : AccountRuleKind.PurchaseGoods,
         accountNumber);
 
+    /// <summary>
+    /// Whether the debit accounts of a goods purchase say it bought fixed assets: at least one is only on the
+    /// fixed-asset list. The choice is not stored on the voucher, and without deductible tax there is no 1332 to tell it.
+    /// </summary>
+    public bool IsFixedAssetPurchase(IEnumerable<string> debitAccounts) => debitAccounts.Any(n =>
+        Allows(AccountRuleKind.PurchaseFixedAsset, n) && !Allows(AccountRuleKind.PurchaseGoods, n));
+
     public bool AllowsSale(string accountNumber, TradeKind kind) =>
         Allows(kind == TradeKind.Services ? AccountRuleKind.SalesServices : AccountRuleKind.SalesGoods, accountNumber);
 
