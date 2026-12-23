@@ -1433,6 +1433,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("sequence");
 
+                    b.Property<Guid?>("SourceMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_movement_id");
+
                     b.Property<Guid>("VoucherId")
                         .HasColumnType("uuid")
                         .HasColumnName("voucher_id");
@@ -1450,6 +1454,9 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_stock_movement_account_id");
+
+                    b.HasIndex("SourceMovementId")
+                        .HasDatabaseName("ix_stock_movement_source_movement_id");
 
                     b.HasIndex("VoucherId")
                         .HasDatabaseName("ix_stock_movement_voucher_id");
@@ -3122,6 +3129,12 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_movement_item_item_id");
+
+                    b.HasOne("SlineBook.Domain.Inventory.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("SourceMovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movement_stock_movement_source_movement_id");
 
                     b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
                         .WithMany()

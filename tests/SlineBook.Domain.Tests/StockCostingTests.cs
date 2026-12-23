@@ -115,4 +115,99 @@ public class StockCostingTests
 
         lowest.ShouldBe(-3m);
     }
+
+    private static CostingMove CustomerReturn(CostingMove sale, decimal quantity, int day, long sequence = 0) =>
+        new(Guid.NewGuid(), Day.AddDays(day), true, quantity, 0m, sequence, SourceId: sale.Id);
+
+    [Fact]
+    public void Goods_a_customer_returns_come_back_at_the_cost_they_were_sold_at()
+    {
+        var sold = Issue(4m, 1);
+        var returned = CustomerReturn(sold, 4m, 3);
+        var later = Issue(2m, 4);
+
+        // The average is 150 when the goods come back; they still come back at 100 each.
+        var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), sold, Receipt(6m, 1_200m, 2), returned, later]);
+
+        costs[returned.Id].ShouldBe(400m);
+        costs[later.Id].ShouldBe(275m);
+    }
+
+    [Fact]
+    public void Partial_returns_add_up_to_exactly_the_cost_of_the_sale()
+    {
+        var sold = Issue(3m, 1);
+        var first = CustomerReturn(sold, 1m, 2);
+        var second = CustomerReturn(sold, 1m, 3);
+        var last = CustomerReturn(sold, 1m, 4);
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(3m, 100m), sold, first, second, last]);
+
+        costs[first.Id].ShouldBe(33m);
+        costs[second.Id].ShouldBe(34m);
+        costs[last.Id].ShouldBe(33m);
+    }
+
+    [Fact]
+    public void Goods_returned_on_the_day_of_the_sale_are_taken_after_it()
+    {
+        var sold = Issue(4m) with { Sequence = 1 };
+        var returned = CustomerReturn(sold, 2m, 0, 2);
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [returned, Receipt(10m, 1_000m), sold]);
+
+        costs[sold.Id].ShouldBe(400m);
+        costs[returned.Id].ShouldBe(200m);
+    }
+
+    [Fact]
+    public void Goods_of_an_earlier_sale_that_come_back_can_be_sold_the_same_day()
+    {
+        var sold = Issue(5m) with { Sequence = 1 };
+        var resold = Issue(2m, 1);
+        var returned = CustomerReturn(sold, 2m, 1, 5);
+
+        var lowest = StockCosting.LowestQuantity(0m, [Receipt(5m, 500m), sold, resold, returned], Day.AddDays(1));
+
+        lowest.ShouldBe(0m);
+    }
+
+    [Fact]
+    public void A_repriced_sale_changes_the_value_of_its_return()
+    {
+        var sold = Issue(4m, 1);
+        var returned = CustomerReturn(sold, 2m, 2);
+        CostingMove[] moves = [Receipt(10m, 1_000m), sold, returned];
+
+        StockCosting.MovingAverage(0m, 0m, moves)[returned.Id].ShouldBe(200m);
+        StockCosting.MovingAverage(0m, 0m, [.. moves, Receipt(10m, 3_000m)])[returned.Id].ShouldBe(400m);
+    }
+
+    [Fact]
+    public void Period_average_is_not_changed_by_the_return_of_a_sale_of_the_period()
+    {
+        var sold = Issue(4m, 1);
+        var returned = CustomerReturn(sold, 2m, 2);
+        var later = Issue(5m, 4);
+
+        var costs = StockCosting.PeriodAverage(0m, 0m, [Receipt(10m, 1_000m), sold, returned, Receipt(10m, 2_000m, 3), later]);
+
+        costs[sold.Id].ShouldBe(600m);
+        costs[returned.Id].ShouldBe(300m);
+        costs[later.Id].ShouldBe(750m);
+    }
+
+    [Fact]
+    public void Period_average_receives_the_return_of_an_earlier_sale_at_its_cost()
+    {
+        var sold = Issue(4m, -30) with { Amount = 400m };
+        var earlierReturn = CustomerReturn(sold, 1m, -20) with { Amount = 100m };
+        var returned = CustomerReturn(sold, 2m, 1);
+        var later = Issue(5m, 3);
+
+        var costs = StockCosting.PeriodAverage(7m, 700m, [returned, Receipt(1m, 500m, 2), later], [sold, earlierReturn]);
+
+        costs[returned.Id].ShouldBe(200m);
+        costs[later.Id].ShouldBe(700m);
+    }
 }

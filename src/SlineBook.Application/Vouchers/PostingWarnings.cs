@@ -55,6 +55,14 @@ internal static class PostingWarnings
             }
         }
 
+        if (voucher.Type == VoucherType.SalesAdjustment && voucher.AdjustmentKind == AdjustmentKind.Return
+            && voucher.Lines.Any(l => l.Kind == VoucherLineKind.Main && l.WarehouseId is null && l.SourceLineId is null)
+            && await db.VoucherLines.AnyAsync(
+                l => l.VoucherId == voucher.ParentVoucherId && l.Kind == VoucherLineKind.Main && l.WarehouseId != null, cancellationToken))
+        {
+            warnings.Add(new VoucherIssue("stock.return_outside", VoucherTexts.SalesReturnOutsideStockWarning));
+        }
+
         await CheckCashAsync(db, [voucher, .. payments], warnings, cancellationToken);
         return warnings;
     }

@@ -473,6 +473,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.ReturnValue).HasPrecision(20, 2);
             b.HasIndex(x => new { x.ItemId, x.WarehouseId, x.PostingDate });
             b.HasIndex(x => x.VoucherId);
+            b.HasIndex(x => x.SourceMovementId);
+            b.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.SourceMovementId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);

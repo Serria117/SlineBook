@@ -239,8 +239,10 @@ public sealed class CalculateStockCostHandler(
             }
 
             var period = group.Where(m => m.PostingDate >= start).ToList();
-            var costs = StockCosting.PeriodAverage(quantity, amount, period.Select(m => StockPosting.Move(m, null)).ToList());
-            foreach (var m in period.Where(m => !m.IsReceipt))
+            var costs = StockCosting.PeriodAverage(
+                quantity, amount, period.Select(m => StockPosting.Move(m, null)).ToList(),
+                group.Where(m => m.PostingDate < start).Select(m => StockPosting.Move(m, null)).ToList());
+            foreach (var m in period.Where(StockPosting.IsPriced))
             {
                 if (m.Amount != costs[m.Id])
                 {
@@ -248,7 +250,10 @@ public sealed class CalculateStockCostHandler(
                 }
 
                 m.SetCost(costs[m.Id], false);
-                issues++;
+                if (!m.IsReceipt)
+                {
+                    issues++;
+                }
             }
         }
 
@@ -342,8 +347,11 @@ public sealed class StockCardHandler(IDatasetDbContextFactory dbFactory, Authori
         var (quantity, amount) = await StockPosting.OpeningAsync(db, query.ItemId, query.WarehouseId, cancellationToken);
         var movements = await db.StockMovements.AsNoTracking()
             .Where(m => m.ItemId == query.ItemId && m.WarehouseId == query.WarehouseId && m.PostingDate <= query.To)
-            .OrderBy(m => m.PostingDate).ThenByDescending(m => m.IsReceipt).ThenBy(m => m.Sequence)
             .ToListAsync(cancellationToken);
+
+        // The card lists movements in the order they are costed.
+        var byId = movements.ToDictionary(m => m.Id);
+        movements = StockCosting.InOrder(movements.Select(m => StockPosting.Move(m, null))).Select(m => byId[m.Id]).ToList();
         var voucherIds = movements.Select(m => m.VoucherId).Distinct().ToList();
         var vouchers = await db.Vouchers.AsNoTracking().Where(v => voucherIds.Contains(v.Id))
             .Select(v => new { v.Id, v.Number, v.Description })

@@ -4,7 +4,8 @@ namespace SlineBook.Domain.Inventory;
 
 /// <summary>
 /// One stock receipt or issue written when a voucher line that goes through a warehouse is posted, and removed when the
-/// voucher is unposted. A receipt carries its value; the value of an issue (its cost) is set by <see cref="StockCosting"/>.
+/// voucher is unposted. A receipt carries its value; the value of an issue (its cost), and of goods a customer returns,
+/// is set by <see cref="StockCosting"/>.
 /// </summary>
 public sealed class StockMovement : Entity
 {
@@ -37,7 +38,13 @@ public sealed class StockMovement : Entity
     /// </summary>
     public decimal? ReturnValue { get; private set; }
 
-    /// <summary>An issue priced before the period-end average was calculated.</summary>
+    /// <summary>
+    /// On the receipt of goods a customer returns, the issue of the sale it reverses, whose cost gives this receipt its
+    /// value; null otherwise.
+    /// </summary>
+    public Guid? SourceMovementId { get; private set; }
+
+    /// <summary>A movement priced before the period-end average was calculated.</summary>
     public bool IsCostProvisional { get; private set; }
 
     /// <summary>Order of posting, to order movements of the same day.</summary>
@@ -45,9 +52,10 @@ public sealed class StockMovement : Entity
 
     public static StockMovement Create(
         Guid voucherId, Guid voucherLineId, DateOnly postingDate, Guid itemId, Guid warehouseId, Guid accountId,
-        bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null)
+        bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null, Guid? sourceMovementId = null)
     {
-        if (quantity <= 0m || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null))
+        if (quantity <= 0m || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null)
+            || (!isReceipt && sourceMovementId is not null))
         {
             throw new DomainException("stock.movement_invalid", "Số lượng nhập, xuất kho phải lớn hơn 0.");
         }
@@ -65,13 +73,14 @@ public sealed class StockMovement : Entity
             Amount = amount,
             Sequence = sequence,
             ReturnValue = returnValue,
+            SourceMovementId = sourceMovementId,
         };
     }
 
-    /// <summary>Sets the cost of an issue.</summary>
+    /// <summary>Sets the cost of an issue, or the value of goods a customer returns.</summary>
     public void SetCost(decimal amount, bool provisional)
     {
-        if (IsReceipt)
+        if (IsReceipt && SourceMovementId is null)
         {
             throw new DomainException("stock.cost_on_receipt", "Giá nhập kho lấy từ chứng từ, không tính lại.");
         }

@@ -91,7 +91,10 @@ public sealed class VoucherLine : Entity
     /// <summary>The VAT line a Tax line belongs to (null on other lines).</summary>
     public Guid? VatLineId { get; private set; }
 
-    /// <summary>The line of the original invoice whose goods this line returns; null on every other line.</summary>
+    /// <summary>
+    /// On a line of a purchase return or of a sales return, the line of the original invoice whose goods go back; null on
+    /// every other line.
+    /// </summary>
     public Guid? SourceLineId { get; private set; }
 
     /// <summary>VAT rate of the line, or of the tax it posts (<see cref="VatCost.KeyOf"/>); null when nobody said.</summary>

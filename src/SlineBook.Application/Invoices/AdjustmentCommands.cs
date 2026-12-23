@@ -15,7 +15,7 @@ namespace SlineBook.Application.Invoices;
 /// <summary>
 /// One line of an adjustment. A null account means: for a purchase the account of the original invoice's first line;
 /// for a sale the revenue-deduction account of the reason (521x, or 511 under TT133).
-/// <para><see cref="SourceLineId"/> (purchase returns only) is the line of the original invoice whose goods go back, and
+/// <para><see cref="SourceLineId"/> (returns only) is the line of the original invoice whose goods go back, and
 /// <see cref="Quantity"/> how many: the goods, unit, price and warehouse then come from that line.</para>
 /// </summary>
 public sealed record AdjustmentLineInput(
@@ -153,6 +153,7 @@ public sealed class SaveAdjustmentHandler(
             var originalLine = original.Lines.Where(l => l.Kind == VoucherLineKind.Main).OrderBy(l => l.LineNo).First();
             var originalAccount = isPurchase ? originalLine.DebitAccountId : originalLine.CreditAccountId;
             Guid fallback = originalAccount;
+            var fallbackIsSaleAccount = false;
             // A correction of a wrong invoice goes straight back to the account the sale used (ADR-061).
             if (!isPurchase && command.Kind != AdjustmentKind.Correction && command.Lines.Any(l => l.AccountId is null))
             {
@@ -176,6 +177,8 @@ public sealed class SaveAdjustmentHandler(
                     {
                         return deduction.Error!;
                     }
+
+                    fallbackIsSaleAccount = true;
                 }
             }
 
@@ -192,6 +195,17 @@ public sealed class SaveAdjustmentHandler(
                 if (l.SourceLineId is { } sourceId)
                 {
                     var source = sources.Value[sourceId];
+                    if (!isPurchase)
+                    {
+                        // The account stays the revenue-deduction side; under TT133 each line reduces the 511 its sale used.
+                        var deducted = l.AccountId ?? (fallbackIsSaleAccount ? source.CreditAccountId : fallback);
+                        lines.Add(new VoucherLineInput(
+                            deducted, debt, l.Amount, original.PartnerId, source.ItemId, Description: l.Description,
+                            ItemName: source.ItemName, Quantity: l.Quantity, UnitPrice: source.UnitPrice, UnitName: source.UnitName,
+                            WarehouseId: source.WarehouseId, VatKey: l.VatKey, SourceLineId: sourceId));
+                        continue;
+                    }
+
                     // Goods received into stock go back off the account they were received on.
                     var credit = source.WarehouseId is null ? l.AccountId ?? source.DebitAccountId : source.DebitAccountId;
                     lines.Add(new VoucherLineInput(
@@ -270,7 +284,7 @@ public sealed class SaveAdjustmentHandler(
             return Result.Success(new Dictionary<Guid, VoucherLine>());
         }
 
-        if (command.Type != VoucherType.PurchaseAdjustment || command.Kind != AdjustmentKind.Return)
+        if (command.Kind != AdjustmentKind.Return)
         {
             return new Error("adjustment.source_not_allowed", VoucherTexts.AdjustmentSourceNotAllowed);
         }

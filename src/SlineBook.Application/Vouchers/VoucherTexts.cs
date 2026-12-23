@@ -45,7 +45,8 @@ public static class VoucherTexts
     public const string NoCostWarning = "Có dòng bán hàng hóa không qua kho: tồn kho không giảm và giá vốn không được ghi tự động.";
     public const string CashNegativeWarning = "Quỹ tiền mặt {0} sẽ âm {1:N0} vào ngày {2:dd/MM/yyyy}.";
     public const string ReturnOutsideStockWarning = "Có dòng trả lại hàng mua không qua kho: số dư tài khoản hàng giảm nhưng tồn kho không giảm. Hãy chọn hàng trả từ hóa đơn gốc.";
-    public const string AdjustmentSourceNotAllowed = "Chỉ chứng từ trả lại hàng mua mới lấy hàng từ dòng của hóa đơn gốc.";
+    public const string SalesReturnOutsideStockWarning = "Có dòng hàng bán bị trả lại không lấy từ hóa đơn gốc: hàng không được nhập lại kho và giá vốn không được giảm. Hãy chọn hàng trả từ hóa đơn gốc.";
+    public const string AdjustmentSourceNotAllowed = "Chỉ chứng từ trả lại hàng mới lấy hàng từ dòng của hóa đơn gốc.";
     public const string AdjustmentSourceInvalid = "Dòng {0}: hàng này không còn trên hóa đơn gốc. Hãy chọn lại hàng từ hóa đơn gốc.";
     public const string AdjustmentReturnQuantityRequired = "Dòng {0}: nhập số lượng trả lớn hơn 0.";
     public const string AdjustmentReturnTooMany = "Dòng {0}: {1} chỉ còn trả được {2:#,##0.####}.";

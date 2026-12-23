@@ -10,7 +10,10 @@ using PermissionCodes = SlineBook.Domain.Security.Permissions;
 
 namespace SlineBook.Application.Invoices;
 
-/// <summary>A line of a purchase invoice whose goods may be returned. <paramref name="Amount"/> is net of discount.</summary>
+/// <summary>
+/// A line of an invoice whose goods may be returned. <paramref name="Amount"/> is net of discount. <paramref name="AccountId"/>
+/// is the account a purchase return takes the goods off; null on a sale, where the server picks the revenue-deduction account.
+/// </summary>
 public sealed record ReturnableLineDto(
     Guid LineId,
     int LineNo,
@@ -23,13 +26,13 @@ public sealed record ReturnableLineDto(
     decimal? UnitPrice,
     decimal Amount,
     string? VatKey,
-    Guid AccountId,
+    Guid? AccountId,
     Guid? WarehouseId,
     string? WarehouseName,
     string? Description);
 
 /// <summary>
-/// The lines of a posted purchase invoice that have a quantity, with what is left to return after its other returns
+/// The lines of a posted purchase or sales invoice that have a quantity, with what is left to return after its other returns
 /// (drafts included). <paramref name="AdjustmentId"/> is the return being edited, whose quantities do not count.
 /// </summary>
 public sealed record GetReturnableLinesQuery(Guid OriginalId, Guid? AdjustmentId);
@@ -47,7 +50,8 @@ public sealed class GetReturnableLinesHandler(IDatasetDbContextFactory dbFactory
 
         await using var db = dbFactory.Create();
         var original = await db.Vouchers.AsNoTracking().Include(v => v.Lines)
-            .SingleOrDefaultAsync(v => v.Id == query.OriginalId && v.Type == VoucherType.PurchaseInvoice, cancellationToken);
+            .SingleOrDefaultAsync(
+                v => v.Id == query.OriginalId && (v.Type == VoucherType.PurchaseInvoice || v.Type == VoucherType.SalesInvoice), cancellationToken);
         if (original is null || original.Status != VoucherStatus.Posted)
         {
             return new Error("adjustment.original_invalid", VoucherTexts.AdjustmentOriginalInvalid);
@@ -73,7 +77,7 @@ public sealed class GetReturnableLinesHandler(IDatasetDbContextFactory dbFactory
             l.UnitPrice,
             l.Amount,
             l.VatKey,
-            l.DebitAccountId,
+            original.Type == VoucherType.PurchaseInvoice ? l.DebitAccountId : null,
             l.WarehouseId,
             l.WarehouseId is { } warehouseId ? warehouses.GetValueOrDefault(warehouseId) : null,
             l.Description)).ToList());
@@ -89,7 +93,8 @@ internal static class ReturnedQuantities
         var rows = await (
             from voucher in db.Vouchers.AsNoTracking()
             join line in db.VoucherLines.AsNoTracking() on voucher.Id equals line.VoucherId
-            where voucher.ParentVoucherId == originalId && voucher.Type == VoucherType.PurchaseAdjustment
+            where voucher.ParentVoucherId == originalId
+                && (voucher.Type == VoucherType.PurchaseAdjustment || voucher.Type == VoucherType.SalesAdjustment)
                 && voucher.Id != exceptId && line.SourceLineId != null
             select new { SourceLineId = line.SourceLineId!.Value, line.Quantity }).ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.SourceLineId).ToDictionary(g => g.Key, g => g.Sum(r => r.Quantity ?? 0m));

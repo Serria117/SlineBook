@@ -268,7 +268,7 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Bình quân tức thời:** ghi, bỏ ghi chứng từ ngày cũ thì tính lại các phiếu xuất sau đó, trừ kỳ đã khóa sổ. **Bình quân cuối kỳ:** giá tạm khi ghi sổ, nút "Tính giá xuất kho" chốt theo tháng.
 - Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
 - Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
-- **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Trả lại hàng mua đã làm ở ADR-070.
+- **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Trả lại hàng mua đã làm ở ADR-070, hàng bán bị trả lại ở ADR-071.
 
 ## ADR-054 · Chiết khấu trên dòng chứng từ mua, bán (2026-12-10)
 - Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
@@ -415,4 +415,15 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Chênh lệch:** bút toán "Chênh lệch giá trị hàng trả lại" giữa TK hàng và 632, để sổ TK 15x luôn khớp thẻ kho. Bình quân cuối kỳ: hàng trả xuất trước, phần còn lại mới chia đơn giá; tính giá tháng sẽ viết lại chênh lệch.
 - **Cảnh báo:** dòng trả lại không qua kho ghi vào đúng TK đã nhập kho thì nhắc khi ghi sổ: số dư giảm nhưng tồn kho không giảm.
 - **Cơ sở dữ liệu:** `voucher_line.source_line_id` (dòng hóa đơn gốc) và `stock_movement.return_value` (giá trị ghi có TK hàng), migration `AddPurchaseReturnStock`.
-- **Chưa làm:** hàng bán bị trả lại nhập kho theo giá vốn lúc bán, chỉ vào đúng kho đã xuất (3B-2); giảm giá hàng mua chia giữa hàng còn trong kho và TK 632, cảnh báo khi điều chỉnh hóa đơn điện tử (3B-3).
+- **Chưa làm:** hàng bán bị trả lại nhập kho theo giá vốn lúc bán, chỉ vào đúng kho đã xuất (3B-2, đã làm ở ADR-071); giảm giá hàng mua chia giữa hàng còn trong kho và TK 632, cảnh báo khi điều chỉnh hóa đơn điện tử (3B-3).
+
+## ADR-071 · Hàng bán bị trả lại thì nhập lại kho, đợt 3B-2 (2026-12-23)
+
+- **Chủ dự án đã duyệt:** hàng khách trả nhập lại kho theo giá vốn lúc bán, và chỉ vào đúng kho đã xuất. Bút toán giá vốn: Nợ TK hàng (đúng TK đã xuất) / Có 632. Bút toán giảm trừ doanh thu (Nợ 521x hoặc 511, Nợ 3331 / Có 131) giữ nguyên.
+- **Lấy hàng từ hóa đơn gốc:** như trả lại hàng mua (ADR-070). Để trống TK thì dùng TK giảm trừ doanh thu; TT133 dùng đúng TK 511 của dòng bán.
+- **Giá trị nhập lại:** tính cộng dồn theo tỷ lệ số lượng trên giá vốn của dòng bán, nên trả hết, dù chia mấy lần, thì đúng bằng giá vốn đã ghi. Giá vốn lúc bán thay đổi (tính lại giá, sửa phiếu trước đó) thì phiếu trả lại đổi theo. Kỳ đã khóa sổ giữ nguyên.
+- **Thứ tự trong ngày:** hàng trả cùng ngày bán được tính sau phiếu bán; hàng của ngày trước được tính cùng các phiếu nhập trong ngày.
+- **Bình quân cuối kỳ:** hàng trả của phiếu bán kỳ trước tính vào đơn giá như hàng nhập; của phiếu bán trong kỳ thì không làm đổi đơn giá. Trước khi tính giá tháng, lấy giá vốn đang ghi của phiếu bán.
+- **Cảnh báo:** dòng trả lại không lấy từ hóa đơn gốc, trong khi hóa đơn gốc có hàng qua kho, thì nhắc khi ghi sổ: hàng không nhập lại kho, giá vốn không giảm.
+- **Cơ sở dữ liệu:** `stock_movement.source_movement_id` (phiếu xuất của lần bán), migration `AddSalesReturnStock`.
+- **Chưa làm:** giảm giá hàng mua chia giữa hàng còn trong kho và TK 632, cảnh báo khi điều chỉnh hóa đơn điện tử (3B-3); nhận hàng trả vào kho khác kho đã xuất (3C).
