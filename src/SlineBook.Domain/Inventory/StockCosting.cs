@@ -2,17 +2,19 @@ namespace SlineBook.Domain.Inventory;
 
 /// <summary>
 /// One movement as the costing sees it, all of one item in one warehouse. <paramref name="SourceId"/> is set on goods a
-/// customer returns: the id of the issue that sold them.
+/// customer returns: the id of the issue that sold them. <paramref name="AllowanceQuantity"/> is set on a purchase
+/// allowance, a value-only movement (no quantity) whose <paramref name="ReturnValue"/> is what the supplier takes off.
 /// </summary>
 public sealed record CostingMove(
     Guid Id, DateOnly Date, bool IsReceipt, decimal Quantity, decimal Amount, long Sequence, bool KeepCost = false, decimal? ReturnValue = null,
-    Guid? SourceId = null);
+    Guid? SourceId = null, decimal? AllowanceQuantity = null);
 
 /// <summary>
 /// Cost of issues in whole VND. Movements of one day are taken receipts first, then in posting order.
 /// An issue that empties the stock takes the whole remaining value, so no rounding remainder stays behind.
 /// A return of purchased goods (<see cref="CostingMove.ReturnValue"/>) leaves at the price of the original invoice.
 /// Goods a customer returns (<see cref="CostingMove.SourceId"/>) come back at the cost they were sold at.
+/// A purchase allowance (<see cref="CostingMove.AllowanceQuantity"/>) takes value out of stock for the units still on hand.
 /// </summary>
 public static class StockCosting
 {
@@ -37,7 +39,24 @@ public static class StockCosting
         Math.Max(Math.Round(cost * (returnedBefore + returned) / sold, 0, MidpointRounding.AwayFromZero) - valueBefore, 0m);
 
     /// <summary>
-    /// Moving average (bình quân tức thời). Returns the cost of every issue and the value of every customer return. Movements
+    /// The part of a purchase allowance that comes off stock value: the share of the units it is for
+    /// (<paramref name="allowanceQuantity"/>) that is still on hand, never more than the stock is worth. The rest belongs to
+    /// goods already sold.
+    /// </summary>
+    public static decimal AllowanceCost(decimal value, decimal allowanceQuantity, decimal onHand, decimal stockValue)
+    {
+        if (allowanceQuantity <= 0m || onHand <= 0m)
+        {
+            return 0m;
+        }
+
+        var cost = Math.Round(value * Math.Min(onHand, allowanceQuantity) / allowanceQuantity, 0, MidpointRounding.AwayFromZero);
+        return Math.Clamp(cost, 0m, Math.Max(stockValue, 0m));
+    }
+
+    /// <summary>
+    /// Moving average (bình quân tức thời). Returns the cost of every issue (and of every purchase allowance, taken at its
+    /// place among the issues) and the value of every customer return. Movements
     /// with <see cref="CostingMove.KeepCost"/> (locked period) keep their amount. With too little stock the last known unit
     /// cost is used.
     /// </summary>
@@ -69,14 +88,19 @@ public static class StockCosting
             }
 
             var cost = move.KeepCost ? move.Amount
+                : move.AllowanceQuantity is { } allowance ? AllowanceCost(move.ReturnValue!.Value, allowance, quantity, amount)
                 : move.ReturnValue is { } returned ? ReturnCost(move.Quantity, quantity, amount, returned)
                 : Cost(move.Quantity, quantity, amount, unit);
             costs[move.Id] = cost;
-            sales.Sold(move.Id, move.Quantity, cost);
+            if (move.AllowanceQuantity is null)
+            {
+                sales.Sold(move.Id, move.Quantity, cost);
+            }
+
             quantity -= move.Quantity;
             amount -= cost;
 
-            // A return leaves at its own price, so what remains has a new unit cost (never a negative one).
+            // A return or an allowance leaves at its own price, so what remains has a new unit cost (never a negative one).
             if (move.ReturnValue is not null && quantity > 0m && amount >= 0m)
             {
                 unit = amount / quantity;
@@ -88,7 +112,8 @@ public static class StockCosting
 
     /// <summary>
     /// Period-end average (bình quân cuối kỳ): every issue of the period is priced at (opening value + receipts) /
-    /// (opening quantity + receipts). Purchase returns of the period are taken out first, at their own price. Customer
+    /// (opening quantity + receipts). Purchase returns of the period are taken out first, at their own price, then purchase
+    /// allowances for what is available to the period at that point, so the average includes them. Customer
     /// returns of earlier sales count as receipts; those of sales inside the period stay out of the average, as giving goods
     /// back at the average does not change it. <paramref name="earlierMoves"/> (before the period) only tell what the earlier
     /// sales cost and what was already returned of them.
@@ -99,7 +124,7 @@ public static class StockCosting
         var sales = new CustomerReturns();
         foreach (var move in earlierMoves ?? [])
         {
-            if (!move.IsReceipt)
+            if (!move.IsReceipt && move.AllowanceQuantity is null)
             {
                 sales.Sold(move.Id, move.Quantity, move.Amount);
             }
@@ -130,11 +155,18 @@ public static class StockCosting
         }
 
         var unit = quantity > 0m ? amount / quantity : 0m;
-        foreach (var move in ordered.Where(m => !m.IsReceipt && m.ReturnValue is not null))
+        foreach (var move in ordered.Where(m => !m.IsReceipt && m.ReturnValue is not null && m.AllowanceQuantity is null))
         {
             var cost = ReturnCost(move.Quantity, quantity, amount, move.ReturnValue!.Value);
             costs[move.Id] = cost;
             quantity -= move.Quantity;
+            amount -= cost;
+        }
+
+        foreach (var move in ordered.Where(m => m.AllowanceQuantity is not null))
+        {
+            var cost = move.KeepCost ? move.Amount : AllowanceCost(move.ReturnValue!.Value, move.AllowanceQuantity!.Value, quantity, amount);
+            costs[move.Id] = cost;
             amount -= cost;
         }
 

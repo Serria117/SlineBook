@@ -1398,6 +1398,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
+                    b.Property<decimal?>("AllowanceQuantity")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("allowance_quantity");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(20, 2)
                         .HasColumnType("numeric(20,2)")

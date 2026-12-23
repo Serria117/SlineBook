@@ -33,7 +33,8 @@ public sealed class StockMovement : Entity
     public decimal Amount { get; private set; }
 
     /// <summary>
-    /// On an issue that returns purchased goods, the value the voucher credits to the inventory account; null otherwise.
+    /// On an issue that returns purchased goods, or a purchase allowance, the value the voucher credits to the inventory
+    /// account; null otherwise.
     /// <see cref="Amount"/> stays the cost actually taken from stock.
     /// </summary>
     public decimal? ReturnValue { get; private set; }
@@ -44,6 +45,12 @@ public sealed class StockMovement : Entity
     /// </summary>
     public Guid? SourceMovementId { get; private set; }
 
+    /// <summary>
+    /// On a purchase allowance (a value-only issue, quantity 0), how many units of the source purchase line it is for,
+    /// fixed when posted; null on other movements.
+    /// </summary>
+    public decimal? AllowanceQuantity { get; private set; }
+
     /// <summary>A movement priced before the period-end average was calculated.</summary>
     public bool IsCostProvisional { get; private set; }
 
@@ -52,9 +59,11 @@ public sealed class StockMovement : Entity
 
     public static StockMovement Create(
         Guid voucherId, Guid voucherLineId, DateOnly postingDate, Guid itemId, Guid warehouseId, Guid accountId,
-        bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null, Guid? sourceMovementId = null)
+        bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null, Guid? sourceMovementId = null,
+        decimal? allowanceQuantity = null)
     {
-        if (quantity <= 0m || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null)
+        if ((allowanceQuantity is null ? quantity <= 0m : isReceipt || returnValue is null || quantity != 0m || allowanceQuantity < 0m)
+            || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null)
             || (!isReceipt && sourceMovementId is not null))
         {
             throw new DomainException("stock.movement_invalid", "Số lượng nhập, xuất kho phải lớn hơn 0.");
@@ -74,6 +83,7 @@ public sealed class StockMovement : Entity
             Sequence = sequence,
             ReturnValue = returnValue,
             SourceMovementId = sourceMovementId,
+            AllowanceQuantity = allowanceQuantity,
         };
     }
 

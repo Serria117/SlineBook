@@ -471,6 +471,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.Quantity).HasPrecision(20, 4);
             b.Property(x => x.Amount).HasPrecision(20, 2);
             b.Property(x => x.ReturnValue).HasPrecision(20, 2);
+            b.Property(x => x.AllowanceQuantity).HasPrecision(20, 4);
             b.HasIndex(x => new { x.ItemId, x.WarehouseId, x.PostingDate });
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.SourceMovementId);

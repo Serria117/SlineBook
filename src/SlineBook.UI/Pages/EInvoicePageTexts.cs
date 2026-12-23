@@ -121,6 +121,8 @@ public static class EInvoicePageTexts
     public const string UpTotal = "Tăng: tiền hàng {0}, thuế {1}.";
     public const string PostOriginalFirst = "Hãy ghi sổ chứng từ gốc trước khi lập chứng từ giảm trừ.";
     public const string StockReminder = "Tài khoản gốc là hàng tồn kho: hàng đã bán thì chọn 632, đã đưa vào sử dụng thì chọn tài khoản chi phí.";
+    public const string StockNotChangedReminder = "Chứng từ gốc có hàng qua kho: chứng từ điều chỉnh này không thay đổi số lượng và giá trị tồn kho. Hãy kiểm tra kho bằng tay.";
+    public const string SwapWarehouseReminder = "Chứng từ gốc có hàng qua kho. Khi lập chứng từ mới, hãy kiểm tra đã chọn đúng kho cho dòng hàng hóa.";
     public const string PriorPeriodReminder = "Hàng bán từ năm trước: nếu giảm trừ phát sinh trước khi phát hành báo cáo tài chính năm đó thì ghi vào năm đó. Hãy kiểm tra ngày hạch toán.";
     public const string MakeAsNormal = "Gốc chưa lập chứng từ, lập như hóa đơn thường";
     public const string Continue = "Tiếp tục lập chứng từ";

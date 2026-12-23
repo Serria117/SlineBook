@@ -15,8 +15,9 @@ namespace SlineBook.Application.Invoices;
 /// <summary>
 /// One line of an adjustment. A null account means: for a purchase the account of the original invoice's first line;
 /// for a sale the revenue-deduction account of the reason (521x, or 511 under TT133).
-/// <para><see cref="SourceLineId"/> (returns only) is the line of the original invoice whose goods go back, and
-/// <see cref="Quantity"/> how many: the goods, unit, price and warehouse then come from that line.</para>
+/// <para><see cref="SourceLineId"/> (returns, and purchase allowances or discounts) is the line of the original invoice
+/// the adjustment is about: the goods, unit and warehouse then come from that line. On a return <see cref="Quantity"/> says
+/// how many go back, at the price of that line; an allowance or discount has only an amount.</para>
 /// </summary>
 public sealed record AdjustmentLineInput(
     Guid? AccountId, decimal Amount, string? Description = null, string? VatKey = null, Guid? SourceLineId = null, decimal? Quantity = null);
@@ -183,7 +184,8 @@ public sealed class SaveAdjustmentHandler(
             }
 
             var debt = accounts.Value[roles[0]];
-            var sources = await ReturnSourcesAsync(db, command, original, cancellationToken);
+            var isReturn = command.Kind == AdjustmentKind.Return;
+            var sources = await SourceLinesAsync(db, command, original, cancellationToken);
             if (sources.IsFailure)
             {
                 return sources.Error!;
@@ -210,7 +212,8 @@ public sealed class SaveAdjustmentHandler(
                     var credit = source.WarehouseId is null ? l.AccountId ?? source.DebitAccountId : source.DebitAccountId;
                     lines.Add(new VoucherLineInput(
                         debt, credit, l.Amount, original.PartnerId, source.ItemId, Description: l.Description,
-                        ItemName: source.ItemName, Quantity: l.Quantity, UnitPrice: source.UnitPrice, UnitName: source.UnitName,
+                        ItemName: source.ItemName, Quantity: isReturn ? l.Quantity : null, UnitPrice: isReturn ? source.UnitPrice : null,
+                        UnitName: source.UnitName,
                         WarehouseId: source.WarehouseId, VatKey: l.VatKey, SourceLineId: sourceId));
                     continue;
                 }
@@ -273,10 +276,11 @@ public sealed class SaveAdjustmentHandler(
     }
 
     /// <summary>
-    /// The lines of the original invoice that the returned lines point to, by id, after checking that each may be returned
-    /// in the quantity asked. Drafts of other returns count too, so two returns cannot claim the same goods.
+    /// The lines of the original invoice that the command's lines point to, by id, after checking that each may be returned
+    /// in the quantity asked, or reduced by the amount asked. Drafts of other adjustments count too, so two vouchers cannot
+    /// claim the same goods.
     /// </summary>
-    private static async Task<Result<Dictionary<Guid, VoucherLine>>> ReturnSourcesAsync(
+    private static async Task<Result<Dictionary<Guid, VoucherLine>>> SourceLinesAsync(
         IDatasetDbContext db, SaveAdjustmentCommand command, Voucher original, CancellationToken cancellationToken)
     {
         if (command.Lines.All(l => l.SourceLineId is null))
@@ -284,7 +288,8 @@ public sealed class SaveAdjustmentHandler(
             return Result.Success(new Dictionary<Guid, VoucherLine>());
         }
 
-        if (command.Kind != AdjustmentKind.Return)
+        var isReturn = command.Kind == AdjustmentKind.Return;
+        if (!isReturn && !(command.Type == VoucherType.PurchaseAdjustment && command.Kind is AdjustmentKind.Allowance or AdjustmentKind.Discount))
         {
             return new Error("adjustment.source_not_allowed", VoucherTexts.AdjustmentSourceNotAllowed);
         }
@@ -293,7 +298,8 @@ public sealed class SaveAdjustmentHandler(
         var sources = original.Lines
             .Where(l => l.Kind == VoucherLineKind.Main && l.Quantity is > 0m)
             .ToDictionary(l => l.Id);
-        var taken = await ReturnedQuantities.OfAsync(db, original.Id, command.Id, cancellationToken);
+        var taken = isReturn ? await ReturnedQuantities.OfAsync(db, original.Id, command.Id, cancellationToken) : [];
+        var reduced = isReturn ? [] : await ReducedAmountsAsync(db, original.Id, command.Id, cancellationToken);
         var asked = new Dictionary<Guid, decimal>();
         for (var i = 0; i < command.Lines.Count; i++)
         {
@@ -306,6 +312,18 @@ public sealed class SaveAdjustmentHandler(
             if (!sources.TryGetValue(sourceId, out var source))
             {
                 return new Error("adjustment.source_invalid", string.Format(vietnamese, VoucherTexts.AdjustmentSourceInvalid, i + 1));
+            }
+
+            if (!isReturn)
+            {
+                var room = source.Amount - reduced.GetValueOrDefault(sourceId) - asked.GetValueOrDefault(sourceId);
+                if (line.Amount > room)
+                {
+                    return new Error("adjustment.amount_exceeds", string.Format(vietnamese, VoucherTexts.AdjustmentAmountTooMuch, i + 1, Math.Max(room, 0m)));
+                }
+
+                asked[sourceId] = asked.GetValueOrDefault(sourceId) + line.Amount;
+                continue;
             }
 
             if (line.Quantity is not > 0m)
@@ -325,6 +343,19 @@ public sealed class SaveAdjustmentHandler(
         }
 
         return Result.Success(sources);
+    }
+
+    /// <summary>Amount already taken off each line of an original invoice by its other adjustments, drafts included.</summary>
+    private static async Task<Dictionary<Guid, decimal>> ReducedAmountsAsync(
+        IDatasetDbContext db, Guid originalId, Guid? exceptId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from voucher in db.Vouchers.AsNoTracking()
+            join line in db.VoucherLines.AsNoTracking() on voucher.Id equals line.VoucherId
+            where voucher.ParentVoucherId == originalId && voucher.Type == VoucherType.PurchaseAdjustment
+                && voucher.Id != exceptId && line.SourceLineId != null
+            select new { SourceLineId = line.SourceLineId!.Value, line.Amount }).ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.SourceLineId).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount));
     }
 
     private static async Task<IReadOnlyList<VatLineInput>> PrepareVatLinesAsync(IDatasetDbContext db, SaveAdjustmentCommand command, Guid? partnerId, CancellationToken cancellationToken)

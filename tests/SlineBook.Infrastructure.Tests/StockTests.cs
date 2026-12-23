@@ -262,7 +262,85 @@ public sealed class StockTests
         (await books.PostAsync(byHand.Value.Id)).Value.Warnings.ShouldContain(w => w.Code == "stock.return_outside");
     }
 
-    /// <summary>A TT200 dataset with one partner, warehouse and item, for the return tests.</summary>
+    [Fact]
+    public async Task A_purchase_allowance_is_split_between_the_stock_and_the_cost_of_goods_sold()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(pg, "Công ty được giảm giá", ct);
+
+        Task<Result<SavedVoucher>> AllowanceAsync(Guid original, AdjustmentLineInput line) =>
+            books.ReturnAsync(VoucherType.PurchaseAdjustment, original, line, AdjustmentKind.Allowance);
+
+        async Task CalculateAsync()
+        {
+            var calculated = await books.RunAsync<CalculateStockCostCommand, Result<StockCostResult>>(new CalculateStockCostCommand(2026, 5));
+            calculated.IsSuccess.ShouldBeTrue(calculated.Error?.Message);
+
+            // The allowance moves no goods, so only the sale counts as an issue.
+            calculated.Value.Issues.ShouldBe(1);
+        }
+
+        async Task UnpostAsync(Guid id)
+        {
+            var unposted = await books.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(id));
+            unposted.IsSuccess.ShouldBeTrue(unposted.Error?.Message);
+        }
+
+        var purchase = await books.TradeAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m);
+        await books.TradeAsync(VoucherType.SalesInvoice, Day.AddDays(1), 4m, 300_000m);
+        var purchaseLine = await books.LineOfAsync(purchase);
+
+        var tooMuch = await AllowanceAsync(purchase, new AdjustmentLineInput(null, 1_000_001m, SourceLineId: purchaseLine));
+        tooMuch.Error!.Code.ShouldBe("adjustment.amount_exceeds");
+
+        var saved = await AllowanceAsync(purchase, new AdjustmentLineInput(null, 200_000m, SourceLineId: purchaseLine));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        var allowance = saved.Value.Id;
+
+        // The draft already claims 200,000 of the 1,000,000.
+        var rest = await AllowanceAsync(purchase, new AdjustmentLineInput(null, 900_000m, SourceLineId: purchaseLine));
+        rest.Error!.Code.ShouldBe("adjustment.amount_exceeds");
+
+        // 6 of the 10 are on hand: 120,000 comes off the stock, the other 80,000 off the cost of the 4 sold.
+        var preview = (await books.RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(allowance))).Value;
+        preview.Errors.ShouldBeEmpty();
+        preview.HasEstimatedCost.ShouldBeTrue();
+        preview.Entries.Single(e => !e.IsDebit && e.AccountNumber.StartsWith("156", StringComparison.Ordinal)).Amount.ShouldBe(200_000m);
+        preview.Entries.Single(e => e.IsDebit && e.AccountNumber.StartsWith("156", StringComparison.Ordinal)).Amount.ShouldBe(80_000m);
+        preview.Entries.Single(e => !e.IsDebit && e.AccountNumber.StartsWith("632", StringComparison.Ordinal)).Amount.ShouldBe(80_000m);
+        await books.StockShouldBeAsync(6m, 600_000m);
+
+        await books.PostOkAsync(allowance);
+        await books.StockShouldBeAsync(6m, 480_000m);
+        (await books.BalanceAsync("632")).ShouldBe(320_000m);
+        (await books.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(purchase))).Error!.Code.ShouldBe("voucher.settled");
+
+        await UnpostAsync(allowance);
+        await books.StockShouldBeAsync(6m, 600_000m);
+        (await books.BalanceAsync("632")).ShouldBe(400_000m);
+        await books.PostOkAsync(allowance);
+
+        // Period average: bought in the same month, so all 200,000 goes into the average (80,000 a unit)
+        // and the 4 sold cost 320,000; nothing is left to move to 632 on the allowance itself.
+        await CalculateAsync();
+        await books.StockShouldBeAsync(6m, 480_000m);
+        (await books.BalanceAsync("632")).ShouldBe(320_000m);
+        (await pg.ScalarAsync<long>(books.Session.DatabaseName, $"select count(*) from voucher_line where voucher_id = '{allowance}' and kind = 'Cost'")).ShouldBe(0);
+
+        // The sale keeps its calculated cost until the month is calculated again.
+        await UnpostAsync(allowance);
+        await CalculateAsync();
+        await books.StockShouldBeAsync(6m, 600_000m);
+        (await books.BalanceAsync("632")).ShouldBe(400_000m);
+
+        // A line typed by hand on the goods account leaves the stock value as it is: the user is told.
+        var byHand = await AllowanceAsync(purchase, new AdjustmentLineInput(books.Inventory, 100_000m));
+        byHand.IsSuccess.ShouldBeTrue(byHand.Error?.Message);
+        (await books.PostAsync(byHand.Value.Id)).Value.Warnings.ShouldContain(w => w.Code == "stock.allowance_outside");
+    }
+
+    /// <summary>A TT200 dataset with one partner, warehouse and item, for the return and allowance tests.</summary>
     private sealed class ReturnBooks
     {
         private PostgresFixture _pg = null!;
@@ -338,10 +416,11 @@ public sealed class StockTests
         public Task<Guid> LineOfAsync(Guid voucherId) => _pg.ScalarAsync<Guid>(
             Session.DatabaseName, $"select id from voucher_line where voucher_id = '{voucherId}' and kind = 'Main'");
 
-        /// <summary>A draft return of an invoice, three days after <see cref="Day"/>.</summary>
-        public Task<Result<SavedVoucher>> ReturnAsync(VoucherType type, Guid original, AdjustmentLineInput line) =>
+        /// <summary>A draft adjustment (a return unless said otherwise) of an invoice, three days after <see cref="Day"/>.</summary>
+        public Task<Result<SavedVoucher>> ReturnAsync(
+            VoucherType type, Guid original, AdjustmentLineInput line, AdjustmentKind kind = AdjustmentKind.Return) =>
             RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(new SaveAdjustmentCommand(
-                null, type, null, Day.AddDays(3), Day.AddDays(3), null, original, AdjustmentKind.Return, "Trả hàng", [line], []));
+                null, type, null, Day.AddDays(3), Day.AddDays(3), null, original, kind, "Điều chỉnh", [line], []));
 
         public Task<decimal> BalanceAsync(string prefix) => _pg.ScalarAsync<decimal>(
             Session.DatabaseName,

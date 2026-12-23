@@ -43,7 +43,7 @@ internal static class PostingWarnings
             }
         }
 
-        if (voucher.Type == VoucherType.PurchaseAdjustment && voucher.AdjustmentKind == AdjustmentKind.Return)
+        if (voucher.Type == VoucherType.PurchaseAdjustment)
         {
             var stocked = await db.VoucherLines.AsNoTracking()
                 .Where(l => l.VoucherId == voucher.ParentVoucherId && l.Kind == VoucherLineKind.Main && l.WarehouseId != null)
@@ -51,7 +51,12 @@ internal static class PostingWarnings
                 .ToListAsync(cancellationToken);
             if (voucher.Lines.Any(l => l.Kind == VoucherLineKind.Main && l.WarehouseId is null && stocked.Contains(l.CreditAccountId)))
             {
-                warnings.Add(new VoucherIssue("stock.return_outside", VoucherTexts.ReturnOutsideStockWarning));
+                warnings.Add(voucher.AdjustmentKind switch
+                {
+                    AdjustmentKind.Return => new VoucherIssue("stock.return_outside", VoucherTexts.ReturnOutsideStockWarning),
+                    AdjustmentKind.Correction => new VoucherIssue("stock.correction_outside", VoucherTexts.CorrectionOutsideStockWarning),
+                    _ => new VoucherIssue("stock.allowance_outside", VoucherTexts.AllowanceOutsideStockWarning),
+                });
             }
         }
 

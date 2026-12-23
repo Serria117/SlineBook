@@ -54,6 +54,7 @@ public static class InvoiceTexts
     public const string PaymentTooHigh = "Số tiền thanh toán không được vượt tổng thanh toán.";
     public const string ReturnRemaining = "Còn trả được";
     public const string ReturnQuantity = "Số lượng trả";
+    public const string PurchasedQuantity = "Số lượng mua";
     public const string ReturnNeedQuantity = "Dòng {0}: nhập số lượng trả.";
     public const string ReturnTooMany = "Dòng {0}: số lượng trả vượt số còn trả được ({1:#,##0.####}).";
 }

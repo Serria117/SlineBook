@@ -210,4 +210,81 @@ public class StockCostingTests
         costs[returned.Id].ShouldBe(200m);
         costs[later.Id].ShouldBe(700m);
     }
+
+    private static CostingMove Allowance(decimal units, decimal value, int day) =>
+        new(Guid.NewGuid(), Day.AddDays(day), false, 0m, 0m, day, ReturnValue: value, AllowanceQuantity: units);
+
+    [Theory]
+    [InlineData(0, 200, 240)]
+    [InlineData(4, 120, 240)]
+    [InlineData(10, 0, 0)]
+    public void Moving_average_takes_an_allowance_off_the_units_still_on_hand(int sold, int taken, int later)
+    {
+        var allowance = Allowance(10m, 200m, 2);
+        var issue = Issue(sold == 10 ? 0m : 3m, 3);
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), Issue(sold, 1), allowance, issue]);
+
+        // What is left of the value is spread over what is left of the goods.
+        costs[allowance.Id].ShouldBe(taken);
+        costs[issue.Id].ShouldBe(later);
+    }
+
+    [Fact]
+    public void An_allowance_never_takes_more_than_the_stock_is_worth()
+    {
+        var allowance = Allowance(10m, 1_500m, 1);
+
+        StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), allowance])[allowance.Id].ShouldBe(1_000m);
+        StockCosting.AllowanceCost(100m, 0m, 5m, 500m).ShouldBe(0m);
+        StockCosting.AllowanceCost(100m, 5m, -1m, 500m).ShouldBe(0m);
+    }
+
+    [Fact]
+    public void Period_average_spreads_an_allowance_on_goods_of_the_month_over_its_sales()
+    {
+        var sold = Issue(4m, 1);
+        var allowance = Allowance(10m, 200m, 2);
+
+        var costs = StockCosting.PeriodAverage(0m, 0m, [Receipt(10m, 1_000m), sold, allowance]);
+
+        costs[allowance.Id].ShouldBe(200m);
+        costs[sold.Id].ShouldBe(320m);
+    }
+
+    [Fact]
+    public void Period_average_takes_only_what_is_left_of_goods_bought_earlier()
+    {
+        var sold = Issue(3m, 1);
+        var allowance = Allowance(10m, 200m, 2);
+
+        // 4 of the 10 were sold in an earlier month.
+        var costs = StockCosting.PeriodAverage(6m, 600m, [sold, allowance]);
+
+        costs[allowance.Id].ShouldBe(120m);
+        costs[sold.Id].ShouldBe(240m);
+    }
+
+    [Fact]
+    public void An_allowance_is_for_the_units_that_were_not_returned()
+    {
+        var returned = new CostingMove(Guid.NewGuid(), Day.AddDays(2), false, 2m, 0m, 2, ReturnValue: 200m);
+        var allowance = Allowance(8m, 160m, 3);
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), Issue(4m, 1), returned, allowance]);
+
+        // 4 of the 8 kept units are on hand.
+        costs[allowance.Id].ShouldBe(80m);
+    }
+
+    [Fact]
+    public void An_allowance_does_not_change_the_value_of_a_later_customer_return()
+    {
+        var sold = Issue(4m, 1);
+        var returned = CustomerReturn(sold, 2m, 3);
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), sold, Allowance(10m, 200m, 2), returned]);
+
+        costs[returned.Id].ShouldBe(200m);
+    }
 }

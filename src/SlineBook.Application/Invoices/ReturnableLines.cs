@@ -11,7 +11,7 @@ using PermissionCodes = SlineBook.Domain.Security.Permissions;
 namespace SlineBook.Application.Invoices;
 
 /// <summary>
-/// A line of an invoice whose goods may be returned. <paramref name="Amount"/> is net of discount. <paramref name="AccountId"/>
+/// A line of an invoice whose goods may be returned or (on a purchase) reduced in price. <paramref name="Amount"/> is net of discount. <paramref name="AccountId"/>
 /// is the account a purchase return takes the goods off; null on a sale, where the server picks the revenue-deduction account.
 /// </summary>
 public sealed record ReturnableLineDto(
@@ -33,7 +33,8 @@ public sealed record ReturnableLineDto(
 
 /// <summary>
 /// The lines of a posted purchase or sales invoice that have a quantity, with what is left to return after its other returns
-/// (drafts included). <paramref name="AdjustmentId"/> is the return being edited, whose quantities do not count.
+/// (drafts included). <paramref name="AdjustmentId"/> is the return being edited, whose quantities do not count. Purchase
+/// allowances and discounts pick their lines from the same list, by amount.
 /// </summary>
 public sealed record GetReturnableLinesQuery(Guid OriginalId, Guid? AdjustmentId);
 

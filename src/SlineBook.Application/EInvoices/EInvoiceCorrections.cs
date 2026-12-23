@@ -54,7 +54,8 @@ public sealed record EInvoiceCorrection(
     DateOnly? OriginalPeriod,
     bool IsDeductible,
     bool OriginalIsStock,
-    bool PriorPeriod);
+    bool PriorPeriod,
+    bool OriginalUsesWarehouse);
 
 public sealed record GetEInvoiceCorrectionQuery(Guid Id, Guid? OriginalId = null);
 
@@ -199,7 +200,8 @@ public sealed class GetEInvoiceCorrectionHandler(IDatasetDbContextFactory dbFact
             originalVat?.FilingPeriodStart,
             originalVat?.IsDeductible ?? true,
             !isSale && accountNumber is not null && accountNumber.StartsWith("15", StringComparison.Ordinal) && accountNumber != "154",
-            original is not null && original.PostingDate.Year < postingDate.Year));
+            original is not null && original.PostingDate.Year < postingDate.Year,
+            originals.Any(v => v.Lines.Any(l => l.Kind == VoucherLineKind.Main && l.WarehouseId != null))));
     }
 
     /// <summary>Vouchers can be swapped while none is locked, paid, settled or adjusted.</summary>

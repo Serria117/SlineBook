@@ -250,7 +250,7 @@ public sealed class CalculateStockCostHandler(
                 }
 
                 m.SetCost(costs[m.Id], false);
-                if (!m.IsReceipt)
+                if (!m.IsReceipt && m.AllowanceQuantity is null)
                 {
                     issues++;
                 }

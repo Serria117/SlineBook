@@ -87,6 +87,10 @@
             else if (d.Mode == EInvoiceCorrectionMode.Replace)
             {
                 <p>@string.Format(EInvoicePageTexts.SwapHint, ReplacedNumbers)</p>
+                @if (d.OriginalUsesWarehouse)
+                {
+                    <p>@EInvoicePageTexts.SwapWarehouseReminder</p>
+                }
                 @if (AnyPosted)
                 {
                     <label class="sb-check">
@@ -146,6 +150,10 @@
                 @if (d.OriginalIsStock && d.Decrease.Lines.Count > 0)
                 {
                     <p>@EInvoicePageTexts.StockReminder</p>
+                }
+                @if (d.OriginalUsesWarehouse)
+                {
+                    <p>@EInvoicePageTexts.StockNotChangedReminder</p>
                 }
                 @if (_saleSide && d.PriorPeriod && d.Decrease.Lines.Count > 0 && _reason != AdjustmentKind.Correction)
                 {
