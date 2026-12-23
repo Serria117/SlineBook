@@ -1,11 +1,13 @@
 namespace SlineBook.Domain.Inventory;
 
 /// <summary>One movement as the costing sees it, all of one item in one warehouse.</summary>
-public sealed record CostingMove(Guid Id, DateOnly Date, bool IsReceipt, decimal Quantity, decimal Amount, long Sequence, bool KeepCost = false);
+public sealed record CostingMove(
+    Guid Id, DateOnly Date, bool IsReceipt, decimal Quantity, decimal Amount, long Sequence, bool KeepCost = false, decimal? ReturnValue = null);
 
 /// <summary>
 /// Cost of issues in whole VND. Movements of one day are taken receipts first, then in posting order.
 /// An issue that empties the stock takes the whole remaining value, so no rounding remainder stays behind.
+/// A return of purchased goods (<see cref="CostingMove.ReturnValue"/>) leaves at the price of the original invoice.
 /// </summary>
 public static class StockCosting
 {
@@ -35,10 +37,18 @@ public static class StockCosting
                 continue;
             }
 
-            var cost = move.KeepCost ? move.Amount : Cost(move.Quantity, quantity, amount, unit);
+            var cost = move.KeepCost ? move.Amount
+                : move.ReturnValue is { } returned ? ReturnCost(move.Quantity, quantity, amount, returned)
+                : Cost(move.Quantity, quantity, amount, unit);
             costs[move.Id] = cost;
             quantity -= move.Quantity;
             amount -= cost;
+
+            // A return leaves at its own price, so what remains has a new unit cost (never a negative one).
+            if (move.ReturnValue is not null && quantity > 0m && amount >= 0m)
+            {
+                unit = amount / quantity;
+            }
         }
 
         return costs;
@@ -46,7 +56,7 @@ public static class StockCosting
 
     /// <summary>
     /// Period-end average (bình quân cuối kỳ): every issue of the period is priced at (opening value + receipts) /
-    /// (opening quantity + receipts).
+    /// (opening quantity + receipts). Returns of the period are taken out first, at their own price.
     /// </summary>
     public static IReadOnlyDictionary<Guid, decimal> PeriodAverage(decimal openingQuantity, decimal openingAmount, IReadOnlyList<CostingMove> periodMoves)
     {
@@ -56,7 +66,20 @@ public static class StockCosting
         var quantity = inQuantity;
         var amount = inAmount;
         var costs = new Dictionary<Guid, decimal>();
-        foreach (var move in InOrder(periodMoves).Where(m => !m.IsReceipt))
+        foreach (var move in InOrder(periodMoves).Where(m => !m.IsReceipt && m.ReturnValue is not null))
+        {
+            var cost = ReturnCost(move.Quantity, quantity, amount, move.ReturnValue!.Value);
+            costs[move.Id] = cost;
+            quantity -= move.Quantity;
+            amount -= cost;
+        }
+
+        if (quantity > 0m && amount >= 0m)
+        {
+            unit = amount / quantity;
+        }
+
+        foreach (var move in InOrder(periodMoves).Where(m => !m.IsReceipt && m.ReturnValue is null))
         {
             var cost = Cost(move.Quantity, quantity, amount, unit);
             costs[move.Id] = cost;
@@ -82,6 +105,21 @@ public static class StockCosting
         }
 
         return lowest ?? quantity;
+    }
+
+    /// <summary>
+    /// Value a return takes from stock: its price on the original invoice, but never so that stock is left with a
+    /// negative value, or with a value and no goods.
+    /// </summary>
+    private static decimal ReturnCost(decimal returned, decimal onHand, decimal value, decimal price)
+    {
+        var left = onHand - returned;
+        if (left > 0m)
+        {
+            return Math.Min(price, Math.Max(value, 0m));
+        }
+
+        return left == 0m && value >= 0m ? value : price;
     }
 
     private static decimal Cost(decimal issued, decimal onHand, decimal value, decimal unit) =>

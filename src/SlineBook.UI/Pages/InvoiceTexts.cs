@@ -52,4 +52,8 @@ public static class InvoiceTexts
     public const string NeedLine = "Nhập ít nhất một dòng hàng hóa, dịch vụ.";
     public const string NeedBank = "Chọn tài khoản ngân hàng để thanh toán.";
     public const string PaymentTooHigh = "Số tiền thanh toán không được vượt tổng thanh toán.";
+    public const string ReturnRemaining = "Còn trả được";
+    public const string ReturnQuantity = "Số lượng trả";
+    public const string ReturnNeedQuantity = "Dòng {0}: nhập số lượng trả.";
+    public const string ReturnTooMany = "Dòng {0}: số lượng trả vượt số còn trả được ({1:#,##0.####}).";
 }

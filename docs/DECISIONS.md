@@ -268,7 +268,7 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Bình quân tức thời:** ghi, bỏ ghi chứng từ ngày cũ thì tính lại các phiếu xuất sau đó, trừ kỳ đã khóa sổ. **Bình quân cuối kỳ:** giá tạm khi ghi sổ, nút "Tính giá xuất kho" chốt theo tháng.
 - Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
 - Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
-- **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C).
+- **Chưa làm:** trả lại, giảm giá có kho (3B); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Trả lại hàng mua đã làm ở ADR-070.
 
 ## ADR-054 · Chiết khấu trên dòng chứng từ mua, bán (2026-12-10)
 - Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
@@ -406,3 +406,13 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Trùng số hóa đơn:** hóa đơn bán cũng được nhắc khi lưu, so theo ký hiệu và số trên mọi khách hàng (hóa đơn mua so trong cùng nhà cung cấp).
 - **Xem trước bút toán:** hiện đủ lỗi, cảnh báo như khi ghi sổ, và giá vốn tạm tính của chứng từ bán lưu tạm (không ghi gì vào cơ sở dữ liệu).
 - **Dòng hàng nhập dở:** chỉ dòng trống hoàn toàn được bỏ qua khi lưu; dòng đã có mặt hàng, số lượng, diễn giải mà thiếu tài khoản hoặc số tiền thì báo lỗi.
+
+## ADR-070 · Trả lại hàng mua thì xuất kho, đợt 3B-1 (2026-12-23)
+
+- **Chủ dự án đã duyệt:** hàng mua trả lại xuất kho theo giá trên hóa đơn gốc (gồm cả thuế không được khấu trừ). Nếu làm vậy kho bị âm giá trị, hoặc còn giá trị mà không còn hàng, phần chênh lệch đưa vào TK 632.
+- **Lấy hàng từ hóa đơn gốc:** chọn lý do "trả lại" thì hiện các dòng hàng của hóa đơn gốc để nhập số lượng trả. Số trả cộng dồn (kể cả chứng từ lưu tạm) không quá số đã mua.
+- **Kho:** xuất đúng kho đã nhập, ghi có đúng TK hàng đã nhập.
+- **Chênh lệch:** bút toán "Chênh lệch giá trị hàng trả lại" giữa TK hàng và 632, để sổ TK 15x luôn khớp thẻ kho. Bình quân cuối kỳ: hàng trả xuất trước, phần còn lại mới chia đơn giá; tính giá tháng sẽ viết lại chênh lệch.
+- **Cảnh báo:** dòng trả lại không qua kho ghi vào đúng TK đã nhập kho thì nhắc khi ghi sổ: số dư giảm nhưng tồn kho không giảm.
+- **Cơ sở dữ liệu:** `voucher_line.source_line_id` (dòng hóa đơn gốc) và `stock_movement.return_value` (giá trị ghi có TK hàng), migration `AddPurchaseReturnStock`.
+- **Chưa làm:** hàng bán bị trả lại nhập kho theo giá vốn lúc bán, chỉ vào đúng kho đã xuất (3B-2); giảm giá hàng mua chia giữa hàng còn trong kho và TK 632, cảnh báo khi điều chỉnh hóa đơn điện tử (3B-3).

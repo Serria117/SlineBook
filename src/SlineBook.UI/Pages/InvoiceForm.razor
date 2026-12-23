@@ -25,6 +25,7 @@
 @inject IQueryHandler<FillFromEInvoicesQuery, Result<EInvoiceFill>> FillHandler
 @inject ICommandHandler<SavePartnerCommand, Result<SavedPartner>> SavePartner
 @inject ICommandHandler<SaveAdjustmentCommand, Result<SavedVoucher>> SaveAdjustment
+@inject IQueryHandler<GetReturnableLinesQuery, Result<IReadOnlyList<ReturnableLineDto>>> GetReturnableLines
 @inject IQueryHandler<ListVouchersQuery, Result<PagedResult<VoucherListItemDto>>> ListVouchers
 @inject ICommandHandler<PostVoucherCommand, Result<PostVoucherOutcome>> PostHandler
 @inject ICommandHandler<UnpostVoucherCommand, Result> UnpostHandler
@@ -112,7 +113,7 @@
                 {
                     <div class="sb-col-5">
                         <SbFormField Label="@InvoiceTexts.OriginalInvoice" Required="true">
-                            <select @bind="_originalId" @bind:after="OnPartnerChanged" disabled="@(!CanEdit)">
+                            <select @bind="_originalId" @bind:after="OnOriginalChangedAsync" disabled="@(!CanEdit)">
                                 <option value="">—</option>
                                 @foreach (var o in _originals)
                                 {
@@ -123,7 +124,7 @@
                     </div>
                     <div class="sb-col-3">
                         <SbFormField Label="@InvoiceTexts.Reason" Required="true">
-                            <select @bind="_kind" @bind:after="MarkDirty" disabled="@(!CanEdit)">
+                            <select @bind="_kind" @bind:after="OnReasonChangedAsync" disabled="@(!CanEdit)">
                                 <option value="@AdjustmentKind.Discount">@InvoiceTexts.ReasonDiscount</option>
                                 <option value="@AdjustmentKind.Return">@InvoiceTexts.ReasonReturn</option>
                                 <option value="@AdjustmentKind.Allowance">@InvoiceTexts.ReasonAllowance</option>
@@ -262,6 +263,15 @@
                             {
                                 <th style="width:135px">@StockPageTexts.Warehouse</th>
                             }
+                            @if (IsPurchaseReturn)
+                            {
+                                <th style="width:110px">@UiText.ItemCodeHeader</th>
+                                <th style="width:190px">@UiText.ItemNameHeader</th>
+                                <th style="width:72px">@ItemPageTexts.Unit</th>
+                                <th style="width:96px" class="num">@InvoiceTexts.ReturnRemaining</th>
+                                <th style="width:110px" class="num">@InvoiceTexts.ReturnQuantity</th>
+                                <th style="width:135px">@StockPageTexts.Warehouse</th>
+                            }
                             <th style="width:190px">@AccountHeader</th>
                             <th style="min-width:150px">@VoucherPageTexts.Description</th>
                             <th style="width:135px" class="num">@(HasTradeKind ? InvoiceTexts.LineTotal : VoucherPageTexts.Amount)</th>
@@ -303,9 +313,23 @@
                                         </select>
                                     </td>
                                 }
+                                @if (IsPurchaseReturn)
+                                {
+                                    <td>@line.ItemText</td>
+                                    <td>@line.ItemName</td>
+                                    <td>@line.UnitName</td>
+                                    <td class="num">@(line.SourceQuantity > 0m ? FormatQuantity(line.Remaining) : string.Empty)</td>
+                                    <td class="num">
+                                        @if (line.SourceLineId is not null)
+                                        {
+                                            <SbNumberInput Decimals="4" Value="line.Quantity" ValueChanged="v => OnReturnQuantityChanged(line, v)" Disabled="@(!CanEdit)" />
+                                        }
+                                    </td>
+                                    <td>@line.WarehouseName</td>
+                                }
                                 <td>
                                     <SbComboBox Items="LineAccountOptions" @bind-Value="line.AccountText" @bind-Value:after="MarkDirty"
-                                                Disabled="@(!CanEdit)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
+                                                Disabled="@(!CanEdit || line.IsStockedSource)" Placeholder="@UiText.ComboSelectAccountPlaceholder"
                                                 CodeHeader="@UiText.ComboAccountCodeHeader" NameHeader="@UiText.ComboAccountNameHeader" />
                                 </td>
                                 <td><input class="sb-input" @bind="line.Description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" /></td>
@@ -322,7 +346,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="sb-strong">
-                            <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0))">@InvoiceTexts.GoodsTotal</td>
+                            <td colspan="@((HasTradeKind ? 7 : 2) + (ThroughStock ? 1 : 0) + (IsPurchaseReturn ? 6 : 0))">@InvoiceTexts.GoodsTotal</td>
                             <td class="num">@SbFormat.Number(GrossTotal, 0)</td>
                             @if (HasTradeKind)
                             {
@@ -575,9 +599,26 @@
         /// <summary>Warehouse of this line when it differs from the voucher's; empty follows the voucher.</summary>
         public string WarehouseId { get; set; } = string.Empty;
 
+        /// <summary>Line of the original invoice whose goods a purchase return sends back; null on a line typed by hand.</summary>
+        public Guid? SourceLineId { get; set; }
+
+        /// <summary>Quantity and net amount of the source line, and what is left of it to return.</summary>
+        public decimal SourceQuantity { get; set; }
+
+        public decimal SourceAmount { get; set; }
+
+        public decimal Remaining { get; set; }
+
+        public string WarehouseName { get; set; } = string.Empty;
+
+        /// <summary>The source goods went through a warehouse, so they leave the account they were received on.</summary>
+        public bool IsStockedSource { get; set; }
+
         /// <summary>Nothing was entered on the line, so saving may leave it out.</summary>
-        public bool IsEmpty => string.IsNullOrWhiteSpace(AccountText) && ItemId is null && string.IsNullOrWhiteSpace(ItemName)
-            && string.IsNullOrWhiteSpace(Description) && (Amount ?? 0m) == 0m && (Quantity ?? 0m) == 0m && (UnitPrice ?? 0m) == 0m;
+        public bool IsEmpty => SourceLineId is not null
+            ? (Amount ?? 0m) == 0m && (Quantity ?? 0m) == 0m
+            : string.IsNullOrWhiteSpace(AccountText) && ItemId is null && string.IsNullOrWhiteSpace(ItemName)
+                && string.IsNullOrWhiteSpace(Description) && (Amount ?? 0m) == 0m && (Quantity ?? 0m) == 0m && (UnitPrice ?? 0m) == 0m;
     }
 
     private bool IsPurchase => Type is VoucherType.PurchaseInvoice or VoucherType.PurchaseAdjustment;
@@ -854,6 +895,102 @@
 
     private bool CanEdit => !_posted && (_id is null ? _canCreate : _canUpdate);
 
+    /// <summary>Goods going back to a supplier: the lines are taken from the original invoice.</summary>
+    private bool IsPurchaseReturn => Type == VoucherType.PurchaseAdjustment && _kind == AdjustmentKind.Return;
+
+    /// <summary>Counts loads of returnable lines, so a slow answer for an earlier choice is ignored.</summary>
+    private int _returnableVersion;
+
+    private static string FormatQuantity(decimal value) => value.ToString("#,##0.####", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+
+    private async Task OnOriginalChangedAsync()
+    {
+        OnPartnerChanged();
+        await ReloadReturnableLinesAsync();
+    }
+
+    private async Task OnReasonChangedAsync()
+    {
+        MarkDirty();
+        await ReloadReturnableLinesAsync();
+    }
+
+    /// <summary>Replaces the rows taken from an original invoice with those of the current choice; rows typed by hand stay.</summary>
+    private async Task ReloadReturnableLinesAsync()
+    {
+        var version = ++_returnableVersion;
+        _lines.RemoveAll(l => l.SourceLineId is not null);
+        if (_lines.Count == 0)
+        {
+            AddLine();
+        }
+
+        if (!IsPurchaseReturn || !Guid.TryParse(_originalId, out var originalId))
+        {
+            return;
+        }
+
+        var result = await GetReturnableLines.HandleAsync(new GetReturnableLinesQuery(originalId, _id));
+        if (version != _returnableVersion)
+        {
+            return;
+        }
+
+        if (result.IsFailure)
+        {
+            _formError = result.Error!.Message;
+            return;
+        }
+
+        var rows = result.Value.Where(r => r.Remaining > 0m).Select(ToSourceRow).ToList();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        _lines.RemoveAll(l => l.IsEmpty);
+        _lines.InsertRange(0, rows);
+    }
+
+    private LineRow ToSourceRow(ReturnableLineDto source)
+    {
+        var row = new LineRow
+        {
+            AccountText = _options.Accounts.FirstOrDefault(a => a.Id == source.AccountId) is { } account ? AccountLabel(account) : string.Empty,
+            ItemId = source.ItemId,
+            ItemName = source.ItemName ?? string.Empty,
+            UnitName = source.UnitName ?? string.Empty,
+            Description = source.Description ?? string.Empty,
+            VatKey = source.VatKey,
+            SourceLineId = source.LineId,
+        };
+        ApplySource(row, source);
+        return row;
+    }
+
+    private static void ApplySource(LineRow row, ReturnableLineDto source)
+    {
+        row.ItemText = source.ItemCode ?? string.Empty;
+        row.SourceQuantity = source.Quantity;
+        row.SourceAmount = source.Amount;
+        row.Remaining = source.Remaining;
+        row.WarehouseName = source.WarehouseName ?? string.Empty;
+        row.IsStockedSource = source.WarehouseId is not null;
+    }
+
+    private void OnReturnQuantityChanged(LineRow line, decimal? quantity)
+    {
+        line.Quantity = quantity;
+        if (line.SourceQuantity > 0m)
+        {
+            line.Amount = quantity is > 0m
+                ? Math.Round(line.SourceAmount * quantity.Value / line.SourceQuantity, 0, MidpointRounding.AwayFromZero)
+                : null;
+        }
+
+        MarkDirty();
+    }
+
     private decimal GrossTotal => _lines.Sum(l => l.Amount ?? 0m);
 
     private decimal DiscountTotal => _lines.Sum(l => l.DiscountAmount ?? 0m);
@@ -999,6 +1136,17 @@
         }
 
         var v = result.Value;
+
+        // Fetched before the form is filled, so the rows are replaced in one go.
+        IReadOnlyList<ReturnableLineDto> returnable = [];
+        if (v.Type == VoucherType.PurchaseAdjustment && v.AdjustmentKind == AdjustmentKind.Return && v.ParentVoucherId is { } parentId
+            && await GetReturnableLines.HandleAsync(new GetReturnableLinesQuery(parentId, v.Id)) is { IsSuccess: true } found)
+        {
+            returnable = found.Value;
+        }
+
+        // The saved voucher wins over a load of returnable lines still on its way.
+        _returnableVersion++;
         _id = v.Id;
         _rowVersion = v.RowVersion;
         _number = v.Number;
@@ -1041,7 +1189,19 @@
                 DiscountRate = l.DiscountRate,
                 DiscountAmount = l.DiscountAmount > 0m ? l.DiscountAmount : null,
                 VatKey = l.VatKey,
+                SourceLineId = l.SourceLineId,
             });
+            if (l.SourceLineId is { } sourceId && returnable.FirstOrDefault(r => r.LineId == sourceId) is { } source)
+            {
+                ApplySource(_lines[^1], source);
+            }
+        }
+
+        // A draft return also offers what else can still be returned from its original invoice.
+        if (v.Status != VoucherStatus.Posted)
+        {
+            var used = _lines.Where(l => l.SourceLineId is not null).Select(l => l.SourceLineId!.Value).ToHashSet();
+            _lines.AddRange(returnable.Where(r => r.Remaining > 0m && !used.Contains(r.LineId)).Select(ToSourceRow));
         }
 
         // The choice itself is not stored: input tax on 1332 or lines on fixed-asset accounts tell it.
@@ -1264,7 +1424,7 @@
             return false;
         }
 
-        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId, decimal? DiscountRate, decimal DiscountAmount, string? VatKey)>();
+        var inputs = new List<(Guid? AccountId, decimal Amount, string? Description, Guid? ItemId, string? ItemName, decimal? Quantity, decimal? UnitPrice, string? UnitName, Guid? WarehouseId, decimal? DiscountRate, decimal DiscountAmount, string? VatKey, Guid? SourceLineId, decimal? ReturnQuantity)>();
         var no = 0;
         foreach (var line in _lines)
         {
@@ -1274,8 +1434,24 @@
                 continue;
             }
 
-            var account = FindAccount(line.AccountText);
-            if (account is null && (!IsAdjustment || !string.IsNullOrWhiteSpace(line.AccountText)))
+            if (line.SourceLineId is not null)
+            {
+                if (line.Quantity is not > 0m)
+                {
+                    _formError = string.Format(InvoiceTexts.ReturnNeedQuantity, no);
+                    return false;
+                }
+
+                if (line.SourceQuantity > 0m && line.Quantity > line.Remaining)
+                {
+                    _formError = string.Format(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), InvoiceTexts.ReturnTooMany, no, line.Remaining);
+                    return false;
+                }
+            }
+
+            // The server picks the account of goods that went through a warehouse.
+            var account = line.IsStockedSource ? null : FindAccount(line.AccountText);
+            if (account is null && !line.IsStockedSource && (!IsAdjustment || !string.IsNullOrWhiteSpace(line.AccountText)))
             {
                 _formError = string.Format(VoucherPageTexts.PickAccount, no);
                 return false;
@@ -1317,7 +1493,8 @@
                 HasTradeKind ? line.ItemId : null, HasTradeKind && !string.IsNullOrWhiteSpace(line.ItemName) ? line.ItemName.Trim() : null,
                 HasTradeKind ? line.Quantity : null, HasTradeKind ? line.UnitPrice : null,
                 HasTradeKind && !string.IsNullOrWhiteSpace(line.UnitName) ? line.UnitName.Trim() : null,
-                warehouseId, HasTradeKind ? line.DiscountRate : null, discount, line.VatKey));
+                warehouseId, HasTradeKind ? line.DiscountRate : null, discount, line.VatKey,
+                line.SourceLineId, line.SourceLineId is null ? null : line.Quantity));
         }
 
         if (inputs.Count == 0)
@@ -1353,7 +1530,7 @@
             var result = IsAdjustment
                 ? await SaveAdjustment.HandleAsync(new SaveAdjustmentCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, original!.Id, _kind, description,
-                    inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description, l.VatKey)).ToList(), vatLines, _isFixedAsset, _rowVersion))
+                    inputs.Select(l => new AdjustmentLineInput(l.AccountId, l.Amount, l.Description, l.VatKey, l.SourceLineId, l.ReturnQuantity)).ToList(), vatLines, _isFixedAsset, _rowVersion))
                 : await SaveHandler.HandleAsync(new SaveInvoiceCommand(
                     _id, Type, number, _voucherDate.Value, _postingDate.Value, _invoiceDate, partner!.Id, description,
                     inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)).ToList(),

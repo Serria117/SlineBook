@@ -44,6 +44,11 @@ public static class VoucherTexts
     public const string NoVatLinesWarning = "Chứng từ chưa có dòng thuế GTGT nên sẽ không lên bảng kê thuế. Hàng không chịu thuế thì thêm dòng thuế loại KCT hoặc KKKNT.";
     public const string NoCostWarning = "Có dòng bán hàng hóa không qua kho: tồn kho không giảm và giá vốn không được ghi tự động.";
     public const string CashNegativeWarning = "Quỹ tiền mặt {0} sẽ âm {1:N0} vào ngày {2:dd/MM/yyyy}.";
+    public const string ReturnOutsideStockWarning = "Có dòng trả lại hàng mua không qua kho: số dư tài khoản hàng giảm nhưng tồn kho không giảm. Hãy chọn hàng trả từ hóa đơn gốc.";
+    public const string AdjustmentSourceNotAllowed = "Chỉ chứng từ trả lại hàng mua mới lấy hàng từ dòng của hóa đơn gốc.";
+    public const string AdjustmentSourceInvalid = "Dòng {0}: hàng này không còn trên hóa đơn gốc. Hãy chọn lại hàng từ hóa đơn gốc.";
+    public const string AdjustmentReturnQuantityRequired = "Dòng {0}: nhập số lượng trả lớn hơn 0.";
+    public const string AdjustmentReturnTooMany = "Dòng {0}: {1} chỉ còn trả được {2:#,##0.####}.";
     public const string HasPostedAdjustments = "Chứng từ đang có giảm trừ đã ghi sổ ({0}). Bỏ ghi sổ các chứng từ giảm trừ đó trước.";
     public const string CashLineAccount = "Dòng {0}: phiếu thu, phiếu chi phải có một vế là tài khoản tiền mặt (111).";
     public const string OffsetAccounts = "Dòng {0}: bù trừ công nợ phải Nợ 331 và Có 131.";

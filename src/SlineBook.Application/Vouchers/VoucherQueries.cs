@@ -126,7 +126,8 @@ public sealed record PreviewEntryDto(int Seq, bool IsDebit, string AccountNumber
 
 /// <summary>
 /// What posting a saved voucher would write, with the errors and warnings posting would give. Writes nothing. The cost of
-/// goods of a draft sale is an estimate from the stock of the moment (<see cref="HasEstimatedCost"/>).
+/// goods of a draft sale, and the value difference of a draft purchase return, are estimates from the stock of the moment
+/// (<see cref="HasEstimatedCost"/>).
 /// </summary>
 public sealed record VoucherPreview(
     IReadOnlyList<PreviewEntryDto> Entries, IReadOnlyList<VoucherIssue> Errors, IReadOnlyList<VoucherIssue> Warnings, bool HasEstimatedCost = false);
@@ -205,7 +206,7 @@ public sealed class PreviewVoucherHandler(IDatasetDbContextFactory dbFactory, Au
         foreach (var cost in costs)
         {
             lineNo++;
-            var (debit, credit) = (byId[cost.CostAccountId], byId[cost.InventoryAccountId]);
+            var (debit, credit) = (byId[cost.DebitAccountId], byId[cost.CreditAccountId]);
             entries.Add(new PreviewEntryDto(lineNo * 2 - 1, true, debit.Number, debit.Name, credit.Number, cost.Amount, null));
             entries.Add(new PreviewEntryDto(lineNo * 2, false, credit.Number, credit.Name, debit.Number, cost.Amount, null));
         }

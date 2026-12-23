@@ -470,6 +470,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.Id).ValueGeneratedNever();
             b.Property(x => x.Quantity).HasPrecision(20, 4);
             b.Property(x => x.Amount).HasPrecision(20, 2);
+            b.Property(x => x.ReturnValue).HasPrecision(20, 2);
             b.HasIndex(x => new { x.ItemId, x.WarehouseId, x.PostingDate });
             b.HasIndex(x => x.VoucherId);
             b.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
@@ -611,9 +612,11 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.DebitBankAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.CreditBankAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<VatLine>().WithMany().HasForeignKey(l => l.VatLineId).OnDelete(DeleteBehavior.SetNull);
+            b.HasOne<VoucherLine>().WithMany().HasForeignKey(l => l.SourceLineId).OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(l => new { l.VoucherId, l.LineNo }).IsUnique();
             b.HasIndex(l => l.DebitAccountId);
             b.HasIndex(l => l.CreditAccountId);
+            b.HasIndex(l => l.SourceLineId);
             b.HasIndex(l => l.PartnerId);
         });
 

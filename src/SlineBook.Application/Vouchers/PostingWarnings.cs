@@ -8,7 +8,7 @@ namespace SlineBook.Application.Vouchers;
 
 /// <summary>
 /// Things that are allowed but often a mistake, shown before posting for the user to confirm (ADR-069): an invoice
-/// without VAT lines, goods sold without going through a warehouse, and cash going below zero.
+/// without VAT lines, goods sold or returned without going through a warehouse, and cash going below zero.
 /// </summary>
 internal static class PostingWarnings
 {
@@ -40,6 +40,18 @@ internal static class PostingWarnings
                 && await db.CatalogItems.AnyAsync(c => c.CatalogType == "warehouses" && c.IsActive, cancellationToken))
             {
                 warnings.Add(new VoucherIssue("invoice.no_cost", VoucherTexts.NoCostWarning));
+            }
+        }
+
+        if (voucher.Type == VoucherType.PurchaseAdjustment && voucher.AdjustmentKind == AdjustmentKind.Return)
+        {
+            var stocked = await db.VoucherLines.AsNoTracking()
+                .Where(l => l.VoucherId == voucher.ParentVoucherId && l.Kind == VoucherLineKind.Main && l.WarehouseId != null)
+                .Select(l => l.DebitAccountId)
+                .ToListAsync(cancellationToken);
+            if (voucher.Lines.Any(l => l.Kind == VoucherLineKind.Main && l.WarehouseId is null && stocked.Contains(l.CreditAccountId)))
+            {
+                warnings.Add(new VoucherIssue("stock.return_outside", VoucherTexts.ReturnOutsideStockWarning));
             }
         }
 

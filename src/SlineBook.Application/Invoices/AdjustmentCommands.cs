@@ -15,8 +15,11 @@ namespace SlineBook.Application.Invoices;
 /// <summary>
 /// One line of an adjustment. A null account means: for a purchase the account of the original invoice's first line;
 /// for a sale the revenue-deduction account of the reason (521x, or 511 under TT133).
+/// <para><see cref="SourceLineId"/> (purchase returns only) is the line of the original invoice whose goods go back, and
+/// <see cref="Quantity"/> how many: the goods, unit, price and warehouse then come from that line.</para>
 /// </summary>
-public sealed record AdjustmentLineInput(Guid? AccountId, decimal Amount, string? Description = null, string? VatKey = null);
+public sealed record AdjustmentLineInput(
+    Guid? AccountId, decimal Amount, string? Description = null, string? VatKey = null, Guid? SourceLineId = null, decimal? Quantity = null);
 
 /// <summary>
 /// Saves a draft return, trade discount or allowance of a posted invoice (cases M9 and B7): a purchase adjustment is
@@ -177,14 +180,35 @@ public sealed class SaveAdjustmentHandler(
             }
 
             var debt = accounts.Value[roles[0]];
+            var sources = await ReturnSourcesAsync(db, command, original, cancellationToken);
+            if (sources.IsFailure)
+            {
+                return sources.Error!;
+            }
+
             var lines = new List<VoucherLineInput>();
             foreach (var l in command.Lines)
             {
+                if (l.SourceLineId is { } sourceId)
+                {
+                    var source = sources.Value[sourceId];
+                    // Goods received into stock go back off the account they were received on.
+                    var credit = source.WarehouseId is null ? l.AccountId ?? source.DebitAccountId : source.DebitAccountId;
+                    lines.Add(new VoucherLineInput(
+                        debt, credit, l.Amount, original.PartnerId, source.ItemId, Description: l.Description,
+                        ItemName: source.ItemName, Quantity: l.Quantity, UnitPrice: source.UnitPrice, UnitName: source.UnitName,
+                        WarehouseId: source.WarehouseId, VatKey: l.VatKey, SourceLineId: sourceId));
+                    continue;
+                }
+
                 var account = l.AccountId ?? fallback;
                 lines.Add(isPurchase
                     ? new VoucherLineInput(debt, account, l.Amount, original.PartnerId, Description: l.Description, VatKey: l.VatKey)
                     : new VoucherLineInput(account, debt, l.Amount, original.PartnerId, Description: l.Description, VatKey: l.VatKey));
             }
+
+            // Non-deductible tax comes back out of the accounts the goods lines are credited to.
+            var goodsLines = isPurchase ? lines.Select(x => (x.CreditAccountId, x.Amount, x.VatKey)).ToList() : [];
 
             var vatLines = await PrepareVatLinesAsync(db, command, original.PartnerId, cancellationToken);
             for (var i = 0; i < vatLines.Count; i++)
@@ -206,7 +230,7 @@ public sealed class SaveAdjustmentHandler(
 
                 var credits = vat.IsDeductible
                     ? [(AccountId: accounts.Value[vatRole], Amount: amount)]
-                    : VatCost.Split(amount, key, command.Lines.Select(l => (l.AccountId ?? originalAccount, l.Amount, l.VatKey)).ToList());
+                    : VatCost.Split(amount, key, goodsLines);
                 foreach (var credit in credits)
                 {
                     lines.Add(new VoucherLineInput(debt, credit.AccountId, credit.Amount, original.PartnerId, Kind: VoucherLineKind.Tax, VatLineNo: i + 1, VatKey: key));
@@ -232,6 +256,61 @@ public sealed class SaveAdjustmentHandler(
             staged.Value.LinkOriginal(original.Id, command.Kind);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(staged.Value);
+    }
+
+    /// <summary>
+    /// The lines of the original invoice that the returned lines point to, by id, after checking that each may be returned
+    /// in the quantity asked. Drafts of other returns count too, so two returns cannot claim the same goods.
+    /// </summary>
+    private static async Task<Result<Dictionary<Guid, VoucherLine>>> ReturnSourcesAsync(
+        IDatasetDbContext db, SaveAdjustmentCommand command, Voucher original, CancellationToken cancellationToken)
+    {
+        if (command.Lines.All(l => l.SourceLineId is null))
+        {
+            return Result.Success(new Dictionary<Guid, VoucherLine>());
+        }
+
+        if (command.Type != VoucherType.PurchaseAdjustment || command.Kind != AdjustmentKind.Return)
+        {
+            return new Error("adjustment.source_not_allowed", VoucherTexts.AdjustmentSourceNotAllowed);
+        }
+
+        var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+        var sources = original.Lines
+            .Where(l => l.Kind == VoucherLineKind.Main && l.Quantity is > 0m)
+            .ToDictionary(l => l.Id);
+        var taken = await ReturnedQuantities.OfAsync(db, original.Id, command.Id, cancellationToken);
+        var asked = new Dictionary<Guid, decimal>();
+        for (var i = 0; i < command.Lines.Count; i++)
+        {
+            var line = command.Lines[i];
+            if (line.SourceLineId is not { } sourceId)
+            {
+                continue;
+            }
+
+            if (!sources.TryGetValue(sourceId, out var source))
+            {
+                return new Error("adjustment.source_invalid", string.Format(vietnamese, VoucherTexts.AdjustmentSourceInvalid, i + 1));
+            }
+
+            if (line.Quantity is not > 0m)
+            {
+                return new Error("adjustment.quantity_required", string.Format(vietnamese, VoucherTexts.AdjustmentReturnQuantityRequired, i + 1));
+            }
+
+            var left = source.Quantity!.Value - taken.GetValueOrDefault(sourceId) - asked.GetValueOrDefault(sourceId);
+            if (line.Quantity.Value > left)
+            {
+                return new Error(
+                    "adjustment.quantity_exceeds",
+                    string.Format(vietnamese, VoucherTexts.AdjustmentReturnTooMany, i + 1, source.ItemName ?? source.Description, Math.Max(left, 0m)));
+            }
+
+            asked[sourceId] = asked.GetValueOrDefault(sourceId) + line.Quantity.Value;
+        }
+
+        return Result.Success(sources);
     }
 
     private static async Task<IReadOnlyList<VatLineInput>> PrepareVatLinesAsync(IDatasetDbContext db, SaveAdjustmentCommand command, Guid? partnerId, CancellationToken cancellationToken)

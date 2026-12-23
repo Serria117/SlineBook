@@ -31,6 +31,12 @@ public sealed class StockMovement : Entity
 
     public decimal Amount { get; private set; }
 
+    /// <summary>
+    /// On an issue that returns purchased goods, the value the voucher credits to the inventory account; null otherwise.
+    /// <see cref="Amount"/> stays the cost actually taken from stock.
+    /// </summary>
+    public decimal? ReturnValue { get; private set; }
+
     /// <summary>An issue priced before the period-end average was calculated.</summary>
     public bool IsCostProvisional { get; private set; }
 
@@ -39,9 +45,9 @@ public sealed class StockMovement : Entity
 
     public static StockMovement Create(
         Guid voucherId, Guid voucherLineId, DateOnly postingDate, Guid itemId, Guid warehouseId, Guid accountId,
-        bool isReceipt, decimal quantity, decimal amount, long sequence)
+        bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null)
     {
-        if (quantity <= 0m || amount < 0m)
+        if (quantity <= 0m || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null))
         {
             throw new DomainException("stock.movement_invalid", "Số lượng nhập, xuất kho phải lớn hơn 0.");
         }
@@ -58,6 +64,7 @@ public sealed class StockMovement : Entity
             Quantity = quantity,
             Amount = amount,
             Sequence = sequence,
+            ReturnValue = returnValue,
         };
     }
 

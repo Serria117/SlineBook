@@ -1424,6 +1424,11 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("numeric(20,4)")
                         .HasColumnName("quantity");
 
+                    b.Property<decimal?>("ReturnValue")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)")
+                        .HasColumnName("return_value");
+
                     b.Property<long>("Sequence")
                         .HasColumnType("bigint")
                         .HasColumnName("sequence");
@@ -2872,6 +2877,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("numeric(20,4)")
                         .HasColumnName("quantity");
 
+                    b.Property<Guid?>("SourceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_line_id");
+
                     b.Property<string>("UnitName")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -2916,6 +2925,9 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.HasIndex("PartnerId")
                         .HasDatabaseName("ix_voucher_line_partner_id");
+
+                    b.HasIndex("SourceLineId")
+                        .HasDatabaseName("ix_voucher_line_source_line_id");
 
                     b.HasIndex("VatLineId")
                         .HasDatabaseName("ix_voucher_line_vat_line_id");
@@ -3342,6 +3354,12 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasForeignKey("PartnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_voucher_line_partner_partner_id");
+
+                    b.HasOne("SlineBook.Domain.Vouchers.VoucherLine", null)
+                        .WithMany()
+                        .HasForeignKey("SourceLineId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_voucher_line_voucher_line_source_line_id");
 
                     b.HasOne("SlineBook.Domain.Vouchers.VatLine", null)
                         .WithMany()
