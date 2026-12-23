@@ -58,10 +58,10 @@ public class VoucherTests
     {
         var issue = Voucher.Create(VoucherType.StockIssue, "PXK00001", Header());
         issue.ReplaceLines([new VoucherLineInput(A, B, 0m, Kind: VoucherLineKind.StockIssue, Quantity: 2m)]);
-        Should.Throw<DomainException>(() => issue.SetStockIssueCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
+        Should.Throw<DomainException>(() => issue.SetStockCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
 
         issue.Post(DateTimeOffset.UtcNow, "admin");
-        issue.SetStockIssueCost(600_000m);
+        issue.SetStockCost(600_000m);
         issue.TotalAmount.ShouldBe(600_000m);
 
         issue.Unpost();
@@ -70,7 +70,35 @@ public class VoucherTests
         var receipt = Voucher.Create(VoucherType.StockReceipt, "PNK00001", Header());
         receipt.ReplaceLines([new VoucherLineInput(A, B, 5m)]);
         receipt.Post(DateTimeOffset.UtcNow, "admin");
-        Should.Throw<DomainException>(() => receipt.SetStockIssueCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
+        Should.Throw<DomainException>(() => receipt.SetStockCost(1m)).Code.ShouldBe("voucher.stock_cost_invalid");
+    }
+
+    [Fact]
+    public void Only_a_transfer_has_transfer_lines_and_only_they_may_keep_one_account_on_both_sides()
+    {
+        var from = Guid.NewGuid();
+        var to = Guid.NewGuid();
+        var line = new VoucherLineInput(A, A, 0m, Kind: VoucherLineKind.StockTransfer, Quantity: 2m, WarehouseId: from, ToWarehouseId: to);
+        var transfer = Voucher.Create(VoucherType.StockTransfer, "PCK00001", Header());
+        transfer.ReplaceLines([line]);
+        transfer.TotalAmount.ShouldBe(0m);
+        LedgerEntry.FromLine(transfer, transfer.Lines[0]).ShouldBeEmpty();
+
+        Should.Throw<DomainException>(() => transfer.ReplaceLines([line with { Amount = 1m }])).Code.ShouldBe("voucher.line_amount_invalid");
+        Should.Throw<DomainException>(() => transfer.ReplaceLines([line with { ToWarehouseId = from }])).Code.ShouldBe("voucher.line_warehouse_invalid");
+        Should.Throw<DomainException>(() => transfer.ReplaceLines([line with { ToWarehouseId = null }])).Code.ShouldBe("voucher.line_warehouse_invalid");
+        Should.Throw<DomainException>(() => transfer.ReplaceLines([line with { WarehouseId = null }])).Code.ShouldBe("voucher.line_warehouse_invalid");
+        Should.Throw<DomainException>(() => transfer.ReplaceLines([new VoucherLineInput(A, B, 1m)])).Code.ShouldBe("voucher.line_kind_invalid");
+        Should.Throw<DomainException>(() => Invoice().ReplaceLines([line])).Code.ShouldBe("voucher.line_kind_invalid");
+        Should.Throw<DomainException>(() => Invoice().ReplaceLines([new VoucherLineInput(A, B, 1m, WarehouseId: from, ToWarehouseId: to)]))
+            .Code.ShouldBe("voucher.line_warehouse_invalid");
+        Should.Throw<DomainException>(() => Invoice().ReplaceLines([new VoucherLineInput(A, A, 1m)])).Code.ShouldBe("voucher.line_same_account");
+
+        transfer.Post(DateTimeOffset.UtcNow, "admin");
+        transfer.SetStockCost(400_000m);
+        transfer.TotalAmount.ShouldBe(400_000m);
+        transfer.Unpost();
+        transfer.TotalAmount.ShouldBe(0m);
     }
 
     [Fact]

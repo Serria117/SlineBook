@@ -53,6 +53,9 @@ public enum VoucherType
 
     /// <summary>Phiếu xuất kho khác: goods issued at cost to a chosen account (ADR-074).</summary>
     StockIssue = 17,
+
+    /// <summary>Phiếu chuyển kho: goods moved between warehouses at the cost of the source (ADR-075).</summary>
+    StockTransfer = 18,
 }
 
 /// <summary>What an invoice or purchase voucher trades (owner decisions 2026-12-09): decides the accounts its lines may use.</summary>
@@ -120,4 +123,10 @@ public enum VoucherLineKind
     /// because the cost is only known from the stock costing. It never makes ledger rows (ADR-074).
     /// </summary>
     StockIssue = 4,
+
+    /// <summary>
+    /// Entered line of a warehouse transfer: the inventory account at the target (debit) and at the source (credit), which
+    /// may be the same, with amount 0. It never makes ledger rows (ADR-075).
+    /// </summary>
+    StockTransfer = 5,
 }

@@ -23,6 +23,7 @@ public static class QuickCreate
         new("offset-vouchers", VoucherType.Offset, "BT"),
         new("stock-receipts", VoucherType.StockReceipt, "PNK"),
         new("stock-issues", VoucherType.StockIssue, "PXK"),
+        new("stock-transfers", VoucherType.StockTransfer, "PCK"),
     ];
 
     /// <summary>

@@ -1,3 +1,4 @@
+using SlineBook.Domain.Common;
 using SlineBook.Domain.Inventory;
 
 namespace SlineBook.Domain.Tests;
@@ -286,5 +287,173 @@ public class StockCostingTests
         var costs = StockCosting.MovingAverage(0m, 0m, [Receipt(10m, 1_000m), sold, Allowance(10m, 200m, 2), returned]);
 
         costs[returned.Id].ShouldBe(200m);
+    }
+
+    private static readonly Guid A = Guid.Parse("00000000-0000-0000-0000-00000000000a");
+    private static readonly Guid B = Guid.Parse("00000000-0000-0000-0000-00000000000b");
+    private static readonly Guid C = Guid.Parse("00000000-0000-0000-0000-00000000000c");
+
+    private static (CostingMove Issue, CostingMove Receipt) Transfer(Guid from, Guid to, decimal quantity, int day = 0, int order = 0)
+    {
+        var issue = new CostingMove(Guid.NewGuid(), Day.AddDays(day), false, quantity, 0m, order * 2, WarehouseId: from, IsTransfer: true);
+        var receipt = new CostingMove(
+            Guid.NewGuid(), Day.AddDays(day), true, quantity, 0m, (order * 2) + 1, WarehouseId: to, TransferId: issue.Id, IsTransfer: true);
+        return (issue, receipt);
+    }
+
+    private static CostingMove In(Guid warehouse, CostingMove move) => move with { WarehouseId = warehouse };
+
+    private static PeriodStock Stock(decimal quantity, decimal amount, params CostingMove[] moves) => new(quantity, amount, moves);
+
+    [Fact]
+    public void Inside_a_day_transfers_come_between_the_receipts_and_the_issues()
+    {
+        var issue = Issue(1m) with { Sequence = 1 };
+        var (moved, arrived) = Transfer(A, B, 1m, order: 2);
+        var receipt = Receipt(1m, 1m) with { Sequence = 9 };
+
+        StockCosting.InOrder([issue, arrived, receipt, moved]).Select(m => m.Id)
+            .ShouldBe([receipt.Id, moved.Id, arrived.Id, issue.Id]);
+    }
+
+    [Fact]
+    public void Moving_average_carries_the_cost_of_a_transfer_to_the_other_warehouse()
+    {
+        var (moved, arrived) = Transfer(A, B, 5m);
+        var issue = In(B, Issue(3m, 1));
+
+        var costs = StockCosting.MovingAverage(
+            new Dictionary<Guid, (decimal, decimal)> { [A] = (10m, 1_000_000m), [B] = (10m, 2_000_000m) }, [issue, arrived, moved]);
+
+        // 5 of A's 10 units worth 1.000.000; B then has 15 units worth 2.500.000, and 3 of them are worth 500.000.
+        costs[moved.Id].ShouldBe(500_000m);
+        costs[arrived.Id].ShouldBe(500_000m);
+        costs[issue.Id].ShouldBe(500_000m);
+    }
+
+    [Fact]
+    public void Goods_can_be_moved_on_through_a_chain_of_warehouses_on_one_day()
+    {
+        var (first, atB) = Transfer(A, B, 4m, order: 1);
+        var (second, atC) = Transfer(B, C, 2m, order: 2);
+
+        var costs = StockCosting.MovingAverage(
+            new Dictionary<Guid, (decimal, decimal)> { [A] = (10m, 1_000_000m) }, [second, atC, first, atB]);
+
+        // 4 units at 100.000 go to B, 2 of them on to C.
+        costs[atB.Id].ShouldBe(400_000m);
+        costs[atC.Id].ShouldBe(200_000m);
+    }
+
+    [Fact]
+    public void A_transfer_receipt_keeps_its_amount_when_its_issue_is_not_loaded()
+    {
+        var (_, arrived) = Transfer(A, B, 5m);
+        var issue = In(B, Issue(5m, 1));
+
+        var costs = StockCosting.MovingAverage(0m, 0m, [arrived with { Amount = 300_000m }, issue]);
+
+        costs[arrived.Id].ShouldBe(300_000m);
+        costs[issue.Id].ShouldBe(300_000m);
+    }
+
+    [Fact]
+    public void Period_average_prices_the_source_warehouse_first()
+    {
+        var (moved, arrived) = Transfer(A, B, 5m, 1);
+        var issue = In(B, Issue(10m, 2));
+        var later = In(A, Receipt(10m, 2_000_000m, 5));
+
+        var costs = StockCosting.PeriodAverage(new Dictionary<Guid, PeriodStock>
+        {
+            [B] = Stock(5m, 1_000_000m, arrived, issue),
+            [A] = Stock(10m, 1_000_000m, moved, later),
+        });
+
+        // A: 20 units worth 3.000.000, so 150.000 a unit. B: 10 units worth 1.000.000 + 750.000, all issued.
+        costs[moved.Id].ShouldBe(750_000m);
+        costs[arrived.Id].ShouldBe(750_000m);
+        costs[issue.Id].ShouldBe(1_750_000m);
+    }
+
+    [Fact]
+    public void Period_average_solves_warehouses_that_send_goods_to_each_other_together()
+    {
+        var (toB, atB) = Transfer(A, B, 5m, 1);
+        var (toA, atA) = Transfer(B, A, 5m, 2);
+
+        var costs = StockCosting.PeriodAverage(new Dictionary<Guid, PeriodStock>
+        {
+            [A] = Stock(10m, 1_000_000m, toB, atA),
+            [B] = Stock(0m, 0m, In(B, Receipt(10m, 2_000_000m)), atB, toA),
+        });
+
+        // 15a - 5b = 1.000.000 and 15b - 5a = 2.000.000 give a = 125.000 and b = 175.000 a unit.
+        costs[toB.Id].ShouldBe(625_000m);
+        costs[atB.Id].ShouldBe(625_000m);
+        costs[toA.Id].ShouldBe(875_000m);
+        costs[atA.Id].ShouldBe(875_000m);
+    }
+
+    [Fact]
+    public void Period_average_keeps_the_total_value_when_a_warehouse_in_a_circle_is_emptied()
+    {
+        var (toB, atB) = Transfer(A, B, 3m, 1);
+        var (toA, atA) = Transfer(B, A, 2m, 2);
+        var issue = In(A, Issue(2m, 3));
+
+        var costs = StockCosting.PeriodAverage(new Dictionary<Guid, PeriodStock>
+        {
+            [A] = Stock(3m, 100_000m, toB, atA, issue),
+            [B] = Stock(0m, 0m, In(B, Receipt(4m, 50_000m)), atB, toA),
+        });
+
+        // 5a - 2b = 100.000 and 7b - 3a = 50.000 give b = 550.000 / 29 and a = 27.586,2..., so the transfers are
+        // 3a = 82.759 and 2b = 37.931. A then issues the rest of its 137.931: 137.931 - 82.759 = 55.172.
+        costs[toB.Id].ShouldBe(82_759m);
+        costs[atB.Id].ShouldBe(82_759m);
+        costs[toA.Id].ShouldBe(37_931m);
+        costs[atA.Id].ShouldBe(37_931m);
+        costs[issue.Id].ShouldBe(55_172m);
+
+        // A is empty and worth nothing; B keeps 5 units worth 150.000 - 55.172 = 94.828.
+        (100_000m + costs[atA.Id] - costs[toB.Id] - costs[issue.Id]).ShouldBe(0m);
+        (50_000m + costs[atB.Id] - costs[toA.Id]).ShouldBe(94_828m);
+    }
+
+    [Fact]
+    public void Period_average_solves_a_circle_of_three_warehouses()
+    {
+        var (toB, atB) = Transfer(A, B, 5m, 1);
+        var (toC, atC) = Transfer(B, C, 5m, 2);
+        var (toA, atA) = Transfer(C, A, 5m, 3);
+
+        var costs = StockCosting.PeriodAverage(new Dictionary<Guid, PeriodStock>
+        {
+            [A] = Stock(10m, 1_000_000m, toB, atA),
+            [B] = Stock(0m, 0m, In(B, Receipt(10m, 2_000_000m)), atB, toC),
+            [C] = Stock(0m, 0m, In(C, Receipt(10m, 3_000_000m)), atC, toA),
+        });
+
+        // 3a - c = 200.000, 3b - a = 400.000 and 3c - b = 600.000 give c = 6.800.000 / 26, a = (200.000 + c) / 3 and
+        // b = (400.000 + a) / 3; each transfer is 5 units.
+        costs[toB.Id].ShouldBe(769_231m);
+        costs[toC.Id].ShouldBe(923_077m);
+        costs[toA.Id].ShouldBe(1_307_692m);
+        costs[atB.Id].ShouldBe(costs[toB.Id]);
+        costs[atC.Id].ShouldBe(costs[toC.Id]);
+        costs[atA.Id].ShouldBe(costs[toA.Id]);
+    }
+
+    [Fact]
+    public void Only_a_receipt_can_belong_to_the_issue_of_a_transfer()
+    {
+        var id = Guid.NewGuid();
+        Should.Throw<DomainException>(() => StockMovement.Create(id, id, Day, id, id, id, false, 1m, 0m, 1, transferMovementId: id))
+            .Code.ShouldBe("stock.movement_invalid");
+
+        var receipt = StockMovement.Create(id, id, Day, id, id, id, true, 1m, 0m, 1, transferMovementId: id);
+        receipt.SetCost(5m, false);
+        receipt.Amount.ShouldBe(5m);
     }
 }

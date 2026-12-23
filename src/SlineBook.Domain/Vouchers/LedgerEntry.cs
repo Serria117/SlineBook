@@ -53,10 +53,10 @@ public sealed class LedgerEntry : Entity
     public int Seq { get; private set; }
 
     /// <summary>
-    /// The two entries of a posted line: debit side first. The entered line of a stock issue has none: its cost is booked by
-    /// the Cost lines (ADR-074).
+    /// The two entries of a posted line: debit side first. The entered line of a stock issue or transfer has none: what it
+    /// books is on the Cost lines (ADR-074, ADR-075).
     /// </summary>
-    public static IReadOnlyList<LedgerEntry> FromLine(Voucher voucher, VoucherLine line) => line.Kind == VoucherLineKind.StockIssue
+    public static IReadOnlyList<LedgerEntry> FromLine(Voucher voucher, VoucherLine line) => line.Kind is VoucherLineKind.StockIssue or VoucherLineKind.StockTransfer
         ? []
         : [
             new LedgerEntry

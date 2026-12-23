@@ -46,6 +46,12 @@ public sealed class StockMovement : Entity
     public Guid? SourceMovementId { get; private set; }
 
     /// <summary>
+    /// On the receipt side of a warehouse transfer, the issue at the source warehouse, whose cost the receipt always
+    /// carries; null otherwise.
+    /// </summary>
+    public Guid? TransferMovementId { get; private set; }
+
+    /// <summary>
     /// On a purchase allowance (a value-only issue, quantity 0), how many units of the source purchase line it is for,
     /// fixed when posted; null on other movements.
     /// </summary>
@@ -60,11 +66,12 @@ public sealed class StockMovement : Entity
     public static StockMovement Create(
         Guid voucherId, Guid voucherLineId, DateOnly postingDate, Guid itemId, Guid warehouseId, Guid accountId,
         bool isReceipt, decimal quantity, decimal amount, long sequence, decimal? returnValue = null, Guid? sourceMovementId = null,
-        decimal? allowanceQuantity = null)
+        decimal? allowanceQuantity = null, Guid? transferMovementId = null)
     {
         if ((allowanceQuantity is null ? quantity <= 0m : isReceipt || returnValue is null || quantity != 0m || allowanceQuantity < 0m)
             || amount < 0m || returnValue is < 0m || (isReceipt && returnValue is not null)
-            || (!isReceipt && sourceMovementId is not null))
+            || (!isReceipt && sourceMovementId is not null)
+            || (transferMovementId is not null && (!isReceipt || sourceMovementId is not null)))
         {
             throw new DomainException("stock.movement_invalid", "Số lượng nhập, xuất kho phải lớn hơn 0.");
         }
@@ -84,13 +91,14 @@ public sealed class StockMovement : Entity
             ReturnValue = returnValue,
             SourceMovementId = sourceMovementId,
             AllowanceQuantity = allowanceQuantity,
+            TransferMovementId = transferMovementId,
         };
     }
 
-    /// <summary>Sets the cost of an issue, or the value of goods a customer returns.</summary>
+    /// <summary>Sets the cost of an issue, or the value of goods a customer returns or that arrive by transfer.</summary>
     public void SetCost(decimal amount, bool provisional)
     {
-        if (IsReceipt && SourceMovementId is null)
+        if (IsReceipt && SourceMovementId is null && TransferMovementId is null)
         {
             throw new DomainException("stock.cost_on_receipt", "Giá nhập kho lấy từ chứng từ, không tính lại.");
         }

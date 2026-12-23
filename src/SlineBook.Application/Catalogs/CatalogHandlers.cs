@@ -183,7 +183,7 @@ public sealed class DeleteCatalogItemHandler(IDatasetDbContextFactory dbFactory,
         }
 
         if (item.CatalogType == "warehouses"
-            && (await db.VoucherLines.AnyAsync(l => l.WarehouseId == item.Id, cancellationToken)
+            && (await db.VoucherLines.AnyAsync(l => l.WarehouseId == item.Id || l.ToWarehouseId == item.Id, cancellationToken)
                 || await db.OpeningStocks.AnyAsync(s => s.WarehouseId == item.Id, cancellationToken)))
         {
             return Result.Failure(new Error("catalog.in_use", AppMessages.WarehouseInUse));

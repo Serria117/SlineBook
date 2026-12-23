@@ -268,7 +268,7 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Bình quân tức thời:** ghi, bỏ ghi chứng từ ngày cũ thì tính lại các phiếu xuất sau đó, trừ kỳ đã khóa sổ. **Bình quân cuối kỳ:** giá tạm khi ghi sổ, nút "Tính giá xuất kho" chốt theo tháng.
 - Giá nhập gồm cả thuế GTGT không được khấu trừ (ADR-045). Phiếu xuất ghi Có TK kho của lần nhập gần nhất.
 - Bỏ ghi sổ không bị chặn vì tồn âm; chỉ chặn (hoặc cảnh báo) khi ghi sổ chứng từ xuất.
-- **Chưa làm:** trả lại, giảm giá có kho (3B, đã làm ở ADR-070, ADR-071, ADR-072); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Xuất dùng và nhập xuất kho khác đã làm ở ADR-074 (3C-1).
+- **Chưa làm:** trả lại, giảm giá có kho (3B, đã làm ở ADR-070, ADR-071, ADR-072); xuất dùng, chuyển kho, FIFO, đích danh, kiểm kê định kỳ (3C). Xuất dùng và nhập xuất kho khác đã làm ở ADR-074 (3C-1), chuyển kho ở ADR-075 (3C-2).
 
 ## ADR-054 · Chiết khấu trên dòng chứng từ mua, bán (2026-12-10)
 - Chủ dự án chốt: nhập "% CK" hoặc "Tiền CK" theo dòng; ghi thẳng giá sau chiết khấu vào doanh thu, giá mua hoặc chi phí, không dùng TK 521; thuế GTGT và giá nhập kho tính trên tiền sau chiết khấu.
@@ -464,4 +464,16 @@ Thiết kế:
 - **Chênh lệch kiểm kê:** riêng trên hai phiếu này, TK 1381 và 3381 không bắt buộc đối tượng vì chưa xác định ai chịu. Chứng từ khác giữ quy tắc cũ.
 - **Màn hình:** không gian làm việc "Kho" gồm Phiếu nhập kho khác, Phiếu xuất kho khác, Nhập - xuất - tồn và Tồn đầu kỳ.
 - **Giới hạn:** kiểm kê định kỳ, nhập trước xuất trước, đích danh chưa ghi sổ được; chưa có mục chi phí, bộ phận trên phiếu.
-- **Chưa làm:** chuyển kho (3C-2); FIFO, đích danh, kiểm kê định kỳ.
+- **Chưa làm:** chuyển kho (3C-2, đã làm ở ADR-075); FIFO, đích danh, kiểm kê định kỳ.
+
+## ADR-075 · Phiếu chuyển kho, đợt 3C-2 (2026-12-23)
+Chủ dự án duyệt: hàng chuyển theo giá vốn của kho xuất, không lãi lỗ; hai kho cùng TK hàng thì không có bút toán; bình quân vẫn theo từng kho, bình quân cuối kỳ giải chung các kho có chuyển qua lại.
+
+Thiết kế:
+- Loại chứng từ `StockTransfer` (tiền tố PCK), dòng loại `StockTransfer`: Nợ TK kho đến / Có TK kho đi (được trùng nhau), số tiền 0, không sinh bút toán; `voucher_line.to_warehouse_id` là kho đến. Chỉ `SaveStockTransferCommand` lập và sửa. TK kho đi theo lần nhập gần nhất; TK kho đến là TK của lần nhập gần nhất tại kho đó, chưa nhập bao giờ thì dùng TK kho đi.
+- **Kho:** mỗi dòng ghi một phát sinh xuất ở kho đi và một phát sinh nhập ở kho đến, cùng ngày, mã hàng, số lượng; phát sinh nhập trỏ về phát sinh xuất (`stock_movement.transfer_movement_id`) và giá trị luôn bằng nhau.
+- **Bút toán:** hai kho khác TK thì dòng `Cost` Nợ TK kho đến / Có TK kho đi. Tổng tiền phiếu là giá trị hàng chuyển, kể cả khi không có bút toán; lưu tạm hoặc bỏ ghi sổ là 0.
+- **Thứ tự trong ngày:** nhập trước, rồi chuyển kho theo thứ tự ghi sổ, rồi xuất.
+- **Tính giá:** thay đổi ở một kho thì tính lại mọi kho nối với nó bằng phiếu chuyển của mã hàng đó. Bình quân cuối kỳ: kho nguồn tính trước; các kho chuyển vòng quanh giải hệ phương trình rồi lặp đến khi làm tròn ổn định.
+- **Migration `AddStockTransfer`:** thêm hai cột trên, nới `ck_voucher_line_amount` và `ck_voucher_line_accounts` riêng cho dòng chuyển kho, `voucher_line.kind` rộng 20 ký tự, thêm bộ đánh số. Down dừng khi còn phiếu chuyển kho.
+- **Giới hạn:** hàng khách trả trong ngày được tính sau các phiếu chuyển của ngày đó; phiếu chưa có đối tượng, mục chi phí, bộ phận; chưa có bước hàng đang đi đường (TK 157, 151). Kho chuyển vòng quanh mà bị xuất hết có thể còn lệch làm tròn 1 đồng.

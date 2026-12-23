@@ -89,8 +89,8 @@ public sealed class Voucher : AuditableEntity
     public decimal ExchangeRate { get; private set; } = 1m;
 
     /// <summary>
-    /// Sum of the Main and Tax lines (Cost lines are excluded). On a stock issue, whose entered lines carry no amount, the
-    /// sum of its Cost lines, and 0 while it is a draft (<see cref="SetStockIssueCost"/>).
+    /// Sum of the Main and Tax lines (Cost lines are excluded). On a stock issue or transfer, whose entered lines carry no
+    /// amount, the cost of the goods taken out, and 0 while it is a draft (<see cref="SetStockCost"/>).
     /// </summary>
     public decimal TotalAmount { get; private set; }
 
@@ -191,8 +191,10 @@ public sealed class Voucher : AuditableEntity
         var lineNo = 1;
         foreach (var input in inputs)
         {
-            // A stock issue has only issue lines, and no other voucher has any.
-            if (input.Kind != VoucherLineKind.Cost && (input.Kind == VoucherLineKind.StockIssue) != (Type == VoucherType.StockIssue))
+            // A stock issue has only issue lines and a transfer only transfer lines; no other voucher has any of them.
+            if (input.Kind != VoucherLineKind.Cost
+                && ((input.Kind == VoucherLineKind.StockIssue) != (Type == VoucherType.StockIssue)
+                    || (input.Kind == VoucherLineKind.StockTransfer) != (Type == VoucherType.StockTransfer)))
             {
                 throw new DomainException("voucher.line_kind_invalid", $"Dòng {lineNo}: loại dòng không hợp với loại chứng từ.");
             }
@@ -253,19 +255,21 @@ public sealed class Voucher : AuditableEntity
         PostedAt = null;
         PostedBy = null;
 
-        // The cost goes with the Cost lines that unposting removes.
-        if (Type == VoucherType.StockIssue)
+        // The cost goes with the movements that unposting removes.
+        if (Type is VoucherType.StockIssue or VoucherType.StockTransfer)
         {
             TotalAmount = 0m;
         }
     }
 
-    /// <summary>The total of a posted stock issue: the cost the stock costing booked, rewritten with its Cost lines.</summary>
-    public void SetStockIssueCost(decimal total)
+    /// <summary>
+    /// The total of a posted stock issue or transfer: the cost of the goods taken out, rewritten with its Cost lines.
+    /// </summary>
+    public void SetStockCost(decimal total)
     {
-        if (Type != VoucherType.StockIssue || Status != VoucherStatus.Posted || total < 0m)
+        if (Type is not (VoucherType.StockIssue or VoucherType.StockTransfer) || Status != VoucherStatus.Posted || total < 0m)
         {
-            throw new DomainException("voucher.stock_cost_invalid", "Chỉ phiếu xuất kho đã ghi sổ mới nhận giá trị xuất kho.");
+            throw new DomainException("voucher.stock_cost_invalid", "Chỉ phiếu xuất kho, chuyển kho đã ghi sổ mới nhận giá trị hàng.");
         }
 
         TotalAmount = total;

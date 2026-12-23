@@ -11,6 +11,10 @@
         {
             <InvoiceForm @key="v.Id" VoucherId="v.Id" Type="v.Type" OnClose="() => OnClose.InvokeAsync()" />
         }
+        else if (v.Type == VoucherType.StockTransfer)
+        {
+            <StockTransferForm @key="v.Id" VoucherId="v.Id" IsDialog="true" OnClose="() => OnClose.InvokeAsync()" />
+        }
         else if (VoucherTypeInfo.IsStockVoucher(v.Type))
         {
             <StockVoucherForm @key="v.Id" VoucherId="v.Id" Type="v.Type" IsDialog="true" OnClose="() => OnClose.InvokeAsync()" />

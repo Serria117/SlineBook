@@ -475,6 +475,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.HasIndex(x => new { x.ItemId, x.WarehouseId, x.PostingDate });
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.SourceMovementId);
+            b.HasIndex(x => x.TransferMovementId);
+            b.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.TransferMovementId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.SourceMovementId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
@@ -594,13 +596,14 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         {
             b.ToTable("voucher_line", t =>
             {
-                // The entered line of a stock issue has no amount: its cost is on the Cost lines (ADR-074).
-                t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind = 'StockIssue' and amount = 0)");
-                t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
+                // The entered line of a stock issue or transfer has no amount: it is on the Cost lines (ADR-074, ADR-075).
+                t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind in ('StockIssue', 'StockTransfer') and amount = 0)");
+                // Warehouses that keep the goods on the same account give a transfer line that account on both sides.
+                t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id or kind = 'StockTransfer'");
             });
             b.HasKey(l => l.Id);
             b.Property(l => l.Id).ValueGeneratedNever();
-            b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(10);
+            b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(20);
             b.Property(l => l.ItemName).HasMaxLength(VoucherLine.ItemNameMaxLength);
             b.Property(l => l.Quantity).HasPrecision(20, 4);
             b.Property(l => l.UnitPrice).HasPrecision(20, 4);

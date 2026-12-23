@@ -26,11 +26,13 @@ public static class VoucherTypeInfo
         VoucherType.ProfitCarryForward => "CL",
         VoucherType.StockReceipt => "PNK",
         VoucherType.StockIssue => "PXK",
+        VoucherType.StockTransfer => "PCK",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 
-    /// <summary>The stock vouchers without an invoice (ADR-074); only their own form may write them.</summary>
-    public static bool IsStockVoucher(VoucherType type) => type is VoucherType.StockReceipt or VoucherType.StockIssue;
+    /// <summary>The stock vouchers without an invoice (ADR-074, ADR-075); only their own forms may write them.</summary>
+    public static bool IsStockVoucher(VoucherType type) =>
+        type is VoucherType.StockReceipt or VoucherType.StockIssue or VoucherType.StockTransfer;
 
     /// <summary>Invoices can be paid on entry (D1), which creates a linked receipt/payment.</summary>
     public static bool SupportsImmediatePayment(VoucherType type) =>

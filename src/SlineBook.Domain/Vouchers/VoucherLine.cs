@@ -24,7 +24,8 @@ public sealed record VoucherLineInput(
     decimal? DiscountRate = null,
     decimal DiscountAmount = 0m,
     string? VatKey = null,
-    Guid? SourceLineId = null);
+    Guid? SourceLineId = null,
+    Guid? ToWarehouseId = null);
 
 /// <summary>
 /// One posting line of a voucher: exactly one debit account and one credit account (ADR-032). Posting a voucher
@@ -60,6 +61,9 @@ public sealed class VoucherLine : Entity
     /// <summary>Warehouse the goods of this line go into or out of; null when the line does not go through stock.</summary>
     public Guid? WarehouseId { get; private set; }
 
+    /// <summary>On a transfer line, the warehouse the goods go to (<see cref="WarehouseId"/> is the one they leave); null otherwise.</summary>
+    public Guid? ToWarehouseId { get; private set; }
+
     /// <summary>Name of the goods on this line: filled from the catalog item when picked, then free to edit; never written back to the catalog.</summary>
     public string? ItemName { get; private set; }
 
@@ -93,7 +97,7 @@ public sealed class VoucherLine : Entity
 
     /// <summary>
     /// On a line of a purchase return or of a sales return, the line of the original invoice whose goods go back; on a Cost
-    /// line of a stock issue voucher, the issue line it prices; null on every other line.
+    /// line of a stock issue or transfer voucher, the line it prices; null on every other line.
     /// </summary>
     public Guid? SourceLineId { get; private set; }
 
@@ -114,12 +118,14 @@ public sealed class VoucherLine : Entity
             throw new DomainException("voucher.line_account_required", $"Dòng {lineNo}: chưa chọn TK Nợ hoặc TK Có.");
         }
 
-        if (input.DebitAccountId == input.CreditAccountId)
+        // A transfer between warehouses that keep the goods on the same account has that account on both sides.
+        var isTransfer = input.Kind == VoucherLineKind.StockTransfer;
+        if (input.DebitAccountId == input.CreditAccountId && !isTransfer)
         {
             throw new DomainException("voucher.line_same_account", $"Dòng {lineNo}: TK Nợ và TK Có không được trùng nhau.");
         }
 
-        if (input.Kind == VoucherLineKind.StockIssue)
+        if (input.Kind is VoucherLineKind.StockIssue or VoucherLineKind.StockTransfer)
         {
             if (input.Amount != 0m)
             {
@@ -129,6 +135,13 @@ public sealed class VoucherLine : Entity
         else if (input.Amount <= 0m)
         {
             throw new DomainException("voucher.line_amount_invalid", $"Dòng {lineNo}: số tiền phải lớn hơn 0.");
+        }
+
+        if (isTransfer
+                ? input.WarehouseId is null || input.ToWarehouseId is null || input.ToWarehouseId == input.WarehouseId
+                : input.ToWarehouseId is not null)
+        {
+            throw new DomainException("voucher.line_warehouse_invalid", $"Dòng {lineNo}: kho chuyển đến không hợp lệ.");
         }
 
         if (!Enum.IsDefined(input.Kind))
@@ -175,6 +188,7 @@ public sealed class VoucherLine : Entity
             PartnerId = input.PartnerId,
             ItemId = input.ItemId,
             WarehouseId = input.WarehouseId,
+            ToWarehouseId = input.ToWarehouseId,
             ItemName = string.IsNullOrEmpty(itemName) ? null : itemName,
             Quantity = input.Quantity,
             UnitPrice = input.UnitPrice,

@@ -58,7 +58,8 @@ public sealed class SaveStockVoucherHandler(
             return forbidden;
         }
 
-        if (!VoucherTypeInfo.IsStockVoucher(command.Type))
+        // A transfer has its own command (ADR-075).
+        if (command.Type is not (VoucherType.StockReceipt or VoucherType.StockIssue))
         {
             return new Error("stock_voucher.type_invalid", StockVoucherErrorTexts.TypeInvalid);
         }

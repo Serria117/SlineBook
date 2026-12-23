@@ -51,6 +51,7 @@ public static class BuiltInModules
         ["offset-vouchers"] = "general-ledger",
         ["stock-receipts"] = "inventory",
         ["stock-issues"] = "inventory",
+        ["stock-transfers"] = "inventory",
         ["stock-report"] = "inventory",
         ["opening-stock"] = "inventory",
         ["einvoice"] = "sales",
@@ -312,6 +313,7 @@ public static class BuiltInModules
         {
             ("stock-receipts", VoucherType.StockReceipt, ["phiếu nhập kho", "nhập kho khác", "nhập thừa", "kiểm kê", "pnk", "152", "156", "kho"]),
             ("stock-issues", VoucherType.StockIssue, ["phiếu xuất kho", "xuất kho khác", "xuất dùng", "xuất thiếu", "kiểm kê", "pxk", "152", "156", "kho"]),
+            ("stock-transfers", VoucherType.StockTransfer, ["phiếu chuyển kho", "chuyển kho", "điều chuyển", "pck", "kho"]),
         })
         {
             yield return new ModuleDefinition(id, VoucherPageTexts.TypeName(type), "box", UiText.GroupBusiness, typeof(VoucherList), Permissions.VoucherView,

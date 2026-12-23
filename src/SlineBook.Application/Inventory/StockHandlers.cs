@@ -225,24 +225,33 @@ public sealed class CalculateStockCostHandler(
         }
 
         var movements = await db.StockMovements.Where(m => m.PostingDate <= end).ToListAsync(cancellationToken);
+        var transferIssues = movements.Where(m => m.TransferMovementId != null).Select(m => m.TransferMovementId!.Value).ToHashSet();
         var openings = (await db.OpeningStocks.AsNoTracking().ToListAsync(cancellationToken))
             .ToDictionary(o => (o.ItemId, o.WarehouseId), o => (o.Quantity, o.Amount));
         var changed = new HashSet<Guid>();
         var issues = 0;
-        foreach (var group in movements.GroupBy(m => (m.ItemId, m.WarehouseId)))
+        // By item: warehouses linked by transfers are priced together.
+        foreach (var item in movements.GroupBy(m => m.ItemId))
         {
-            var (quantity, amount) = openings.GetValueOrDefault(group.Key);
-            foreach (var m in group.Where(m => m.PostingDate < start))
+            var warehouses = new Dictionary<Guid, PeriodStock>();
+            foreach (var group in item.GroupBy(m => m.WarehouseId))
             {
-                quantity += m.IsReceipt ? m.Quantity : -m.Quantity;
-                amount += m.IsReceipt ? m.Amount : -m.Amount;
+                var (quantity, amount) = openings.GetValueOrDefault((item.Key, group.Key));
+                var earlierMovements = group.Where(m => m.PostingDate < start).ToList();
+                foreach (var m in earlierMovements)
+                {
+                    quantity += m.IsReceipt ? m.Quantity : -m.Quantity;
+                    amount += m.IsReceipt ? m.Amount : -m.Amount;
+                }
+
+                warehouses[group.Key] = new PeriodStock(
+                    quantity, amount,
+                    StockPosting.Moves(group.Where(m => m.PostingDate >= start).ToList(), null, transferIssues).ToList(),
+                    StockPosting.Moves(earlierMovements, null, transferIssues).ToList());
             }
 
-            var period = group.Where(m => m.PostingDate >= start).ToList();
-            var costs = StockCosting.PeriodAverage(
-                quantity, amount, period.Select(m => StockPosting.Move(m, null)).ToList(),
-                group.Where(m => m.PostingDate < start).Select(m => StockPosting.Move(m, null)).ToList());
-            foreach (var m in period.Where(StockPosting.IsPriced))
+            var costs = StockCosting.PeriodAverage(warehouses);
+            foreach (var m in item.Where(m => m.PostingDate >= start && StockPosting.IsPriced(m)))
             {
                 if (m.Amount != costs[m.Id])
                 {
@@ -351,7 +360,8 @@ public sealed class StockCardHandler(IDatasetDbContextFactory dbFactory, Authori
 
         // The card lists movements in the order they are costed.
         var byId = movements.ToDictionary(m => m.Id);
-        movements = StockCosting.InOrder(movements.Select(m => StockPosting.Move(m, null))).Select(m => byId[m.Id]).ToList();
+        var transferIssues = await StockPosting.TransferIssuesAsync(db, query.ItemId, cancellationToken);
+        movements = StockCosting.InOrder(StockPosting.Moves(movements, null, transferIssues)).Select(m => byId[m.Id]).ToList();
         var voucherIds = movements.Select(m => m.VoucherId).Distinct().ToList();
         var vouchers = await db.Vouchers.AsNoTracking().Where(v => voucherIds.Contains(v.Id))
             .Select(v => new { v.Id, v.Number, v.Description })

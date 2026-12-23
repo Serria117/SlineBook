@@ -1442,6 +1442,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("source_movement_id");
 
+                    b.Property<Guid?>("TransferMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_movement_id");
+
                     b.Property<Guid>("VoucherId")
                         .HasColumnType("uuid")
                         .HasColumnName("voucher_id");
@@ -1462,6 +1466,9 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.HasIndex("SourceMovementId")
                         .HasDatabaseName("ix_stock_movement_source_movement_id");
+
+                    b.HasIndex("TransferMovementId")
+                        .HasDatabaseName("ix_stock_movement_transfer_movement_id");
 
                     b.HasIndex("VoucherId")
                         .HasDatabaseName("ix_stock_movement_voucher_id");
@@ -1674,6 +1681,13 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                             NextNumber = 1L,
                             Padding = 5,
                             Prefix = "PXK"
+                        },
+                        new
+                        {
+                            EntityType = "voucher.StockTransfer",
+                            NextNumber = 1L,
+                            Padding = 5,
+                            Prefix = "PCK"
                         });
                 });
 
@@ -2890,8 +2904,8 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("kind");
 
                     b.Property<int>("LineNo")
@@ -2910,6 +2924,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                     b.Property<Guid?>("SourceLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_line_id");
+
+                    b.Property<Guid?>("ToWarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_warehouse_id");
 
                     b.Property<string>("UnitName")
                         .HasMaxLength(50)
@@ -2968,9 +2986,9 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
 
                     b.ToTable("voucher_line", null, t =>
                         {
-                            t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id");
+                            t.HasCheckConstraint("ck_voucher_line_accounts", "debit_account_id <> credit_account_id or kind = 'StockTransfer'");
 
-                            t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind = 'StockIssue' and amount = 0)");
+                            t.HasCheckConstraint("ck_voucher_line_amount", "amount > 0 or (kind in ('StockIssue', 'StockTransfer') and amount = 0)");
                         });
                 });
 
@@ -3158,6 +3176,12 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasForeignKey("SourceMovementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_movement_stock_movement_source_movement_id");
+
+                    b.HasOne("SlineBook.Domain.Inventory.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("TransferMovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movement_stock_movement_transfer_movement_id");
 
                     b.HasOne("SlineBook.Domain.Vouchers.Voucher", null)
                         .WithMany()

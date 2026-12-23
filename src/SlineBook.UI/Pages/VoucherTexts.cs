@@ -64,6 +64,7 @@ public static class VoucherPageTexts
         VoucherType.SalesAdjustment => "Giảm trừ doanh thu",
         VoucherType.StockReceipt => "Phiếu nhập kho khác",
         VoucherType.StockIssue => "Phiếu xuất kho khác",
+        VoucherType.StockTransfer => "Phiếu chuyển kho",
         _ => type.ToString(),
     };
 }

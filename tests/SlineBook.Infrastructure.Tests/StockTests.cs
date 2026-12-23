@@ -446,6 +446,182 @@ public sealed class StockTests
         await StockShouldBeAsync(35m, 5_600_000m);
     }
 
+    private static Task<Result<SavedVoucher>> SaveTransferAsync(ReturnBooks books, DateOnly date, Guid to, decimal quantity) =>
+        books.RunAsync<SaveStockTransferCommand, Result<SavedVoucher>>(new SaveStockTransferCommand(
+            null, null, date, date, books.Warehouse, to, "Chuyển kho", [new StockTransferLineInput(books.Item, null, null, quantity)]));
+
+    private static async Task<Guid> SavedTransferAsync(ReturnBooks books, DateOnly date, Guid to, decimal quantity)
+    {
+        var saved = await SaveTransferAsync(books, date, to, quantity);
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        return saved.Value.Id;
+    }
+
+    private static async Task<VoucherDto> VoucherAsync(ReturnBooks books, Guid id) =>
+        (await books.RunAsync<GetVoucherQuery, Result<VoucherDto>>(new GetVoucherQuery(id))).Value;
+
+    private static async Task<VoucherPreview> PreviewOfAsync(ReturnBooks books, Guid id) =>
+        (await books.RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(id))).Value;
+
+    /// <summary>Stock of the item in one warehouse; (0, 0) when it has no row.</summary>
+    private static async Task<(decimal Quantity, decimal Amount)> StockOfAsync(ReturnBooks books, Guid warehouse)
+    {
+        var summary = await books.RunAsync<StockSummaryQuery, Result<IReadOnlyList<StockSummaryRow>>>(
+            new StockSummaryQuery(Day, Day.AddDays(10), warehouse));
+        return (summary.Value.Sum(r => r.ClosingQuantity), summary.Value.Sum(r => r.ClosingAmount));
+    }
+
+    /// <summary>Posted issue of the item from a warehouse to account 642.</summary>
+    private static async Task<Guid> IssueFromAsync(ReturnBooks books, DateOnly date, Guid warehouse, decimal quantity)
+    {
+        var expense = await books.LeafAsync("642");
+        var saved = await books.RunAsync<SaveStockVoucherCommand, Result<SavedVoucher>>(new SaveStockVoucherCommand(
+            null, VoucherType.StockIssue, null, date, date, books.Partner, "Xuất dùng",
+            [new StockVoucherLineInput(books.Item, null, null, quantity, warehouse, expense)]));
+        saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+        await books.PostOkAsync(saved.Value.Id);
+        return saved.Value.Id;
+    }
+
+    [Fact]
+    public async Task A_transfer_on_the_same_account_moves_stock_and_books_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(
+            pg, "Công ty chuyển kho", ct, new InitialPolicies(InventoryCosting: InventoryCostingMethod.MovingAverage));
+        var second = await books.AddWarehouseAsync("K2", "Kho phụ");
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m);
+
+        // Only the transfer form writes a transfer.
+        var generic = await books.RunAsync<SaveVoucherCommand, Result<SavedVoucher>>(new SaveVoucherCommand(
+            null, VoucherType.StockTransfer, null, new VoucherHeader(Day, Day), [new VoucherLineInput(books.Inventory, books.Inventory, 1m)]));
+        generic.Error!.Code.ShouldBe("voucher.stock_form_only");
+        var asStockVoucher = await books.RunAsync<SaveStockVoucherCommand, Result<SavedVoucher>>(new SaveStockVoucherCommand(
+            null, VoucherType.StockTransfer, null, Day, Day, null, null,
+            [new StockVoucherLineInput(books.Item, null, null, 1m, books.Warehouse, books.Inventory)]));
+        asStockVoucher.Error!.Code.ShouldBe("stock_voucher.type_invalid");
+        (await SaveTransferAsync(books, Day, books.Warehouse, 1m)).Error!.Code.ShouldBe("stock_voucher.same_warehouse");
+
+        // 11 units when 10 are left.
+        var tooMuch = await SavedTransferAsync(books, Day.AddDays(1), second, 11m);
+        (await books.PostAsync(tooMuch, true)).Error!.Code.ShouldBe("stock.negative");
+
+        // 4 of 10 units worth 1.000.000 are worth 400.000; the draft has no total and no entry.
+        var transfer = await SavedTransferAsync(books, Day.AddDays(1), second, 4m);
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(0m);
+        var preview = await PreviewOfAsync(books, transfer);
+        preview.Errors.ShouldBeEmpty();
+        preview.Entries.ShouldBeEmpty();
+        preview.TransferValue.ShouldBe(400_000m);
+
+        await books.PostOkAsync(transfer);
+        var posted = await VoucherAsync(books, transfer);
+        posted.TotalAmount.ShouldBe(400_000m);
+        posted.Lines.Single().StockValue.ShouldBe(400_000m);
+        posted.Lines.Single().ToWarehouseId.ShouldBe(second);
+        (await pg.ScalarAsync<long>(books.Session.DatabaseName, $"select count(*) from ledger_entry where voucher_id = '{transfer}'"))
+            .ShouldBe(0L);
+        (await books.BalanceAsync("156")).ShouldBe(1_000_000m);
+        (await StockOfAsync(books, books.Warehouse)).ShouldBe((6m, 600_000m));
+        (await StockOfAsync(books, second)).ShouldBe((4m, 400_000m));
+
+        var unposted = await books.RunAsync<UnpostVoucherCommand, Result>(new UnpostVoucherCommand(transfer));
+        unposted.IsSuccess.ShouldBeTrue(unposted.Error?.Message);
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(0m);
+        (await StockOfAsync(books, books.Warehouse)).ShouldBe((10m, 1_000_000m));
+        (await StockOfAsync(books, second)).ShouldBe((0m, 0m));
+    }
+
+    [Fact]
+    public async Task A_transfer_to_goods_kept_on_another_account_books_target_against_source()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(
+            pg, "Công ty chuyển khác TK", ct, new InitialPolicies(InventoryCosting: InventoryCostingMethod.MovingAverage));
+        var second = await books.AddWarehouseAsync("K2", "Kho phụ");
+        var materials = await books.LeafAsync("152");
+        var surplus = await books.LeafAsync("3381");
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m);
+
+        // 5 units for 600.000 received on 152 in the second warehouse.
+        var receipt = await books.RunAsync<SaveStockVoucherCommand, Result<SavedVoucher>>(new SaveStockVoucherCommand(
+            null, VoucherType.StockReceipt, null, Day, Day, books.Partner, "Nhập thừa",
+            [new StockVoucherLineInput(books.Item, null, null, 5m, second, surplus, 600_000m, InventoryAccountId: materials)]));
+        receipt.IsSuccess.ShouldBeTrue(receipt.Error?.Message);
+        await books.PostOkAsync(receipt.Value.Id);
+
+        // 4 units at 100.000 leave 156 and arrive on 152: Nợ 152 / Có 156 400.000.
+        var transfer = await SavedTransferAsync(books, Day.AddDays(1), second, 4m);
+        var preview = await PreviewOfAsync(books, transfer);
+        preview.Entries.Single(e => e.IsDebit).AccountNumber.ShouldStartWith("152");
+        preview.Entries.Single(e => !e.IsDebit).AccountNumber.ShouldStartWith("156");
+        preview.TransferValue.ShouldBe(400_000m);
+
+        await books.PostOkAsync(transfer);
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(400_000m);
+        (await books.BalanceAsync("156")).ShouldBe(600_000m);
+        (await books.BalanceAsync("152")).ShouldBe(1_000_000m);
+        (await StockOfAsync(books, second)).ShouldBe((9m, 1_000_000m));
+    }
+
+    [Fact]
+    public async Task A_backdated_receipt_reprices_the_transfer_and_the_issue_at_the_target()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(
+            pg, "Công ty tính lại kho", ct, new InitialPolicies(InventoryCosting: InventoryCostingMethod.MovingAverage));
+        var second = await books.AddWarehouseAsync("K2", "Kho phụ");
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m);
+        var transfer = await SavedTransferAsync(books, Day.AddDays(2), second, 5m);
+        await books.PostOkAsync(transfer);
+
+        // 3 of the 5 units moved at 100.000 each.
+        await IssueFromAsync(books, Day.AddDays(3), second, 3m);
+        (await books.BalanceAsync("642")).ShouldBe(300_000m);
+
+        // 10 units at 200.000 the day before the transfer: 20 units worth 3.000.000, so 150.000 a unit.
+        // The transfer becomes 750.000 and the issue 3 × 150.000 = 450.000.
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day.AddDays(1), 10m, 200_000m);
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(750_000m);
+        (await books.BalanceAsync("642")).ShouldBe(450_000m);
+        (await StockOfAsync(books, books.Warehouse)).ShouldBe((15m, 2_250_000m));
+        (await StockOfAsync(books, second)).ShouldBe((2m, 300_000m));
+        (await books.BalanceAsync("156")).ShouldBe(2_550_000m);
+    }
+
+    [Fact]
+    public async Task The_month_calculation_prices_a_transfer_and_the_issue_at_the_target()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pg = await PostgresFixture.CreateAsync();
+        var books = await ReturnBooks.CreateAsync(
+            pg, "Công ty cuối kỳ chuyển kho", ct, new InitialPolicies(InventoryCosting: InventoryCostingMethod.PeriodAverage));
+        var second = await books.AddWarehouseAsync("K2", "Kho phụ");
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day, 10m, 100_000m);
+        var transfer = await SavedTransferAsync(books, Day.AddDays(1), second, 5m);
+        await books.PostOkAsync(transfer);
+        await books.TradeAsync(VoucherType.PurchaseInvoice, Day.AddDays(2), 10m, 200_000m);
+        await IssueFromAsync(books, Day.AddDays(3), second, 3m);
+
+        // Provisional: 5 units at 100.000 moved, 3 of them issued.
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(500_000m);
+        (await books.BalanceAsync("642")).ShouldBe(300_000m);
+
+        // May: the main warehouse has 20 units worth 3.000.000, so 150.000 a unit; the transfer is 750.000 and
+        // the issue 3 × 150.000 = 450.000. One transfer and one issue are priced.
+        var calculated = await books.RunAsync<CalculateStockCostCommand, Result<StockCostResult>>(new CalculateStockCostCommand(2026, 5));
+        calculated.IsSuccess.ShouldBeTrue(calculated.Error?.Message);
+        calculated.Value.Issues.ShouldBe(2);
+        (await VoucherAsync(books, transfer)).TotalAmount.ShouldBe(750_000m);
+        (await books.BalanceAsync("642")).ShouldBe(450_000m);
+        (await StockOfAsync(books, books.Warehouse)).ShouldBe((15m, 2_250_000m));
+        (await StockOfAsync(books, second)).ShouldBe((2m, 300_000m));
+        (await books.BalanceAsync("156")).ShouldBe(2_550_000m);
+    }
+
     /// <summary>A TT200 dataset with one partner, warehouse and item, for the return, allowance and stock voucher tests.</summary>
     private sealed class ReturnBooks
     {
@@ -493,6 +669,9 @@ public sealed class StockTests
             books._item = (await books.RunAsync<SaveItemCommand, Result<ItemDto>>(new SaveItemCommand(null, "H1", "Hàng 1", ItemKind.Goods, null, null, null, null, null))).Value.Id;
             return books;
         }
+
+        public async Task<Guid> AddWarehouseAsync(string code, string name) =>
+            (await RunAsync<CreateCatalogItemCommand, Result<CatalogItemDto>>(new CreateCatalogItemCommand("warehouses", code, name, null))).Value.Id;
 
         public async Task<TResult> RunAsync<TCommand, TResult>(TCommand command)
         {
