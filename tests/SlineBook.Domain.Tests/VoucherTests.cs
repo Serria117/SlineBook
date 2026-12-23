@@ -35,6 +35,22 @@ public class VoucherTests
     }
 
     [Fact]
+    public void A_due_date_belongs_to_invoices_and_is_not_before_the_invoice_date()
+    {
+        var invoiced = Day.AddDays(-5);
+        Invoice(Header() with { InvoiceDate = invoiced, DueDate = invoiced }).DueDate.ShouldBe(invoiced);
+        Invoice().DueDate.ShouldBeNull();
+        Should.Throw<DomainException>(() => Invoice(Header() with { InvoiceDate = invoiced, DueDate = invoiced.AddDays(-1) }))
+            .Code.ShouldBe("voucher.due_date_invalid");
+
+        // Without an invoice date the posting date is the limit.
+        Should.Throw<DomainException>(() => Invoice(Header() with { DueDate = Day.AddDays(-1) })).Code.ShouldBe("voucher.due_date_invalid");
+
+        // Other vouchers do not keep one, whatever it says.
+        Voucher.Create(VoucherType.CashReceipt, "PT00001", Header() with { DueDate = Day.AddDays(-1) }).DueDate.ShouldBeNull();
+    }
+
+    [Fact]
     public void A_line_needs_two_different_accounts_and_a_positive_amount()
     {
         var voucher = Invoice();

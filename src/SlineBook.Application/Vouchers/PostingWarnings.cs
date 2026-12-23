@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Persistence;
+using SlineBook.Application.Reports;
+using SlineBook.Domain.Partners;
 using SlineBook.Domain.Policies;
 using SlineBook.Domain.Vouchers;
 
@@ -8,7 +10,9 @@ namespace SlineBook.Application.Vouchers;
 
 /// <summary>
 /// Things that are allowed but often a mistake, shown before posting for the user to confirm (ADR-069): an invoice
-/// without VAT lines, goods sold or returned without going through a warehouse, and cash going below zero.
+/// without VAT lines, goods sold or returned without going through a warehouse, and cash going below zero. Also a sale
+/// that takes a customer over the credit limit or adds to overdue debt (ADR-040), and tax split off in a dataset that
+/// declares VAT by the direct method (ADR-073).
 /// </summary>
 internal static class PostingWarnings
 {
@@ -20,7 +24,8 @@ internal static class PostingWarnings
         IDatasetDbContext db, Voucher voucher, IReadOnlyList<Voucher> payments, CancellationToken cancellationToken)
     {
         var warnings = new List<VoucherIssue>();
-        if (voucher.Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice)
+        var isInvoice = voucher.Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice;
+        if (isInvoice || voucher.Type is VoucherType.PurchaseAdjustment or VoucherType.SalesAdjustment)
         {
             var policies = await db.AccountingPolicies.AsNoTracking()
                 .Where(p => p.Kind == PolicyKind.VatMethod || p.Kind == PolicyKind.InventorySystem)
@@ -28,7 +33,12 @@ internal static class PostingWarnings
 
             // Under the direct method an invoice has no separate tax.
             var direct = PolicyRules.ValueOn(policies, PolicyKind.VatMethod, voucher.PostingDate) == nameof(VatMethod.DirectOnRevenue);
-            if (!direct && !await db.Vouchers.AnyAsync(v => v.Id == voucher.Id && v.VatLines.Any(), cancellationToken))
+            if (direct && await db.Vouchers.AnyAsync(v => v.Id == voucher.Id && v.VatLines.Any(l => l.VatAmount > 0m), cancellationToken))
+            {
+                warnings.Add(new VoucherIssue("invoice.direct_vat", VoucherTexts.DirectVatWarning));
+            }
+
+            if (isInvoice && !direct && !await db.Vouchers.AnyAsync(v => v.Id == voucher.Id && v.VatLines.Any(), cancellationToken))
             {
                 warnings.Add(new VoucherIssue("invoice.no_vat_lines", VoucherTexts.NoVatLinesWarning));
             }
@@ -41,6 +51,11 @@ internal static class PostingWarnings
             {
                 warnings.Add(new VoucherIssue("invoice.no_cost", VoucherTexts.NoCostWarning));
             }
+        }
+
+        if (voucher.Type == VoucherType.SalesInvoice && voucher.PartnerId is { } customer)
+        {
+            await CheckDebtAsync(db, voucher, payments, customer, warnings, cancellationToken);
         }
 
         if (voucher.Type == VoucherType.PurchaseAdjustment)
@@ -70,6 +85,56 @@ internal static class PostingWarnings
 
         await CheckCashAsync(db, [voucher, .. payments], warnings, cancellationToken);
         return warnings;
+    }
+
+    /// <summary>Only an invoice that adds debt is checked: what is paid on entry does not count.</summary>
+    private static async Task CheckDebtAsync(
+        IDatasetDbContext db, Voucher voucher, IReadOnlyList<Voucher> payments, Guid customer, List<VoucherIssue> warnings, CancellationToken cancellationToken)
+    {
+        var lines = voucher.Lines.Concat(payments.SelectMany(p => p.Lines)).Where(l => l.PartnerId == customer).ToList();
+        var ids = lines.SelectMany(l => new[] { l.DebitAccountId, l.CreditAccountId }).Distinct().ToList();
+        var receivable = (await db.Accounts.AsNoTracking()
+                .Where(a => ids.Contains(a.Id) && a.Number.StartsWith("131"))
+                .Select(a => a.Id)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+        var added = voucher.Lines.Where(l => l.PartnerId == customer && receivable.Contains(l.DebitAccountId)).Sum(l => l.Amount)
+            - payments.SelectMany(p => p.Lines).Where(l => l.PartnerId == customer && receivable.Contains(l.CreditAccountId)).Sum(l => l.Amount);
+        if (added <= 0m)
+        {
+            return;
+        }
+
+        var limit = await (
+            from r in db.PartnerRoles.AsNoTracking()
+            join g in db.PartnerGroups.AsNoTracking() on r.GroupId equals g.Id into groups
+            from g in groups.DefaultIfEmpty()
+            where r.PartnerId == customer && r.Role == PartnerRoleType.Customer
+            select r.CreditLimit ?? (g == null ? null : g.DefaultCreditLimit))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (limit is { } most)
+        {
+            // All posted entries, whatever their date.
+            var balance = await (
+                from e in db.LedgerEntries.AsNoTracking()
+                join a in db.Accounts.AsNoTracking() on e.AccountId equals a.Id
+                where e.PartnerId == customer && a.Number.StartsWith("131")
+                select e.Side == LedgerSide.Debit ? e.Amount : -e.Amount)
+                .SumAsync(cancellationToken);
+            var exposure = balance + added;
+            if (exposure > most)
+            {
+                warnings.Add(new VoucherIssue("debt.over_limit", string.Format(Vietnamese, VoucherTexts.OverCreditLimitWarning, exposure, most, exposure - most)));
+            }
+        }
+
+        var overdue = (await DebtData.OpenItemsAsync(db, DebtSide.Receivable, voucher.PostingDate, customer, cancellationToken))
+            .Where(i => i.IsOverdue)
+            .Sum(i => i.Open);
+        if (overdue > 0m)
+        {
+            warnings.Add(new VoucherIssue("debt.overdue", string.Format(Vietnamese, VoucherTexts.OverdueDebtWarning, overdue, voucher.PostingDate)));
+        }
     }
 
     /// <summary>Compares balances at the end of each day, from the posting date on, so a back-dated payment is caught too.</summary>

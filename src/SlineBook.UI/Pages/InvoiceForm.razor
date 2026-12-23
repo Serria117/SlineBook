@@ -188,9 +188,14 @@
                             <SbDateInput Value="_invoiceDate" ValueChanged="d => { _invoiceDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
                         </SbFormField>
                     </div>
-                    <div class="sb-col-12">
+                    <div class="sb-col-8">
                         <SbFormField Label="@VoucherPageTexts.Description">
                             <input @bind="_description" @bind:event="oninput" @bind:after="MarkDirty" maxlength="500" disabled="@(!CanEdit)" />
+                        </SbFormField>
+                    </div>
+                    <div class="sb-col-4">
+                        <SbFormField Label="@InvoiceTexts.DueDate" Hint="@DueDateHint">
+                            <SbDateInput Value="_dueDate" ValueChanged="d => { _dueDate = d; MarkDirty(); }" Disabled="@(!CanEdit)" />
                         </SbFormField>
                     </div>
                 }
@@ -558,6 +563,9 @@
     // Every error set here is also shown as a toast, so it is seen wherever the form is scrolled to.
     private string? _formError { get => field; set => field = Toasts.Report(value); }
     private DateOnly? _voucherDate, _postingDate, _invoiceDate, _filingStart;
+
+    /// <summary>Empty follows the payment term of the partner.</summary>
+    private DateOnly? _dueDate;
     private PaymentMethod _method = PaymentMethod.None;
     private IReadOnlyList<VoucherListItemDto> _originals = [];
     private string _originalId = string.Empty;
@@ -1045,13 +1053,41 @@
         _partnerDialogOpen = true;
     }
 
-    private void OnPartnerCreated(OpeningPartnerOption created)
+    private async Task OnPartnerCreated(OpeningPartnerOption created)
     {
-        _options = _options with { Partners = _options.Partners.Append(created).OrderBy(p => p.Code, StringComparer.Ordinal).ToList() };
+        // Reloaded so that the new partner comes with its payment term.
+        var reloaded = await GetOptions.HandleAsync(new GetOpeningOptionsQuery());
+        _options = _options with
+        {
+            Partners = reloaded.IsSuccess && reloaded.Value.Partners.Any(p => p.Id == created.Id)
+                ? reloaded.Value.Partners
+                : _options.Partners.Append(created).OrderBy(p => p.Code, StringComparer.Ordinal).ToList(),
+        };
         _partnerOptions = SbComboOptions.FromPartners(_options.Partners);
         _partnerDialogApply?.Invoke(PartnerLabel(created));
         _partnerDialogApply = null;
         OnPartnerChanged();
+    }
+
+    /// <summary>What an empty due date means for the chosen partner; nothing once a date is typed.</summary>
+    private string? DueDateHint
+    {
+        get
+        {
+            if (_dueDate is not null || FindPartner(_partnerText) is not { } partner)
+            {
+                return null;
+            }
+
+            if ((IsPurchase ? partner.SupplierTermDays : partner.CustomerTermDays) is not { } days)
+            {
+                return InvoiceTexts.DueDateNoTerm;
+            }
+
+            return (_invoiceDate ?? _postingDate) is { } date
+                ? string.Format(InvoiceTexts.DueDateByTerm, SbFormat.Date(date.AddDays(days)))
+                : null;
+        }
     }
 
     /// <summary>Tax code of the chosen customer or supplier (of the original invoice's partner on an adjustment).</summary>
@@ -1175,6 +1211,7 @@
         _voucherDate = v.VoucherDate;
         _postingDate = v.PostingDate;
         _invoiceDate = v.InvoiceDate;
+        _dueDate = v.DueDate;
         _posted = v.Status == VoucherStatus.Posted;
         _history = v.History;
         _method = v.PaymentMethod;
@@ -1557,7 +1594,8 @@
                     inputs.Select(l => new InvoiceLineInput(l.AccountId!.Value, l.Amount, l.Description, ItemId: l.ItemId, ItemName: l.ItemName, Quantity: l.Quantity, UnitPrice: l.UnitPrice, UnitName: l.UnitName, WarehouseId: l.WarehouseId, DiscountRate: l.DiscountRate, DiscountAmount: l.DiscountAmount, VatKey: l.VatKey)).ToList(),
                     vatLines, _method, bankId, paid, _isFixedAsset, _rowVersion, _purchaseKind,
                     // An invoice whose tax rows were all removed again is not on this voucher any more.
-                    _picked.Where(p => !p.HasVat || vatLines.Any(v => v.InvoiceNo == p.InvoiceNo)).Select(p => p.Id).ToList()));
+                    _picked.Where(p => !p.HasVat || vatLines.Any(v => v.InvoiceNo == p.InvoiceNo)).Select(p => p.Id).ToList(),
+                    _dueDate));
             if (result.IsFailure)
             {
                 _formError = result.Error!.Message;

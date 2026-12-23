@@ -15,7 +15,8 @@ public sealed record VoucherHeader(
     string CurrencyCode = Voucher.BaseCurrency,
     decimal ExchangeRate = 1m,
     string? PartnerSearchText = null,
-    TradeKind? TradeKind = null);
+    TradeKind? TradeKind = null,
+    DateOnly? DueDate = null);
 
 /// <summary>
 /// A voucher ("chứng từ"): header plus posting lines. A draft is freely editable and has no ledger rows; posting it
@@ -48,6 +49,11 @@ public sealed class Voucher : AuditableEntity
 
     /// <summary>Ngày hóa đơn: decides the VAT filing period.</summary>
     public DateOnly? InvoiceDate { get; private set; }
+
+    /// <summary>
+    /// Hạn thanh toán of a purchase or sales invoice. Null follows the payment term of the partner, else of its group.
+    /// </summary>
+    public DateOnly? DueDate { get; private set; }
 
     public Guid? PartnerId { get; private set; }
 
@@ -299,9 +305,16 @@ public sealed class Voucher : AuditableEntity
 
         CheckPayment(header.PaymentAmount, TotalAmount, _lines.Count);
 
+        var dueDate = Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice ? header.DueDate : null;
+        if (dueDate < (header.InvoiceDate ?? header.PostingDate))
+        {
+            throw new DomainException("voucher.due_date_invalid", "Hạn thanh toán không được trước ngày hóa đơn (hoặc ngày hạch toán khi chưa có ngày hóa đơn).");
+        }
+
         VoucherDate = header.VoucherDate;
         PostingDate = header.PostingDate;
         InvoiceDate = header.InvoiceDate;
+        DueDate = dueDate;
         TradeKind = Type is VoucherType.PurchaseInvoice or VoucherType.SalesInvoice ? header.TradeKind ?? Vouchers.TradeKind.Goods : null;
         PartnerId = header.PartnerId;
         Description = string.IsNullOrEmpty(description) ? null : description;

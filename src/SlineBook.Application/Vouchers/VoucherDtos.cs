@@ -81,7 +81,8 @@ public sealed record VoucherDto(
     IReadOnlyList<VoucherHistoryDto> History,
     IReadOnlyList<VatLineDto>? VatLines = null,
     AdjustmentKind? AdjustmentKind = null,
-    TradeKind? TradeKind = null);
+    TradeKind? TradeKind = null,
+    DateOnly? DueDate = null);
 
 public sealed record VoucherListItemDto(
     Guid Id,

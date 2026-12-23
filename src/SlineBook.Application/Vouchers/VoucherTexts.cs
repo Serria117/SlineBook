@@ -43,6 +43,9 @@ public static class VoucherTexts
     public const string Settled = "Chứng từ đã được gạch nợ, bỏ gạch nợ trước khi bỏ ghi sổ.";
     public const string NoVatLinesWarning = "Chứng từ chưa có dòng thuế GTGT nên sẽ không lên bảng kê thuế. Hàng không chịu thuế thì thêm dòng thuế loại KCT hoặc KKKNT.";
     public const string NoCostWarning = "Có dòng bán hàng hóa không qua kho: tồn kho không giảm và giá vốn không được ghi tự động.";
+    public const string OverCreditLimitWarning = "Công nợ của khách hàng sau hóa đơn này là {0:N0}, vượt hạn mức {1:N0} số tiền {2:N0}.";
+    public const string OverdueDebtWarning = "Khách hàng đang có nợ quá hạn {0:N0} tính đến ngày {1:dd/MM/yyyy}.";
+    public const string DirectVatWarning = "Dữ liệu này kê khai thuế GTGT theo phương pháp trực tiếp, phần mềm chưa hỗ trợ phương pháp này trên hóa đơn: chứng từ vẫn tách tiền thuế vào tài khoản thuế GTGT (133 / 3331).";
     public const string CashNegativeWarning = "Quỹ tiền mặt {0} sẽ âm {1:N0} vào ngày {2:dd/MM/yyyy}.";
     public const string ReturnOutsideStockWarning = "Có dòng trả lại hàng mua không qua kho: số dư tài khoản hàng giảm nhưng tồn kho không giảm. Hãy chọn hàng trả từ hóa đơn gốc.";
     public const string SalesReturnOutsideStockWarning = "Có dòng hàng bán bị trả lại không lấy từ hóa đơn gốc: hàng không được nhập lại kho và giá vốn không được giảm. Hãy chọn hàng trả từ hóa đơn gốc.";

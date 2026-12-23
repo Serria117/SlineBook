@@ -196,7 +196,7 @@ Gạch nợ chọn tay trên lưới, có nút gợi ý FIFO (hóa đơn cũ nh�
 
 ## ADR-040 · Cảnh báo hạn mức, kết chuyển thuế cuối kỳ, hoãn (2026-12-06, D11, D12 và yêu cầu bổ sung)
 
-Vượt hạn mức nợ hoặc quá hạn nợ của khách hàng: cảnh báo và yêu cầu xác nhận khi ghi sổ, không chặn cứng. Kết chuyển thuế cuối kỳ: `Nợ 33311 / Có 1331, 1332`. Hoãn: ngoại tệ, nhập khẩu, dự phòng và xóa nợ khó đòi.
+Vượt hạn mức nợ hoặc quá hạn nợ của khách hàng: cảnh báo và yêu cầu xác nhận khi ghi sổ, không chặn cứng (cách tính: ADR-073). Kết chuyển thuế cuối kỳ: `Nợ 33311 / Có 1331, 1332`. Hoãn: ngoại tệ, nhập khẩu, dự phòng và xóa nợ khó đòi.
 
 ## ADR-041 · Ghi sổ vào TK lá; tài khoản ngân hàng gắn 1-1 với TK kế toán (2026-12-06, đã duyệt)
 
@@ -228,7 +228,7 @@ Chứng từ (thêm mới và mở chứng từ có sẵn) mở trong `SbDialog`
 - **Chiết khấu thanh toán (M10, B8):** nút trên lưới gạch nợ, ghi sổ ngay một chứng từ nghiệp vụ khác `Nợ 331 / Có 515` hoặc `Nợ 635 / Có 131` và gạch vào khoản nợ đã chọn (loại `PaymentDiscount`). Muốn hủy: bỏ gạch, rồi bỏ ghi sổ và xóa chứng từ.
 - **Chưa làm:** trả lại hàng kèm nhập/xuất kho và giá vốn (đợt 9).
 ## ADR-047 · Hoãn thuế GTGT trực tiếp; kết chuyển thuế GTGT cuối kỳ (2026-12-07, bước 8.5)
-- **Hoãn 8.4 (chủ dự án, 2026-12-07):** nghiệp vụ thuế GTGT trực tiếp (nhóm tỷ lệ trên dòng bán, chứng từ cuối kỳ) làm sau. Hệ quả: hóa đơn mua và bán hiện luôn hạch toán theo phương pháp khấu trừ, kể cả bộ dữ liệu khai báo trực tiếp (M11, B6 chưa có); chưa nên dùng hóa đơn cho đơn vị trực tiếp.
+- **Hoãn 8.4 (chủ dự án, 2026-12-07):** nghiệp vụ thuế GTGT trực tiếp (nhóm tỷ lệ trên dòng bán, chứng từ cuối kỳ) làm sau. Hệ quả: hóa đơn mua và bán hiện luôn hạch toán theo phương pháp khấu trừ, kể cả bộ dữ liệu khai báo trực tiếp (M11, B6 chưa có); chưa nên dùng hóa đơn cho đơn vị trực tiếp (từ ADR-073 khi ghi sổ có cảnh báo).
 - **Kết chuyển:** màn hình "Kết chuyển thuế GTGT" (workspace Tổng hợp). Kỳ là tháng hoặc quý theo chính sách; số kết chuyển = số nhỏ hơn giữa dư Nợ 133x và dư Có 3331 tại ngày cuối kỳ (gồm số còn khấu trừ từ kỳ trước), trừ 1331 trước rồi 1332. Chứng từ `VatClosing` ghi sổ ngay, ngày cuối kỳ.
 - Mỗi kỳ một chứng từ; đã kết chuyển kỳ sau thì không kết chuyển lại kỳ trước. Đơn vị trực tiếp bị từ chối. Hóa đơn ghi bổ sung vào kỳ đã kết chuyển không tự cập nhật: hủy chứng từ rồi kết chuyển lại.
 - Số kết chuyển tính theo số dư tài khoản, không theo `filing_period_start` của dòng thuế; thuế đầu vào kê khai bổ sung ở kỳ sau vẫn nằm trong số dư của kỳ hạch toán.
@@ -438,3 +438,11 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
 - **Cảnh báo:** dòng giảm giá hoặc chứng từ điều chỉnh không qua kho mà ghi vào đúng TK đã nhập kho thì nhắc khi ghi sổ. Màn hình lập chứng từ từ hóa đơn điện tử thay thế, điều chỉnh nhắc kiểm tra kho.
 - **Cơ sở dữ liệu:** `stock_movement.allowance_quantity`, migration `AddPurchaseAllowanceStock`.
 - **Giới hạn:** không theo dõi theo lô nên hàng cùng mã nhập thêm cũng được tính là còn tồn. Số lượng được giảm không tính lại khi sau đó ghi, bỏ phiếu trả hàng lùi ngày. Trả hàng sau khi giảm giá vẫn ghi theo giá hóa đơn gốc. Giảm giá hàng bán không đổi kho.
+
+## ADR-073 · Hạn thanh toán trên hóa đơn; cảnh báo công nợ và thuế trực tiếp (2026-12-23)
+
+- **Hạn thanh toán:** hóa đơn mua và bán có ô "Hạn thanh toán" (`voucher.due_date`, migration `AddVoucherDueDate`), không trước ngày hóa đơn (chưa có thì ngày hạch toán). Để trống thì theo hạn nợ của đối tượng, rồi của nhóm, như trước; không lưu ngày tính sẵn nên đổi hạn nợ vẫn có tác dụng. Loại chứng từ khác không lưu. Hóa đơn lập từ hóa đơn điện tử để trống; riêng hóa đơn thay thế giữ hạn đã nhập trên hóa đơn gốc nếu còn hợp lệ.
+- **Quá hạn:** ngày xem sau hạn thanh toán của hóa đơn; không có thì tuổi nợ lớn hơn số ngày được nợ; không có cả hai thì không quá hạn. Báo cáo tuổi nợ và cảnh báo dùng chung một cách tính; các cột tuổi nợ vẫn theo ngày hóa đơn.
+- **Cảnh báo khi ghi sổ hóa đơn bán** (chỉ khi làm tăng nợ: ghi Nợ 131 trừ số thu ngay): vượt hạn mức khi dư 131 của khách (mọi chứng từ đã ghi sổ, không xét ngày) cộng nợ mới lớn hơn hạn mức của khách, không có thì của nhóm; để trống là không kiểm, 0 là hạn mức thật. Đang nợ quá hạn tính đến ngày hạch toán của hóa đơn.
+- **Thuế trực tiếp:** bộ dữ liệu kê khai trực tiếp mà hóa đơn mua, bán hoặc chứng từ điều chỉnh có tiền thuế thì cảnh báo, vì phần mềm chưa hỗ trợ phương pháp này trên hóa đơn (ADR-047). Không có dòng thuế thì không nhắc.
+- **Giới hạn:** chỉ tính chứng từ đã ghi sổ; khoản đã thu nhưng chưa đối trừ vẫn để hóa đơn bị tính quá hạn; hạn mức so với dư sổ hiện tại kể cả chứng từ ghi ngày sau. Ghi sổ lại khi đóng form sau "Sửa" không hỏi lại cảnh báo.

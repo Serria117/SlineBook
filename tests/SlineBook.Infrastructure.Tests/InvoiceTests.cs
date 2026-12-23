@@ -329,6 +329,90 @@ public sealed class InvoiceTests
     }
 
     [Fact]
+    public async Task Due_dates_credit_limits_and_the_direct_vat_method_are_warned_about_on_posting()
+    {
+        await using var ctx = await CreateAsync();
+        SaveInvoiceCommand Sale(DateOnly date, decimal goods, DateOnly? due = null, decimal paid = 0m) => new(
+            null, VoucherType.SalesInvoice, null, date, date, date, ctx.Customer, "Bán", [new InvoiceLineInput(ctx.Revenue, goods)],
+            [Vat(VatDirection.Output, goods, 10m)], paid > 0m ? PaymentMethod.Cash : PaymentMethod.None, null, paid, DueDate: due);
+        async Task<Guid> SavedAsync(SaveInvoiceCommand command)
+        {
+            var saved = await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(command);
+            saved.IsSuccess.ShouldBeTrue(saved.Error?.Message);
+            return saved.Value.Id;
+        }
+
+        async Task<PostVoucherOutcome> TryPostAsync(Guid id)
+        {
+            var outcome = await ctx.RunAsync<PostVoucherCommand, Result<PostVoucherOutcome>>(new PostVoucherCommand(id));
+            outcome.IsSuccess.ShouldBeTrue(outcome.Error?.Message);
+            return outcome.Value;
+        }
+
+        async Task<decimal> OverdueAsync(int days) => (await ctx.RunAsync<GetDebtAgingQuery, Result<IReadOnlyList<DebtAgingRow>>>(
+            new GetDebtAgingQuery(DebtSide.Receivable, Day.AddDays(days)))).Value.Single().Overdue;
+        Task<long> CustomerRoleAsync(string set) => ctx.CountAsync(
+            $"with u as (update partner_role set {set} where partner_id = '{ctx.Customer}' and role = 'Customer' returning 1) select count(*) from u");
+
+        (await ctx.RunAsync<SaveInvoiceCommand, Result<SavedVoucher>>(Sale(Day, 1_000_000m, Day.AddDays(-1))))
+            .Error!.Code.ShouldBe("voucher.due_date_invalid");
+
+        // Without a term, only an invoice with its own due date gets overdue.
+        var first = await SavedAsync(Sale(Day, 1_000_000m, Day.AddDays(10))); // 1.100.000
+        (await TryPostAsync(first)).Posted.ShouldBeTrue();
+        (await ctx.RunAsync<GetVoucherQuery, Result<VoucherDto>>(new GetVoucherQuery(first))).Value.DueDate.ShouldBe(Day.AddDays(10));
+        (await TryPostAsync(await SavedAsync(Sale(Day, 2_000_000m)))).Posted.ShouldBeTrue(); // 2.200.000, follows the term
+        (await TryPostAsync(await SavedAsync(Sale(Day, 100_000m, Day.AddDays(60))))).Posted.ShouldBeTrue(); // 110.000
+        (await OverdueAsync(10)).ShouldBe(0m);
+        (await OverdueAsync(11)).ShouldBe(1_100_000m);
+        (await OverdueAsync(31)).ShouldBe(1_100_000m);
+
+        (await CustomerRoleAsync("payment_term_days = 30")).ShouldBe(1);
+        (await OverdueAsync(30)).ShouldBe(1_100_000m);
+        (await OverdueAsync(31)).ShouldBe(3_300_000m); // the one due on day 60 is not overdue yet
+
+        var late = await TryPostAsync(await SavedAsync(Sale(Day.AddDays(11), 1_000_000m)));
+        late.Posted.ShouldBeFalse();
+        late.Warnings.Single().Code.ShouldBe("debt.overdue");
+        late.Warnings.Single().Message.ShouldContain("1.100.000");
+
+        // Limit of the customer: 3.410.000 owed plus 1.100.000 is exactly at it.
+        (await CustomerRoleAsync("credit_limit = 4510000")).ShouldBe(1);
+        (await TryPostAsync(await SavedAsync(Sale(Day, 1_000_000m)))).Posted.ShouldBeTrue();
+        var over = await TryPostAsync(await SavedAsync(Sale(Day, 1_000_000m)));
+        over.Posted.ShouldBeFalse();
+        over.Warnings.Single().Code.ShouldBe("debt.over_limit");
+        over.Warnings.Single().Message.ShouldContain("5.610.000");
+        over.Warnings.Single().Message.ShouldContain("1.100.000");
+
+        // What is paid on entry is not new debt.
+        (await TryPostAsync(await SavedAsync(Sale(Day, 1_000_000m, paid: 1_100_000m)))).Posted.ShouldBeTrue();
+        (await TryPostAsync(await SavedAsync(Sale(Day, 1_000_000m, paid: 100_000m)))).Warnings.Single().Code.ShouldBe("debt.over_limit");
+
+        // Without a limit of its own the customer has the one of the group.
+        var group = await ctx.RunAsync<SavePartnerGroupCommand, Result<PartnerGroupDto>>(
+            new SavePartnerGroupCommand(null, PartnerRoleType.Customer, "KH5", "Khách hạn mức 5 triệu", null, new GroupDefaults(CreditLimit: 5_000_000m)));
+        group.IsSuccess.ShouldBeTrue(group.Error?.Message);
+        (await CustomerRoleAsync("credit_limit = null, group_id = (select id from partner_group where code = 'KH5')")).ShouldBe(1);
+        var draft = await SavedAsync(Sale(Day, 1_000_000m));
+        var byGroup = await TryPostAsync(draft);
+        byGroup.Warnings.Single().Code.ShouldBe("debt.over_limit");
+        byGroup.Warnings.Single().Message.ShouldContain("610.000");
+        (await ctx.RunAsync<PreviewVoucherQuery, Result<VoucherPreview>>(new PreviewVoucherQuery(draft))).Value
+            .Warnings.ShouldContain(w => w.Code == "debt.over_limit");
+
+        // A dataset on the direct method: tax split off is warned about, an invoice without VAT lines is not.
+        var purchase = await PostedAsync(ctx, Purchase(ctx));
+        (await ctx.CountAsync("with u as (update accounting_policy set value = 'DirectOnRevenue' where kind = 'VatMethod' returning 1) select count(*) from u"))
+            .ShouldBeGreaterThan(0);
+        (await TryPostAsync(await SavedAsync(Purchase(ctx)))).Warnings.Single().Code.ShouldBe("invoice.direct_vat");
+        (await TryPostAsync(await SavedAsync(Purchase(ctx) with { VatLines = [] }))).Posted.ShouldBeTrue();
+        var back = await ctx.RunAsync<SaveAdjustmentCommand, Result<SavedVoucher>>(Return(VoucherType.PurchaseAdjustment, purchase, VatDirection.Input, 200_000m));
+        back.IsSuccess.ShouldBeTrue(back.Error?.Message);
+        (await TryPostAsync(back.Value.Id)).Warnings.Single().Code.ShouldBe("invoice.direct_vat");
+    }
+
+    [Fact]
     public async Task A_purchase_return_and_a_payment_discount_both_reduce_the_supplier_debt()
     {
         await using var ctx = await CreateAsync();

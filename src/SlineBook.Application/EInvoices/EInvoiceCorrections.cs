@@ -400,7 +400,9 @@ public sealed class CreateEInvoiceCorrectionHandler(
                                 .ToList(),
                             VatOf(correction.Increase),
                             IsFixedAsset: isFixedAsset,
-                            TradeKind: original.TradeKind ?? TradeKind.Goods),
+                            TradeKind: original.TradeKind ?? TradeKind.Goods,
+                            // A replacement keeps the due date typed on the invoice it replaces, unless it is now too early.
+                            DueDate: correction.IsReplacement && original.DueDate >= invoice.InvoiceDate ? original.DueDate : null),
                         cancellationToken);
                     if (saved.IsFailure)
                     {

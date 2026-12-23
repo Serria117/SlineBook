@@ -57,7 +57,8 @@ public sealed record SaveInvoiceCommand(
     bool IsFixedAsset = false,
     uint RowVersion = 0,
     TradeKind? TradeKind = null,
-    IReadOnlyList<Guid>? EInvoiceIds = null);
+    IReadOnlyList<Guid>? EInvoiceIds = null,
+    DateOnly? DueDate = null);
 
 public sealed class SaveInvoiceHandler(
     IDatasetDbContextFactory dbFactory,
@@ -185,7 +186,8 @@ public sealed class SaveInvoiceHandler(
                 command.PaymentMethod,
                 command.PaymentMethod == PaymentMethod.Bank ? command.BankAccountId : null,
                 command.PaymentMethod == PaymentMethod.None ? 0m : command.PaymentAmount,
-                TradeKind: purchaseKind);
+                TradeKind: purchaseKind,
+                DueDate: command.DueDate);
 
             var save = new SaveVoucherCommand(command.Id, command.Type, command.Number, header, built.Value, command.RowVersion, vatLines);
             var staged = await SaveVoucherHandler.StageAsync(db, save, session.User?.UserName, clock.Now, cancellationToken);

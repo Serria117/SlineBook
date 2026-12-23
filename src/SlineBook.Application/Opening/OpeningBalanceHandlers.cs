@@ -3,6 +3,8 @@ using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
 using SlineBook.Application.Datasets;
 using SlineBook.Application.Persistence;
+using SlineBook.Application.Reports;
+using SlineBook.Domain.Partners;
 using SlineBook.Application.Security;
 using SlineBook.Application.Vouchers;
 using SlineBook.Domain.Accounts;
@@ -280,7 +282,10 @@ public sealed record OpeningAccountOption(
     bool IsPostable = true,
     bool IsSelectable = true);
 
-public sealed record OpeningPartnerOption(Guid Id, string Code, string Name, string? TaxCode = null);
+/// <param name="CustomerTermDays">Payment term as a customer: its own, else of its group. Null when neither has one.</param>
+/// <param name="SupplierTermDays">The same as a supplier.</param>
+public sealed record OpeningPartnerOption(
+    Guid Id, string Code, string Name, string? TaxCode = null, int? CustomerTermDays = null, int? SupplierTermDays = null);
 
 public sealed record OpeningOptions(
     IReadOnlyList<OpeningAccountOption> Accounts,
@@ -323,6 +328,13 @@ public sealed class GetOpeningOptionsHandler(IDatasetDbContextFactory dbFactory,
         var options = allAccounts.Where(a => a.IsSelectable).ToList();
         var partners = await db.Partners.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Code)
             .Select(p => new OpeningPartnerOption(p.Id, p.Code, p.Name, p.TaxCode)).ToListAsync(cancellationToken);
+        var customerTerms = await DebtData.TermsAsync(db, PartnerRoleType.Customer, null, cancellationToken);
+        var supplierTerms = await DebtData.TermsAsync(db, PartnerRoleType.Supplier, null, cancellationToken);
+        partners = partners.Select(p => p with
+        {
+            CustomerTermDays = customerTerms.TryGetValue(p.Id, out var asCustomer) ? asCustomer : null,
+            SupplierTermDays = supplierTerms.TryGetValue(p.Id, out var asSupplier) ? asSupplier : null,
+        }).ToList();
         return Result.Success(new OpeningOptions(options, partners, allAccounts));
     }
 }

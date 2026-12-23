@@ -6,6 +6,9 @@ public static class InvoiceTexts
     public const string Supplier = "Nhà cung cấp";
     public const string Customer = "Khách hàng";
     public const string InvoiceDate = "Ngày hóa đơn";
+    public const string DueDate = "Hạn thanh toán";
+    public const string DueDateByTerm = "Để trống: theo hạn nợ, đến {0}";
+    public const string DueDateNoTerm = "Để trống: không tính quá hạn";
     public const string OriginalInvoice = "Hóa đơn gốc";
     public const string Reason = "Lý do giảm trừ";
     public const string PurchaseKindAll = "Tất cả loại";
