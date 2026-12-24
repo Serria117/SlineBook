@@ -22,7 +22,7 @@
     <div class="sb-page-header">
         <div>
             <h1>@EInvoicePageTexts.PageTitle(Direction)</h1>
-            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.CountText(Direction)</div>
+            <div class="sb-subtitle">@SbFormat.Count(_rows.Count) @EInvoicePageTexts.CountText(Direction) · @string.Format(EInvoicePageTexts.PendingCountSubtitle, SbFormat.Count(Pending.Count))</div>
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.FetchPortal" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="() => _portalOpen = true" />
@@ -46,11 +46,12 @@
         <span class="sb-muted">@EInvoicePageTexts.To</span>
         <SbDateInput Class="sb-date-filter" Value="_to" ValueChanged="async d => { _to = d; await LoadAsync(); }" />
         <label class="sb-check"><input type="checkbox" checked="@_includeIgnored" @onchange="OnShowIgnoredAsync" /> @EInvoicePageTexts.ShowIgnored</label>
-        <select class="sb-chip-select" value="@_posted" @onchange="OnPostedChanged">
-            <option value="@EInvoicePostedFilter.All">@EInvoicePageTexts.StatusFilterAll</option>
-            <option value="@EInvoicePostedFilter.Posted">@EInvoicePageTexts.StatusFilterPosted</option>
-            <option value="@EInvoicePostedFilter.NotPosted">@EInvoicePageTexts.StatusFilterNotPosted</option>
-        </select>
+        <div class="sb-filter-chips" role="group">
+            <button type="button" class="sb-filter-chip @(_posted == EInvoicePostedFilter.All ? "active" : null)" @onclick="() => SetPostedFilter(EInvoicePostedFilter.All)">@EInvoicePageTexts.StatusFilterAll</button>
+            <button type="button" class="sb-filter-chip @(_posted == EInvoicePostedFilter.Pending ? "active" : null)" @onclick="() => SetPostedFilter(EInvoicePostedFilter.Pending)">@EInvoicePageTexts.StatusFilterPending</button>
+            <button type="button" class="sb-filter-chip @(_posted == EInvoicePostedFilter.Posted ? "active" : null)" @onclick="() => SetPostedFilter(EInvoicePostedFilter.Posted)">@EInvoicePageTexts.StatusFilterPosted</button>
+            <button type="button" class="sb-filter-chip @(_posted == EInvoicePostedFilter.Warning ? "active" : null)" @onclick="() => SetPostedFilter(EInvoicePostedFilter.Warning)">@EInvoicePageTexts.StatusFilterWarning</button>
+        </div>
     </div>
 
     @if (_error is not null)
@@ -68,7 +69,17 @@
     else
     {
         <SbDataGrid @ref="_grid" TItem="EInvoiceListItem" Items="PageRows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync"
-                    MultiSelect="true" CheckedKeysChanged="OnChecked" ShowRowCount="false">
+                    MultiSelect="true" CheckedKeysChanged="OnChecked" ShowRowCount="false" TableMinWidth="1410px">
+            <TableFooter>
+                <tr>
+                    <td colspan="4" class="sb-muted">@string.Format(EInvoicePageTexts.PageSummaryTotal, SbFormat.Count(FilteredCount))</td>
+                    <td class="num">@SbFormat.Number(FilteredRows.Sum(x => x.TotalBeforeTax), 2)</td>
+                    <td class="num sb-muted">@SbFormat.Number(FilteredRows.Sum(x => x.TotalTax), 2)</td>
+                    <td class="num">@SbFormat.Number(FilteredRows.Sum(x => x.TotalAmount), 2)</td>
+                    <td colspan="2"></td>
+                    <td class="sb-grid-sticky-right"></td>
+                </tr>
+            </TableFooter>
             <FooterContent>
                 <div class="sb-pager">
                     <span>Trang @_page/@PageCount · @SbFormat.Count(FilteredCount) @EInvoicePageTexts.InvoiceCount</span>
@@ -85,41 +96,50 @@
                 </div>
             </FooterContent>
             <Columns>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="104px" />
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Invoice" Value="x => x.InvoiceNo" Width="104px">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Date" Value="x => SbFormat.Date(x.InvoiceDate)" Width="96px" />
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Invoice" Value="x => x.InvoiceNo" Width="145px">
                     <Template>
-                        <div class="sb-strong">
-                            @context.InvoiceNo
+                        <div class="sb-strong">@context.InvoiceNo</div>
+                        <div class="sb-einvoice-meta">
+                            <span class="sb-einvoice-series">@(context.TemplateCode + context.Series)</span>
                             @if (context.SourceKind == EInvoiceSourceKind.Xml)
                             {
-                                <span class="sb-badge sb-badge-success">XML</span>
+                                <span class="sb-badge sb-badge-success sb-badge-inline">XML</span>
                             }
                             else if (context.SourceKind == EInvoiceSourceKind.PortalJson)
                             {
-                                <span class="sb-badge sb-badge-tt200">JSON</span>
+                                <span class="sb-badge sb-badge-TT200 sb-badge-inline">JSON</span>
                             }
                             else
                             {
-                                <span class="sb-badge sb-badge-muted">Bảng kê</span>
+                                <span class="sb-badge sb-badge-muted sb-badge-inline">Bảng kê</span>
                             }
                         </div>
-                        <div class="sb-muted">@(context.TemplateCode + context.Series)</div>
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Party(Direction)" Value="x => x.PartyName">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Party(Direction)" Value="x => x.PartyName" Width="290px">
                     <Template>
                         <div class="sb-clamp-2" title="@context.PartyName">@context.PartyName</div>
-                        <div class="sb-muted">@context.PartyTaxCode</div>
+                        <div class="sb-muted">@(string.IsNullOrEmpty(context.PartyTaxCode) ? EInvoicePageTexts.NoTaxCode : $"{EInvoicePageTexts.TaxCode}: {context.PartyTaxCode}")</div>
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="120px" Align="ColumnAlign.Right">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.BeforeTax" Width="114px" Align="ColumnAlign.Right">
                     <Template>
-                        @SbFormat.Number(context.TotalAmount, 2) @(context.Currency == "VND" ? null : context.Currency)
+                        @SbFormat.Number(context.TotalBeforeTax, 2) @(context.Currency == "VND" ? null : context.Currency)
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Notes" Width="220px">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Tax" Width="102px" Align="ColumnAlign.Right">
                     <Template>
-                        <div class="sb-badges">
+                        <span class="sb-muted">@SbFormat.Number(context.TotalTax, 2)</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Total" Width="126px" Align="ColumnAlign.Right">
+                    <Template>
+                        <span class="sb-strong">@SbFormat.Number(context.TotalAmount, 2) @(context.Currency == "VND" ? null : context.Currency)</span>
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.VoucherColumn" Width="176px">
+                    <Template>
                         @if (context.Status == EInvoiceStatus.Ignored)
                         {
                             <span class="sb-badge sb-badge-muted">@EInvoicePageTexts.Ignored</span>
@@ -137,20 +157,33 @@
                         }
                         else if (context.EnteredOnVouchers is not null)
                         {
-                            <span class="sb-badge sb-badge-muted">@string.Format(EInvoicePageTexts.EnteredOn, context.EnteredOnVouchers)</span>
+                            <span class="sb-badge sb-badge-warning">@string.Format(EInvoicePageTexts.EnteredOn, context.EnteredOnVouchers)</span>
                         }
-                        else if (context.Issues == EInvoiceIssues.None)
+                        else
                         {
-                            <span class="sb-badge sb-badge-success">@EInvoicePageTexts.Ready</span>
+                            <span class="sb-badge sb-badge-info">@EInvoicePageTexts.PendingStatus</span>
                         }
-                        @foreach (var issue in EInvoicePageTexts.Issues(context.Issues, context.Relation))
-                        {
-                            <span class="sb-badge sb-badge-warning">@issue</span>
-                        }
-                        </div>
                     </Template>
                 </SbGridColumn>
-                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="190px" Align="ColumnAlign.Right">
+                <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Notes" Width="145px">
+                    <Template>
+                        @if (context.Issues == EInvoiceIssues.None)
+                        {
+                            <span class="sb-muted">@EInvoicePageTexts.Ready</span>
+                        }
+                        else
+                        {
+                            <div class="sb-badges">
+                                @foreach (var issue in EInvoicePageTexts.Issues(context.Issues, context.Relation))
+                                {
+                                    var isDanger = issue == "Hóa đơn đã hủy" || issue == "Đã bị thay thế";
+                                    <span class="sb-badge @(isDanger ? "sb-badge-danger" : "sb-badge-warning")">@issue</span>
+                                }
+                            </div>
+                        }
+                    </Template>
+                </SbGridColumn>
+                <SbGridColumn TItem="EInvoiceListItem" Title="@UiText.Actions" Width="180px" Align="ColumnAlign.Right" StickyRight="true">
                     <Template>
                         <div class="sb-row-actions" @onclick:stopPropagation="true">
                             <button type="button" class="sb-btn" @onclick="() => OpenAsync(context)">@UiText.View</button>
@@ -166,7 +199,7 @@
                                 }
                                 else if (EInvoicePosting.CanCorrect(context.Relation, context.Issues))
                                 {
-                                    <button type="button" class="sb-btn sb-btn-primary" disabled="@(!_canImport || _busy)" @onclick="() => _correctId = context.Id">@EInvoicePageTexts.Handle</button>
+                                    <button type="button" class="sb-btn sb-btn-warning" disabled="@(!_canImport || _busy)" @onclick="() => _correctId = context.Id">@EInvoicePageTexts.Handle</button>
                                 }
                             }
                         </div>
@@ -313,8 +346,9 @@
     private enum EInvoicePostedFilter
     {
         All = 0,
-        Posted = 1,
-        NotPosted = 2,
+        Pending = 1,
+        Posted = 2,
+        Warning = 3,
     }
 
     /// <summary>An invoice counts as accounted once any voucher carries it, whether linked here or entered by hand.</summary>
@@ -323,8 +357,9 @@
 
     private IReadOnlyList<EInvoiceListItem> FilteredRows => _posted switch
     {
+        EInvoicePostedFilter.Pending => _rows.Where(row => !HasVoucher(row) && row.Status != EInvoiceStatus.Ignored).ToList(),
         EInvoicePostedFilter.Posted => _rows.Where(HasVoucher).ToList(),
-        EInvoicePostedFilter.NotPosted => _rows.Where(row => !HasVoucher(row)).ToList(),
+        EInvoicePostedFilter.Warning => _rows.Where(row => row.Issues != EInvoiceIssues.None).ToList(),
         _ => _rows,
     };
 
@@ -448,11 +483,10 @@
         return LoadAsync();
     }
 
-    private Task OnPostedChanged(ChangeEventArgs e)
+    private void SetPostedFilter(EInvoicePostedFilter value)
     {
-        _posted = Enum.TryParse<EInvoicePostedFilter>(e.Value?.ToString(), out var value) ? value : EInvoicePostedFilter.All;
+        _posted = value;
         _page = 1;
-        return Task.CompletedTask;
     }
 
     private void OnPageSizeChanged(ChangeEventArgs e)

@@ -66,6 +66,14 @@ a { color: var(--sb-accent); }
 .sb-grid tbody tr { cursor: default; }
 .sb-grid tbody tr:hover td { background: #F5F8FC; }
 .sb-grid tbody tr.selected td { background: var(--sb-accent-soft); }
+.sb-grid th.sb-grid-sticky-right,
+.sb-grid td.sb-grid-sticky-right { position: sticky; right: 0; border-left: 1px solid var(--sb-border); box-shadow: -6px 0 10px -6px rgba(15, 23, 42, 0.12); }
+.sb-grid th.sb-grid-sticky-right { z-index: 3; background: var(--sb-surface-alt); }
+.sb-grid td.sb-grid-sticky-right { z-index: 2; background: var(--sb-surface); }
+.sb-grid tbody tr:hover td.sb-grid-sticky-right { background: #F5F8FC; }
+.sb-grid tbody tr.selected td.sb-grid-sticky-right { background: var(--sb-accent-soft); }
+.sb-grid tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--sb-surface-alt); border-top: 2px solid var(--sb-border); border-bottom: 0; font-weight: 600; height: 34px; }
+.sb-grid tfoot td.sb-grid-sticky-right { z-index: 4; background: var(--sb-surface-alt); }
 .sb-grid .sb-grid-check { width: 36px; text-align: center; }
 .sb-grid-footer { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-top: 1px solid var(--sb-border); background: var(--sb-surface-alt); color: var(--sb-text-muted); font-size: var(--sb-font-size-sm); }
 .sb-pager { display: flex; align-items: center; gap: 6px; }
@@ -89,6 +97,9 @@ a { color: var(--sb-accent); }
 .sb-badge-TT133 { background: var(--sb-badge-tt133-bg); color: var(--sb-badge-tt133-fg); border-color: #B5E6DD; }
 .sb-badge-success { background: #ECFDF3; color: var(--sb-success); border-color: #ABEFC6; }
 .sb-badge-muted { background: #F4F6F8; color: var(--sb-text-muted); border-color: var(--sb-border-strong); }
+.sb-badge-info { background: var(--sb-accent-soft); color: var(--sb-accent-hover); border-color: #BFD7FA; }
+.sb-badge-danger { background: #FEF3F2; color: var(--sb-danger); border-color: #FECDCA; }
+.sb-badge-inline { padding: 0 5px; font-size: 11px; line-height: 16px; white-space: nowrap; }
 .sb-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--sb-border-strong); border-radius: var(--sb-radius); background: var(--sb-surface); cursor: pointer; font-size: var(--sb-font-size-sm); transition: border-color var(--sb-transition), color var(--sb-transition), background var(--sb-transition); }
 .sb-chip:hover { border-color: var(--sb-accent); color: var(--sb-accent); }
 .sb-chip.active { background: var(--sb-accent-soft); border-color: var(--sb-accent); color: var(--sb-accent-hover); font-weight: 600; }
@@ -580,6 +591,14 @@ a { color: var(--sb-accent); }
 .sb-date.sb-date-filter { width: 150px; flex: none; }
 .sb-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .sb-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.sb-einvoice-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; white-space: nowrap; }
+.sb-einvoice-series { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--sb-text-muted); }
+.sb-filter-chips { display: inline-flex; align-items: center; background: var(--sb-surface); border: 1px solid var(--sb-border-strong); border-radius: var(--sb-radius); padding: 2px; gap: 2px; }
+.sb-filter-chip { border: 0; background: transparent; color: var(--sb-text-muted); font-size: var(--sb-font-size-sm); font-weight: 500; padding: 3px 9px; border-radius: calc(var(--sb-radius) - 2px); cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease; white-space: nowrap; }
+.sb-filter-chip:hover { color: var(--sb-text); }
+.sb-filter-chip.active { background: var(--sb-accent); color: #fff; font-weight: 600; }
+.sb-btn-warning { background: var(--sb-warning); border-color: var(--sb-warning); color: #fff; }
+.sb-btn-warning:hover:not(:disabled) { opacity: 0.92; }
 .sb-review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 12px; margin-bottom: 12px; background: var(--sb-surface-alt); border: 1px solid var(--sb-border); border-radius: var(--sb-radius); }
 .sb-review-head .sb-review-total { margin-left: auto; font-weight: 700; }
 .sb-review-head .sb-review-address { flex-basis: 100%; }

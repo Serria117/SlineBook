@@ -21,6 +21,9 @@
 
     [Parameter] public ColumnAlign Align { get; set; }
 
+    /// <summary>Pins the column to the right edge of the grid during horizontal scrolling.</summary>
+    [Parameter] public bool StickyRight { get; set; }
+
     protected override void OnInitialized() => Grid?.AddColumn(this);
 
     internal string? FormatValue(TItem item)

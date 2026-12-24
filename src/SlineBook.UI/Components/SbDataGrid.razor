@@ -8,7 +8,7 @@
 
 <div class="sb-grid" style="@(Height is null ? null : $"height:{Height}")">
     <div class="sb-grid-scroll">
-        <table>
+        <table style="@(TableMinWidth is null ? null : $"min-width:{TableMinWidth}")">
             <colgroup>
                 @if (MultiSelect)
                 {
@@ -27,7 +27,7 @@
                     }
                     @foreach (var column in _columns)
                     {
-                        <th class="@(column.SortKey is null ? null : "sortable")" style="text-align:@AlignCss(column.Align)" @onclick="() => SortByAsync(column)">
+                        <th class="@HeaderClass(column)" style="text-align:@AlignCss(column.Align)" @onclick="() => SortByAsync(column)">
                             @column.Title
                             @if (column.SortKey is not null && column.SortKey == _sortKey)
                             {
@@ -50,7 +50,7 @@
                             }
                             @foreach (var column in _columns)
                             {
-                                <td style="text-align:@AlignCss(column.Align)" class="@(column.Align == ColumnAlign.Right ? "num" : null)">
+                                <td style="text-align:@AlignCss(column.Align)" class="@CellClass(column)">
                                     @if (column.Template is not null)
                                     {
                                         @column.Template(context)
@@ -68,6 +68,12 @@
                     </Placeholder>
                 </Virtualize>
             </tbody>
+            @if (TableFooter is not null && _totalCount > 0)
+            {
+                <tfoot>
+                    @TableFooter
+                </tfoot>
+            }
         </table>
         @if (_totalCount == 0 && _loadedOnce)
         {
@@ -129,6 +135,10 @@
     [Parameter] public RenderFragment? EmptyContent { get; set; }
 
     [Parameter] public RenderFragment? FooterContent { get; set; }
+
+    [Parameter] public RenderFragment? TableFooter { get; set; }
+
+    [Parameter] public string? TableMinWidth { get; set; }
 
     /// <summary>Hides the built-in "N dòng" text, for a grid that pages and shows its own count.</summary>
     [Parameter] public bool ShowRowCount { get; set; } = true;
@@ -294,6 +304,32 @@
         }
 
         return CheckedKeysChanged.InvokeAsync(_checked);
+    }
+
+    private static string? HeaderClass(SbGridColumn<TItem> column)
+    {
+        if (column.SortKey is not null && column.StickyRight)
+        {
+            return "sortable sb-grid-sticky-right";
+        }
+        if (column.SortKey is not null)
+        {
+            return "sortable";
+        }
+        return column.StickyRight ? "sb-grid-sticky-right" : null;
+    }
+
+    private static string? CellClass(SbGridColumn<TItem> column)
+    {
+        if (column.Align == ColumnAlign.Right && column.StickyRight)
+        {
+            return "num sb-grid-sticky-right";
+        }
+        if (column.Align == ColumnAlign.Right)
+        {
+            return "num";
+        }
+        return column.StickyRight ? "sb-grid-sticky-right" : null;
     }
 
     private static string AlignCss(ColumnAlign align) => align switch

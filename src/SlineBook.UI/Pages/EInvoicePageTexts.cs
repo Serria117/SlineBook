@@ -14,8 +14,14 @@ public static class EInvoicePageTexts
     public const string To = "đến ngày";
     public const string ShowIgnored = "Hiện hóa đơn đã bỏ qua";
     public const string StatusFilterAll = "Tất cả";
+    public const string StatusFilterPending = "Chờ lập";
     public const string StatusFilterPosted = "Đã hạch toán";
-    public const string StatusFilterNotPosted = "Chưa hạch toán";
+    public const string StatusFilterWarning = "Có lưu ý";
+    public const string VoucherColumn = "Chứng từ";
+    public const string PendingStatus = "Chờ lập chứng từ";
+    public const string PendingCountSubtitle = "{0} chờ lập chứng từ";
+    public const string NoTaxCode = "Không có MST";
+    public const string PageSummaryTotal = "Tổng cộng ({0} hóa đơn)";
     public const string RowsPerPage = "Số dòng";
     public const string InvoiceCount = "hóa đơn";
     public const string Empty = "Chưa có hóa đơn";
