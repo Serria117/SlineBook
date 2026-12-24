@@ -1,6 +1,6 @@
 # Đặc tả: SlineBook đọc kho hóa đơn SLINE bằng API key
 
-- **Trạng thái:** chủ dự án duyệt 24/12/2026. Bước 1-3 ở mục 9 (Go, SLINE backend, SLINE web) đã viết, test và commit; chưa push, chưa triển khai. Bước 4 (SlineBook) chưa làm.
+- **Trạng thái:** chủ dự án duyệt 24/12/2026. Bước 1-3 ở mục 9 (Go, SLINE backend, SLINE web) đã viết, test và commit; chưa push, chưa triển khai. Bước 4 (SlineBook) đã viết, test với máy chủ giả lập và commit; chưa push, chưa thử với SLINE thật.
 - **Phạm vi:** ba repo: SLINE (web và backend), `Go_sync_service`, SlineBook.
 - **Căn cứ:** đọc mã nguồn ngày 24/12/2026: SLINE backend `master` `49a6f13`, SLINE UI `5f67f5e`, Go service `9616716`, SlineBook `5eaa1b9`. Chưa gọi thử hệ thống đang chạy.
 - **Tài liệu liên quan:** `Go_sync_service/docs/INVOICE-STORE-API.md` (đặc tả kho), [hoa-don-dien-tu.md](hoa-don-dien-tu.md) (hộp thư hóa đơn).
@@ -244,7 +244,7 @@ Khóa của kho có dạng `{ownerMst}_{Kind}_{Source}_{người bán}_{mẫu s�
 1. **Go:** route `internal/invoices/changes`.
 2. **SLINE backend:** bảng, xác thực, API quản lý, ba route `/api/slinebook`.
 3. **SLINE web:** trang quản lý key.
-4. **SlineBook:** kết nối, đồng bộ, giao diện. Làm song song được với máy chủ giả lập theo mục 4.4.
+4. **SlineBook:** kết nối, đồng bộ, giao diện. Làm song song được với máy chủ giả lập theo mục 4.4. *Đã xong, chưa push.*
 5. Triển khai Go trước, SLINE sau, rồi thử chung.
 
 Các bên chỉ thêm route và bảng mới, nên SlineEtax và tiện ích trình duyệt đang chạy không bị ảnh hưởng.

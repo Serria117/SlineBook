@@ -1,0 +1,257 @@
+@* Address and API key of the SLINE invoice store (ADR-076). Rendered only while open, so nothing typed outlives it. *@
+@implements IDisposable
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.Datasets
+@using SlineBook.Application.SlineStore
+@inject IQueryHandler<GetSlineConnectionQuery, Result<SlineConnectionView>> GetHandler
+@inject ICommandHandler<SaveSlineConnectionCommand, Result> SaveHandler
+@inject ICommandHandler<RemoveSlineConnectionCommand, Result> RemoveHandler
+@inject ICommandHandler<TestSlineConnectionCommand, Result<SlineConnectionTest>> TestHandler
+@inject IDatasetContext Dataset
+@inject IShellService Shell
+@inject ToastService Toasts
+
+<SbDialog Title="@StoreSyncTexts.ConnectionTitle" Width="560px" IsOpen="true" IsOpenChanged="_ => CloseAsync()" Dismissible="@(!_saving)">
+    <ChildContent>
+        <div class="sb-portal-fetch">
+            @if (_error is not null)
+            {
+                <div class="sb-error" style="margin:0">@_error</div>
+            }
+
+            <div class="sb-field">
+                <label class="sb-field-label" for="sline-url">@StoreSyncTexts.ServerUrl</label>
+                <input id="sline-url" value="@_url" disabled="@Busy" autocomplete="off" @oninput="OnUrlInput" />
+                <div class="sb-field-hint">@StoreSyncTexts.ServerUrlHint</div>
+            </div>
+            <div class="sb-field">
+                <label class="sb-field-label" for="sline-key">@StoreSyncTexts.ApiKey</label>
+                <input id="sline-key" type="password" value="@_apiKey" disabled="@Busy" autocomplete="new-password" @oninput="OnKeyInput" />
+                <div class="sb-field-hint">@(_hasKey ? StoreSyncTexts.KeySaved : StoreSyncTexts.KeyNew)</div>
+            </div>
+
+            @if (_test is { } test)
+            {
+                <div class="sb-info-box">
+                    <div><b>@StoreSyncTexts.Connected</b></div>
+                    <div>@StoreSyncTexts.KeyName: @test.KeyName</div>
+                    <div>@StoreSyncTexts.ExpiryText(test.ExpiresAtUtc, test.DaysLeft)</div>
+                </div>
+                @if (test.ExpiryWarning is not null)
+                {
+                    <div class="sb-warning-box">@test.ExpiryWarning</div>
+                }
+                @if (string.IsNullOrWhiteSpace(TaxCode))
+                {
+                    <div class="sb-warning-box">@StoreSyncTexts.NoCompanyTaxCode</div>
+                }
+                else if (test.DatasetAllowed)
+                {
+                    <div class="sb-info-box">@string.Format(StoreSyncTexts.Allowed, TaxCode)</div>
+                }
+                else
+                {
+                    <div class="sb-warning-box">
+                        <div><b>@string.Format(StoreSyncTexts.NotAllowed, TaxCode)</b></div>
+                        @if (test.Organizations.Count > 0)
+                        {
+                            <div>@string.Format(StoreSyncTexts.AllowedTaxCodes, string.Join(", ", test.Organizations.Select(o => o.TaxId)))</div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (_stored)
+        {
+            <button type="button" class="sb-btn sb-btn-danger" disabled="@Busy" @onclick="RemoveAsync">@StoreSyncTexts.Remove</button>
+        }
+        <button type="button" class="sb-btn" disabled="@(Busy || string.IsNullOrWhiteSpace(_url))" @onclick="TestAsync">@(_testing is null ? StoreSyncTexts.Test : StoreSyncTexts.Testing)</button>
+        <span class="sb-toolbar-spacer"></span>
+        <button type="button" class="sb-btn" disabled="@_saving" @onclick="CloseAsync">@UiText.Close</button>
+        <button type="button" class="sb-btn sb-btn-primary" disabled="@(Busy || string.IsNullOrWhiteSpace(_url))" @onclick="SaveAsync">@UiText.Save</button>
+    </Footer>
+</SbDialog>
+
+@code {
+    private string _url = string.Empty;
+    private string _apiKey = string.Empty;
+    private bool _hasKey;
+    private bool _stored;
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+    private SlineConnectionTest? _test;
+    private CancellationTokenSource? _testing;
+
+    /// <summary>The dialog asks to be closed.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>The stored connection was saved or removed.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool Busy => _loading || _saving || _testing is not null;
+
+    private string? TaxCode => Dataset.Session?.TaxCode;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await GetHandler.HandleAsync(new GetSlineConnectionQuery());
+        if (result.IsSuccess)
+        {
+            _url = result.Value.ServerUrl ?? string.Empty;
+            _hasKey = result.Value.HasKey;
+            _stored = result.Value.ServerUrl is not null;
+        }
+        else
+        {
+            _error = result.Error!.Message;
+        }
+
+        _loading = false;
+    }
+
+    public void Dispose()
+    {
+        _testing?.Cancel();
+        _apiKey = string.Empty;
+    }
+
+    private void OnUrlInput(ChangeEventArgs e)
+    {
+        _url = e.Value?.ToString() ?? string.Empty;
+        Forget();
+    }
+
+    private void OnKeyInput(ChangeEventArgs e)
+    {
+        _apiKey = e.Value?.ToString() ?? string.Empty;
+        Forget();
+    }
+
+    /// <summary>A test result belongs to what was typed when it ran.</summary>
+    private void Forget()
+    {
+        _test = null;
+        _error = null;
+    }
+
+    private async Task TestAsync()
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        Forget();
+        using var cancellation = new CancellationTokenSource();
+        _testing = cancellation;
+        try
+        {
+            var result = await TestHandler.HandleAsync(new TestSlineConnectionCommand(_url, _apiKey), cancellation.Token);
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                _test = result.Value;
+            }
+            else
+            {
+                _error = result.Error!.Message;
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // The dialog was closed.
+        }
+        finally
+        {
+            _testing = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        Forget();
+        _saving = true;
+        try
+        {
+            var result = await SaveHandler.HandleAsync(new SaveSlineConnectionCommand(_url, _apiKey));
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            _apiKey = string.Empty;
+            Toasts.Show(StoreSyncTexts.Saved, ToastKind.Success);
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _error = StoreSyncTexts.FileFailed;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (Busy || !await Shell.ConfirmAsync(StoreSyncTexts.ConfirmRemove, StoreSyncTexts.ConnectionTitle))
+        {
+            return;
+        }
+
+        Forget();
+        _saving = true;
+        try
+        {
+            var result = await RemoveHandler.HandleAsync(new RemoveSlineConnectionCommand());
+            if (result.IsFailure)
+            {
+                _error = result.Error!.Message;
+                return;
+            }
+
+            _url = string.Empty;
+            _apiKey = string.Empty;
+            _hasKey = false;
+            _stored = false;
+            Toasts.Show(StoreSyncTexts.Removed, ToastKind.Success);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _error = StoreSyncTexts.FileFailed;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        if (_saving)
+        {
+            return Task.CompletedTask;
+        }
+
+        _testing?.Cancel();
+        _apiKey = string.Empty;
+        return OnClose.InvokeAsync();
+    }
+}

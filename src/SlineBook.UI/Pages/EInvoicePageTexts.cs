@@ -201,7 +201,7 @@ public static class EInvoicePageTexts
 
         if (issues.HasFlag(EInvoiceIssues.MissingDetail))
         {
-            yield return "Thiếu chi tiết, hãy tải đủ rồi xuất lại";
+            yield return "Thiếu chi tiết, hãy tải đủ rồi nạp lại";
         }
 
         if (issues.HasFlag(EInvoiceIssues.TotalsMismatch))

@@ -127,6 +127,9 @@ public sealed class EInvoice : AuditableEntity
 
     public EInvoiceStatus Status { get; private set; } = EInvoiceStatus.New;
 
+    /// <summary>When the SLINE invoice store reported the invoice as deleted there; a label only (ADR-076).</summary>
+    public DateTimeOffset? StoreDeletedAt { get; private set; }
+
     public string SearchText { get; private set; } = string.Empty;
 
     public IReadOnlyList<EInvoiceLine> Lines => _lines;
@@ -235,6 +238,38 @@ public sealed class EInvoice : AuditableEntity
 
         return changed;
     }
+
+    /// <summary>
+    /// Takes the invoice this one replaces or adjusts from a source that reports it apart from the invoice itself.
+    /// What that source leaves empty is kept when it is about the same invoice number. Returns true when changed.
+    /// </summary>
+    public bool ApplyRelation(EInvoiceRelatedContent related)
+    {
+        var number = Cut(NormalizeInvoiceNo(related.InvoiceNo), InvoiceNoMaxLength);
+        if (related.Relation == EInvoiceRelation.None || number is null)
+        {
+            return false;
+        }
+
+        var same = RelatedInvoiceNo == number;
+        var template = Cut(related.TemplateCode, TemplateMaxLength) ?? (same ? RelatedTemplateCode : null);
+        var series = Cut(related.Series, SeriesMaxLength)?.ToUpperInvariant() ?? (same ? RelatedSeries : null);
+        var date = related.InvoiceDate ?? (same ? RelatedInvoiceDate : null);
+        var changed = !same || Relation != related.Relation || RelatedTemplateCode != template || RelatedSeries != series
+            || RelatedInvoiceDate != date || !Issues.HasFlag(EInvoiceIssues.RelatedInvoice);
+        Relation = related.Relation;
+        RelatedTemplateCode = template;
+        RelatedSeries = series;
+        RelatedInvoiceNo = number;
+        RelatedInvoiceDate = date;
+        Issues |= EInvoiceIssues.RelatedInvoice;
+        return changed;
+    }
+
+    /// <summary>The store no longer has the invoice; the first time it said so is kept.</summary>
+    public void MarkStoreDeleted(DateTimeOffset at) => StoreDeletedAt ??= at.ToUniversalTime();
+
+    public void ClearStoreDeletion() => StoreDeletedAt = null;
 
     /// <summary>A later invoice replaces this one.</summary>
     public void MarkReplaced() => Issues |= EInvoiceIssues.Replaced;

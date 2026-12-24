@@ -26,6 +26,7 @@
         </div>
         <SbToolbar>
             <SbToolbarButton Text="@EInvoicePageTexts.FetchPortal" Primary="true" Disabled="@(!_canImport || _busy)" OnClick="() => _portalOpen = true" />
+            @if (_canImport) { <SbToolbarButton Text="@StoreSyncTexts.Button" Tooltip="@_storeTooltip" Disabled="@_busy" OnClick="() => _storeSyncOpen = true" /> }
             <SbToolbarButton Text="@ExtensionBridgeTexts.Button" Tooltip="@ExtensionBridgeTexts.ButtonTooltip" OnClick="() => _bridgeOpen = true" />
             <SbToolbarButton Text="@EInvoicePageTexts.Import" Success="true" Disabled="@(!_canImport || _busy)" OnClick="ImportAsync" />
             <SbSplitButton Text="@EInvoicePageTexts.Batch" MenuTitle="@EInvoicePageTexts.BatchMenu" Disabled="@(!_canImport || _busy || _rows.Count == 0)"
@@ -98,6 +99,11 @@
                             {
                                 <span class="sb-badge sb-badge-tt200">JSON</span>
                             }
+                            else if (context.TemplateCode.Length > 0)
+                            {
+                                @* A workbook has no template code: this one came from the SLINE store without its detail. *@
+                                <span class="sb-badge sb-badge-muted">@StoreSyncTexts.StoreSource</span>
+                            }
                             else
                             {
                                 <span class="sb-badge sb-badge-muted">Bảng kê</span>
@@ -108,6 +114,7 @@
                 </SbGridColumn>
                 <SbGridColumn TItem="EInvoiceListItem" Title="@EInvoicePageTexts.Party(Direction)" Value="x => x.PartyName">
                     <Template>
+                        @if (context.StoreDeletedAt is not null) { <span class="sb-badge sb-badge-warning">@StoreSyncTexts.DeletedOnStore</span> }
                         <div class="sb-clamp-2" title="@context.PartyName">@context.PartyName</div>
                         <div class="sb-muted">@context.PartyTaxCode</div>
                     </Template>
@@ -246,6 +253,7 @@
 
 <PortalFetchDialog @bind-IsOpen="_portalOpen" OnFetched="LoadAsync" />
 <ExtensionBridgeDialog @bind-IsOpen="_bridgeOpen" />
+<StoreSyncDialog @bind-IsOpen="_storeSyncOpen" OnSynced="LoadAsync" OnTooltipChanged="t => _storeTooltip = t" />
 
 @code {
     private IReadOnlyList<EInvoiceListItem> _rows = [];
@@ -273,6 +281,8 @@
     private bool _busy;
     private bool _portalOpen;
     private bool _bridgeOpen;
+    private bool _storeSyncOpen;
+    private string? _storeTooltip;
     private EInvoicePostedFilter _posted = EInvoicePostedFilter.All;
     private int _page = 1;
     private int _pageSize = 20;

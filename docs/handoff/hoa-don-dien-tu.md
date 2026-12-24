@@ -8,6 +8,12 @@ rồi file này. Lý do của từng quyết định nằm trong [DECISIONS.md](
 - Nút **Nạp hóa đơn** nhận XML, ZIP chứa XML (tối đa 2.000 tệp, 200 MB sau giải nén) và Excel bảng kê xuất từ SlineEtax
   (sheet `DauVao_TongHop`/`DauVao_ChiTiet`, `DauRa_TongHop`/`DauRa_ChiTiet`). Từ 11/12/2026 còn nhận tệp `.json` là
   JSON chi tiết của cổng HĐĐT (dùng cho luồng tải trực tiếp, ADR-062); hộp chọn tệp không lọc `.json`.
+- **Kho hóa đơn SLINE** (ADR-076, đặc tả `ket-noi-kho-hoa-don-sline.md`): `SyncInvoiceStoreCommand` đọc từng trang theo con trỏ,
+  cùng quy tắc nạp như tệp. JSON đã có không bị thay; hóa đơn thiếu chi tiết xếp thấp nhất; hóa đơn bị xóa trên kho chỉ
+  gắn `store_deleted_at`.
+  Giao diện: nút **Đồng bộ từ kho SLINE** ở hộp thư (`StoreSyncDialog`), hộp thoại
+  **Kết nối SLINE** (`SlineConnectionDialog`), nhãn **Đã xóa trên kho**; chữ ở `Pages/StoreSyncTexts.cs`. Hóa đơn kho thiếu
+  chi tiết hiện nguồn là "Kho SLINE": nhận ra nhờ có mẫu số, vì bảng kê Excel không có mẫu số.
 - Chiều mua hay bán suy ra từ MST của đơn vị. Hóa đơn của công ty khác bị từ chối.
 - Chống trùng theo MST người bán, ký hiệu, số (và mẫu số khi cả hai nguồn đều có; Excel không có mẫu số).
   Nguồn đầy đủ hơn thay nguồn cũ: XML hơn Excel có chi tiết, hơn Excel thiếu chi tiết. Nếu đã lập chứng từ thì chỉ gắn
@@ -71,7 +77,8 @@ sửa và xóa những gì đã học.
 |---|---|
 | Đọc XML/ZIP, Excel | `src/SlineBook.Infrastructure/EInvoices/EInvoiceXmlReader.cs`, `EInvoiceExcelReader.cs` |
 | Thực thể, khớp, tính dòng và thuế | `src/SlineBook.Domain/EInvoices/` (`EInvoice`, `EInvoiceMapping`, `EInvoicePosting`, `EInvoiceCorrectionPosting`) |
-| Nạp, danh sách | `src/SlineBook.Application/EInvoices/EInvoiceHandlers.cs` |
+| Nạp, danh sách | `src/SlineBook.Application/EInvoices/EInvoiceHandlers.cs`; quy tắc nạp chung ở `EInvoiceImporter.cs` |
+| Đồng bộ kho SLINE | `src/SlineBook.Application/SlineStore/` (lệnh, kết nối, chuyển đổi); `src/SlineBook.Infrastructure/SlineStore/` (tệp kết nối, HTTP); `InvoiceStoreState` |
 | Đề xuất và gợi ý tài khoản | `.../EInvoiceDraft.cs` |
 | Sinh chứng từ | `.../EInvoiceVouchers.cs` |
 | Hàng loạt, ghi nhớ | `.../EInvoiceBatchAndMemory.cs` |
@@ -79,12 +86,15 @@ sửa và xóa những gì đã học.
 | Gạch nợ giữa hai chứng từ điều chỉnh | `CorrectionSiblings` trong `src/SlineBook.Application/Vouchers/VoucherCommands.cs` |
 | Giao diện | `src/SlineBook.UI/Pages/EInvoiceInbox.razor`, `EInvoiceMemoryPage.razor`; `Components/EInvoiceVoucherDialog.razor`, `EInvoiceCorrectionDialog.razor` |
 
-Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoiceSales`, `AddVoucherLineVatKey`.
+Migration: `AddEInvoiceInboxAndVatCategory`, `AddEInvoiceMatching`, `AddEInvoiceSales`, `AddVoucherLineVatKey`, `AddInvoiceStoreSync`.
 
 ## 6. Kiểm thử
 
 - `tests/SlineBook.Domain.Tests/EInvoiceRulesTests.cs`
 - `tests/SlineBook.Infrastructure.Tests/EInvoiceReaderTests.cs`, `EInvoiceFlowTests.cs`
+- Kho SLINE: `SlineConnectionStoreTests.cs`, `SlineInvoiceStoreClientTests.cs`, `StoreInvoiceMapperTests.cs`,
+  `InvoiceStoreSyncTests.cs` (máy chủ giả lập; mới biên dịch, chưa chạy lần nào tính đến 24/12/2026).
+  Chữ và gộp dải ngày của giao diện: `tests/SlineBook.UI.Tests/StoreSyncTextsTests.cs` (mới biên dịch).
 - Hóa đơn giả do `EInvoiceSamples.cs` tạo. Không đưa tệp trong `ref/` (hóa đơn thật, không commit) vào test.
 - Toàn bộ 355 test đạt (2026-12-11, gồm test cho Chọn từ hóa đơn, ADR-064). Theo quy tắc dự án, chỉ chạy test khi chủ dự án yêu cầu.
 - Giao diện chưa có test. Chưa có hóa đơn **thay thế** thật hay điều chỉnh **bán ra** thật để thử (mới thử bằng XML tự

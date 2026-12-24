@@ -484,4 +484,10 @@ Chủ dự án duyệt: SlineBook lấy hóa đơn từ kho chung trên máy ch�
 - **Đường kết nối:** SlineBook chỉ gọi SLINE backend (`/api/slinebook/*`); SLINE kiểm tra key và MST rồi đọc `sline-sync` qua API nội bộ. Không đổi key lấy JWT, vì JWT của SLINE phải gắn với người dùng thật và dùng được ở các API khác. Đánh đổi: SLINE dừng thì không đồng bộ được.
 - **Key:** tiền tố `slb_`, chỉ đọc, chọn từng đơn vị, mặc định 365 ngày, tối đa 730 ngày; chỉ `SYSTEM.ADMIN` tạo; thu hồi có hiệu lực ở request kế tiếp.
 - **SlineBook:** chỉ đồng bộ khi bấm nút, chỉ nạp vào hộp thư hóa đơn, không tự lập chứng từ, không ghi ngược lên kho. Tải thẳng từ cổng thuế (ADR-062) giữ làm dự phòng.
-- **Chưa làm:** phần trong SlineBook (kết nối, đồng bộ, giao diện).
+- **Kết nối trong SlineBook:** một kết nối cho mỗi người dùng Windows, `%APPDATA%\SlineBook\sline-connection.json`, key mã hóa DPAPI. Để trống key thì giữ key cũ, chỉ khi cùng giao thức, máy chủ và cổng.
+- **Chuyển đổi:** `status` của kho được ghi đè vào `tthai` trước khi đọc `detailJson` (tệp lưu vẫn là JSON nguyên bản). JSON không có dòng hàng mà `detailStatus` khác `Ok`, hoặc ghi hóa đơn khác, thì coi như thiếu chi tiết.
+- **Tệp:** JSON đã có không bị thay bằng JSON của kho. Kho lưu JSONB nên SHA luôn khác.
+- **Con trỏ:** mỗi trang lưu cùng `next_seq` trong một lần `SaveChanges`; `xmin` của `invoice_store_state` và của hóa đơn chặn hai người đồng bộ ghi đè nhau. `coverage` lỗi chỉ cảnh báo.
+- **MST:** gọi `changes` theo cách viết MST của kho (lấy từ `/me`, bỏ qua dấu `-`); con trỏ lưu theo MST của bộ dữ liệu.
+- **Nạp hóa đơn:** quy tắc nằm ở `EInvoiceImporter`, dùng chung cho tệp, tiện ích và kho; chỉ tải các hóa đơn cùng số hoặc có liên quan thay vì toàn bộ của người bán.
+- **Chưa làm:** giao diện.
