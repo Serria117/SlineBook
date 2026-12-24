@@ -346,6 +346,8 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
   đồng bộ trạng thái/quan hệ, **không** đụng số tiền, dòng hàng hay đối tượng.
 - **Loại hóa đơn máy tính tiền** suy từ ký hiệu (ký tự thứ 4 = `M`, quy ước của cổng) và lưu lại; không đưa vào khóa
   chống trùng (khóa vẫn là chiều + MST người bán + mẫu + ký hiệu + số; MST đơn vị ngầm định theo bộ dữ liệu).
+- **Giới hạn số ngày mỗi lần tra** (2026-12-24): cổng báo vượt giới hạn thì chia kỳ thành các đoạn và tra đủ từng đoạn. Một đoạn lỗi thì
+  ghi lỗi kèm ngày của đoạn rồi tra tiếp; chỉ dừng danh sách đó khi hết phiên đăng nhập hoặc người dùng đóng hộp thoại captcha.
 - **Menu "Quản lý hóa đơn":** một mục trên sidebar mở workspace với hai tab — "Lượt tải hóa đơn" (kỳ, thời điểm, kết quả, số lượng, lỗi) và "Hóa đơn chờ tải lại" (tải lại riêng, không tra danh sách).
 - **Hệ quả:** cần migration cho `EInvoiceFile.Kind`/`EInvoice.SourceKind`, bảng `portal_fetch_run` và một hộp thoại tải trong hộp thư. Phân tích và kế hoạch: `docs/handoff/tai-hoa-don-tu-cong-thue.md`.
 

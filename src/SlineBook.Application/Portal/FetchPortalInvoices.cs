@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SlineBook.Application.Abstractions;
 using SlineBook.Application.Common;
@@ -215,7 +216,10 @@ public sealed class FetchPortalInvoicesHandler(
             failures));
     }
 
-    /// <summary>Reads one list and every page of it; a failure is recorded and the other lists still run.</summary>
+    /// <summary>
+    /// Reads one list and every page of it. A failure is recorded and the rest still runs: the other date chunks of
+    /// this list, then the other lists.
+    /// </summary>
     private static async Task ListScopeAsync(
         IPortalSession session,
         FetchPortalInvoicesCommand command,
@@ -227,7 +231,9 @@ public sealed class FetchPortalInvoicesHandler(
         CancellationToken cancellationToken)
     {
         var label = Describe(scope.Direction, scope.Scope);
-        var seen = new HashSet<(string Series, string No)>();
+
+        // Different sellers often share a series and number, so the seller and the template are part of the key.
+        var seen = new HashSet<(EInvoiceDirection, bool, string, string, string, string)>();
         var chunks = new Queue<(DateOnly From, DateOnly To)>();
         chunks.Enqueue((command.From, command.To));
 
@@ -248,24 +254,41 @@ public sealed class FetchPortalInvoicesHandler(
 
                 if (!page.Success)
                 {
-                    if (page.Failure == PortalQueryFailure.DayLimit && page.LimitDays is int limit && from != to)
+                    if (page.Failure == PortalQueryFailure.DayLimit && page.LimitDays is int limit)
                     {
-                        foreach (var part in PortalDateChunks.Split(from, to, limit))
+                        // One part means the range already fits the stated limit; asking again would never end.
+                        var parts = PortalDateChunks.Split(from, to, limit);
+                        if (parts.Count > 1)
                         {
-                            chunks.Enqueue(part);
+                            foreach (var part in parts)
+                            {
+                                chunks.Enqueue(part);
+                            }
+
+                            break;
                         }
                     }
-                    else
+
+                    // The other chunks would fail the same way without a session, and a user who closed the CAPTCHA
+                    // dialog must not be asked again for each of them. Any other failure may pass, so go on.
+                    var stop = page.Failure is PortalQueryFailure.Unauthorized or PortalQueryFailure.CaptchaCancelled;
+
+                    // The dates are named only when the rest of the list is still read.
+                    var failed = stop || (from, to) == (command.From, command.To)
+                        ? label
+                        : string.Create(CultureInfo.InvariantCulture, $"{label} · {from:dd/MM/yyyy} – {to:dd/MM/yyyy}");
+                    failures.Add(new PortalFetchFailure(failed, "Danh sách", page.Message ?? PortalTexts.QueryFailed));
+                    if (stop)
                     {
-                        failures.Add(new PortalFetchFailure(label, "Danh sách", page.Message ?? PortalTexts.QueryFailed));
+                        return;
                     }
 
-                    return;
+                    break;
                 }
 
                 foreach (var invoice in page.Page!.Invoices)
                 {
-                    if (seen.Add((invoice.Series, invoice.InvoiceNo)))
+                    if (seen.Add(Key(scope.Direction, invoice)))
                     {
                         found.Add((scope.Direction, invoice));
                     }
