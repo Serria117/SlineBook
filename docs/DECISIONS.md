@@ -477,3 +477,11 @@ Thiết kế:
 - **Tính giá:** thay đổi ở một kho thì tính lại mọi kho nối với nó bằng phiếu chuyển của mã hàng đó. Bình quân cuối kỳ: kho nguồn tính trước; các kho chuyển vòng quanh giải hệ phương trình rồi lặp đến khi làm tròn ổn định.
 - **Migration `AddStockTransfer`:** thêm hai cột trên, nới `ck_voucher_line_amount` và `ck_voucher_line_accounts` riêng cho dòng chuyển kho, `voucher_line.kind` rộng 20 ký tự, thêm bộ đánh số. Down dừng khi còn phiếu chuyển kho.
 - **Giới hạn:** hàng khách trả trong ngày được tính sau các phiếu chuyển của ngày đó; phiếu chưa có đối tượng, mục chi phí, bộ phận; chưa có bước hàng đang đi đường (TK 157, 151). Kho chuyển vòng quanh mà bị xuất hết có thể còn lệch làm tròn 1 đồng.
+
+## ADR-076 · Đọc kho hóa đơn SLINE bằng API key (2026-12-24)
+Chủ dự án duyệt: SlineBook lấy hóa đơn từ kho chung trên máy chủ SLINE; admin SLINE tạo API key rồi nhập vào SlineBook. Đặc tả: `docs/handoff/ket-noi-kho-hoa-don-sline.md`.
+
+- **Đường kết nối:** SlineBook chỉ gọi SLINE backend (`/api/slinebook/*`); SLINE kiểm tra key và MST rồi đọc `sline-sync` qua API nội bộ. Không đổi key lấy JWT, vì JWT của SLINE phải gắn với người dùng thật và dùng được ở các API khác. Đánh đổi: SLINE dừng thì không đồng bộ được.
+- **Key:** tiền tố `slb_`, chỉ đọc, chọn từng đơn vị, mặc định 365 ngày, tối đa 730 ngày; chỉ `SYSTEM.ADMIN` tạo; thu hồi có hiệu lực ở request kế tiếp.
+- **SlineBook:** chỉ đồng bộ khi bấm nút, chỉ nạp vào hộp thư hóa đơn, không tự lập chứng từ, không ghi ngược lên kho. Tải thẳng từ cổng thuế (ADR-062) giữ làm dự phòng.
+- **Chưa làm:** phần trong SlineBook (kết nối, đồng bộ, giao diện).
