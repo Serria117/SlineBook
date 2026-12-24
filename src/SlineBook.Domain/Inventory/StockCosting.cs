@@ -399,14 +399,14 @@ public static class StockCosting
             stack.Push(warehouse);
             foreach (var target in targets[warehouse])
             {
-                if (!index.ContainsKey(target))
+                if (!index.TryGetValue(target, out var targetIndex))
                 {
                     Visit(target);
                     low[warehouse] = Math.Min(low[warehouse], low[target]);
                 }
                 else if (stack.Contains(target))
                 {
-                    low[warehouse] = Math.Min(low[warehouse], index[target]);
+                    low[warehouse] = Math.Min(low[warehouse], targetIndex);
                 }
             }
 

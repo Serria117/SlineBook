@@ -796,6 +796,10 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasColumnType("character varying(15)")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset?>("StoreDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("store_deleted_at");
+
                     b.Property<string>("TaxAuthorityCode")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1046,6 +1050,75 @@ namespace SlineBook.Infrastructure.Persistence.DatasetDb.Migrations
                         .HasDatabaseName("ix_einvoice_voucher_e_invoice_id_voucher_id");
 
                     b.ToTable("einvoice_voucher", (string)null);
+                });
+
+            modelBuilder.Entity("SlineBook.Domain.EInvoices.InvoiceStoreState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AccountingStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("accounting_start_date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.Property<long>("NextSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_seq");
+
+                    b.Property<string>("OwnerMst")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("owner_mst");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("ServerUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("server_url");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoice_store_state");
+
+                    b.HasIndex("ServerUrl", "OwnerMst")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_store_state_server_url_owner_mst");
+
+                    b.ToTable("invoice_store_state", (string)null);
                 });
 
             modelBuilder.Entity("SlineBook.Domain.EInvoices.ItemMapping", b =>

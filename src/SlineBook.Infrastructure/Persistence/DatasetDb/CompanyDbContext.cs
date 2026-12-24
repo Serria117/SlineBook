@@ -76,6 +76,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 
     public DbSet<PortalPendingInvoice> PortalPendingInvoices => Set<PortalPendingInvoice>();
 
+    public DbSet<InvoiceStoreState> InvoiceStoreStates => Set<InvoiceStoreState>();
+
     public DbSet<ItemMapping> ItemMappings => Set<ItemMapping>();
 
     public DbSet<PartnerImportDefault> PartnerImportDefaults => Set<PartnerImportDefault>();
@@ -418,6 +420,16 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             b.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(15);
             b.Property(x => x.Error).HasMaxLength(PortalFetchRun.ErrorMaxLength);
             b.HasIndex(x => x.StartedAt);
+        });
+
+        modelBuilder.Entity<InvoiceStoreState>(b =>
+        {
+            b.ToTable("invoice_store_state");
+            b.ConfigureAuditable();
+            b.Property(x => x.ServerUrl).HasMaxLength(InvoiceStoreState.ServerUrlMaxLength).IsRequired();
+            b.Property(x => x.OwnerMst).HasMaxLength(EInvoice.TaxCodeMaxLength).IsRequired();
+            b.Property(x => x.LastError).HasMaxLength(InvoiceStoreState.ErrorMaxLength);
+            b.HasIndex(x => new { x.ServerUrl, x.OwnerMst }).IsUnique();
         });
 
         modelBuilder.Entity<EInvoiceVoucher>(b =>

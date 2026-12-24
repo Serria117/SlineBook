@@ -17,6 +17,10 @@
                     {
                         <span>@EInvoiceViewTexts.PaymentMethod: <b>@d.PaymentMethodText</b></span>
                     }
+                    @if (d.StoreDeletedAt is not null)
+                    {
+                        <span class="sb-badge sb-badge-warning">@StoreSyncTexts.DeletedOnStore</span>
+                    }
                 </div>
                 @Party(EInvoiceViewTexts.Seller, d.SellerName, d.SellerTaxCode, d.SellerAddress)
                 @Party(EInvoiceViewTexts.Buyer, d.BuyerName, d.BuyerTaxCode, d.BuyerAddress)

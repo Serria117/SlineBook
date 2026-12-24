@@ -7,6 +7,7 @@ using SlineBook.Application.Connections;
 using SlineBook.Application.EInvoices;
 using SlineBook.Application.Persistence;
 using SlineBook.Application.Portal;
+using SlineBook.Application.SlineStore;
 using SlineBook.Application.Security;
 using SlineBook.Infrastructure.Auth;
 using SlineBook.Infrastructure.Connections;
@@ -17,6 +18,7 @@ using SlineBook.Infrastructure.Persistence.Master;
 using SlineBook.Infrastructure.Portal;
 using SlineBook.Infrastructure.Portal.Captcha;
 using SlineBook.Infrastructure.Portal.Gdt;
+using SlineBook.Infrastructure.SlineStore;
 using SlineBook.Infrastructure.Security;
 
 namespace SlineBook.Infrastructure;
@@ -31,6 +33,7 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionProfileStore>(sp => new ConnectionProfileStore(sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<ILoginCredentialStore>(sp => new LoginCredentialStore(sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<IPortalCredentialStore>(sp => new PortalCredentialStore(sp.GetRequiredService<ISecretProtector>()));
+        services.AddSingleton<ISlineConnectionStore>(sp => new SlineConnectionStore(sp.GetRequiredService<ISecretProtector>()));
         return services.AddSlineBookInfrastructureCore();
     }
 
@@ -43,6 +46,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<AuditInterceptor>();
         services.AddSingleton<IEInvoiceReader, EInvoiceFileReader>();
+        services.AddSingleton<ISlineInvoiceStoreClient>(_ => new SlineInvoiceStoreClient());
         services.AddSingleton<Application.Banking.Statements.IStatementSheetReader, Banking.StatementSheetReader>();
         services.AddSingleton<IPortalCaptchaSolver, GdtSvgCaptchaSolver>();
         services.AddSingleton<IPortalSessionFactory, PortalSessionFactory>();

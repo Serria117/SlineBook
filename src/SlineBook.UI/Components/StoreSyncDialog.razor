@@ -1,0 +1,340 @@
+@* Reads what changed in the SLINE invoice store into the inbox (ADR-076). Nothing is posted. *@
+@implements IDisposable
+@using SlineBook.Application.Abstractions
+@using SlineBook.Application.Common
+@using SlineBook.Application.SlineStore
+@inject IQueryHandler<GetSlineConnectionQuery, Result<SlineConnectionView>> GetHandler
+@inject ICommandHandler<SyncInvoiceStoreCommand, Result<SyncInvoiceStoreResult>> SyncHandler
+@inject IShellService Shell
+@inject TabContext Tab
+
+@if (IsOpen)
+{
+    <SbDialog Title="@StoreSyncTexts.SyncTitle" Width="680px" IsOpen="true" IsOpenChanged="_ => CloseAsync()" Dismissible="@(!_running)">
+        <ChildContent>
+            <div class="sb-portal-fetch">
+                @if (_running)
+                {
+                    <div class="sb-info-box">
+                        <div><b>@StoreSyncTexts.Running</b></div>
+                        <div>@string.Format(StoreSyncTexts.Progress, SbFormat.Count(_progress?.Pages ?? 0), SbFormat.Count(_progress?.Invoices ?? 0))</div>
+                        @if (_progress?.CheckingCoverage == true)
+                        {
+                            <div>@StoreSyncTexts.CheckingCoverage</div>
+                        }
+                    </div>
+                }
+                else if (_result is { } r)
+                {
+                    @if (r.Error is not null)
+                    {
+                        <div class="sb-error" style="margin:0">
+                            <div><b>@string.Format(StoreSyncTexts.Failed, r.Error)</b></div>
+                            <div>@StoreSyncTexts.PartialCounts</div>
+                        </div>
+                    }
+                    @if (r.Warning is not null)
+                    {
+                        <div class="sb-warning-box">@string.Format(StoreSyncTexts.DoneWithWarning, r.Warning)</div>
+                    }
+                    else if (r.Error is null)
+                    {
+                        <div class="sb-info-box"><b>@StoreSyncTexts.Done</b></div>
+                    }
+
+                    <div class="sb-stat-tiles">
+                        <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(r.AddedPurchases)</div><div class="sb-stat-label">@StoreSyncTexts.AddedPurchases</div></div>
+                        <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(r.AddedSales)</div><div class="sb-stat-label">@StoreSyncTexts.AddedSales</div></div>
+                        <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(r.Updated)</div><div class="sb-stat-label">@StoreSyncTexts.Updated</div></div>
+                        <div class="sb-stat-tile"><div class="sb-stat-value">@SbFormat.Count(r.Duplicates)</div><div class="sb-stat-label">@StoreSyncTexts.Duplicates</div></div>
+                    </div>
+                    <div class="sb-inline-stats">
+                        <span>@StoreSyncTexts.SkippedBeforeStart <b>@SbFormat.Count(r.SkippedBeforeStart)</b></span>
+                        <span>@StoreSyncTexts.MissingDetail <b>@SbFormat.Count(r.MissingDetail)</b></span>
+                        <span>@StoreSyncTexts.Deleted <b>@SbFormat.Count(r.DeletedOnStore)</b></span>
+                    </div>
+
+                    @if (r.Rejected.Count > 0)
+                    {
+                        <div>
+                            <div class="sb-field-label">@string.Format(StoreSyncTexts.RejectedTitle, SbFormat.Count(r.Rejected.Count))</div>
+                            <div class="sb-issue-list">
+                                <table class="sb-table">
+                                    <thead><tr><th>@EInvoicePageTexts.File</th><th>@EInvoicePageTexts.Reason</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var item in r.Rejected.Take(MaxRows))
+                                        {
+                                            <tr><td>@item.FileName</td><td class="sb-text-danger">@item.Reason</td></tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @More(r.Rejected.Count)
+                        </div>
+                    }
+                    @if (r.BadKeys.Count > 0)
+                    {
+                        <div>
+                            <div class="sb-field-label">@string.Format(StoreSyncTexts.BadKeysTitle, SbFormat.Count(r.BadKeys.Count))</div>
+                            <div class="sb-issue-list" style="max-height:120px">
+                                <table class="sb-table">
+                                    <tbody>
+                                        @foreach (var key in r.BadKeys.Take(MaxRows))
+                                        {
+                                            <tr><td class="sb-mono">@key</td></tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @More(r.BadKeys.Count)
+                        </div>
+                    }
+                    @if (r.MissingPurchaseDays.Count > 0 || r.MissingSaleDays.Count > 0)
+                    {
+                        <div class="sb-warning-box">
+                            <div class="sb-warning-title">@StoreSyncTexts.MissingDaysTitle</div>
+                            <div>@StoreSyncTexts.MissingDaysHint</div>
+                            <div class="sb-issue-list" style="max-height:140px; padding:6px 10px; margin-top:6px">
+                                @Days(StoreSyncTexts.MissingPurchaseDays, r.MissingPurchaseDays)
+                                @Days(StoreSyncTexts.MissingSaleDays, r.MissingSaleDays)
+                            </div>
+                        </div>
+                    }
+                    @if (r.FailedDetails > 0)
+                    {
+                        <div class="sb-warning-box">@string.Format(StoreSyncTexts.FailedDetails, SbFormat.Count(r.FailedDetails))</div>
+                    }
+                    <p class="sb-hint">@StoreSyncTexts.NoVouchers</p>
+                }
+                else
+                {
+                    @if (_error is not null)
+                    {
+                        <div class="sb-error" style="margin:0">@_error</div>
+                    }
+
+                    @if (_view is not null && !Configured)
+                    {
+                        <div class="sb-warning-box">@StoreSyncTexts.NotConfigured</div>
+                    }
+                    else if (_view is { } view)
+                    {
+                        <div>
+                            <div>@StoreSyncTexts.Server: <b>@view.ServerUrl</b></div>
+                            <div>@StoreSyncTexts.LastSyncedText(view.LastSyncedAt)</div>
+                        </div>
+                        @if (view.LastError is not null)
+                        {
+                            <div class="sb-warning-box">@string.Format(StoreSyncTexts.LastError, view.LastError)</div>
+                        }
+                        <div>
+                            <label class="sb-check"><input type="checkbox" checked="@_fromStart" @onchange="e => _fromStart = (bool)e.Value!" /> @StoreSyncTexts.FromStart</label>
+                            <div class="sb-field-hint">@StoreSyncTexts.FromStartHint</div>
+                        </div>
+                        <p class="sb-hint">@StoreSyncTexts.NoVouchers</p>
+                    }
+                    else if (_error is null)
+                    {
+                        <div class="sb-muted">@UiText.Loading</div>
+                    }
+                }
+            </div>
+        </ChildContent>
+        <Footer>
+            @if (_running)
+            {
+                <button type="button" class="sb-btn" disabled="@(_cancellation?.IsCancellationRequested != false)" @onclick="Stop">@StoreSyncTexts.Stop</button>
+            }
+            else if (_result is not null)
+            {
+                <button type="button" class="sb-btn" @onclick="CloseAsync">@UiText.Close</button>
+                @if (_result.Error is not null)
+                {
+                    <button type="button" class="sb-btn sb-btn-primary" @onclick="StartAsync">@StoreSyncTexts.Again</button>
+                }
+            }
+            else
+            {
+                <button type="button" class="sb-link-btn" style="padding:0" @onclick="() => _settingsOpen = true">@StoreSyncTexts.Settings</button>
+                <span class="sb-toolbar-spacer"></span>
+                <button type="button" class="sb-btn" @onclick="CloseAsync">@UiText.Close</button>
+                @if (_view is not null && !Configured)
+                {
+                    <button type="button" class="sb-btn sb-btn-primary" @onclick="() => _settingsOpen = true">@StoreSyncTexts.Setup</button>
+                }
+                else
+                {
+                    <button type="button" class="sb-btn sb-btn-primary" disabled="@(!Configured)" @onclick="StartAsync">@StoreSyncTexts.Start</button>
+                }
+            }
+        </Footer>
+    </SbDialog>
+}
+
+@if (IsOpen && _settingsOpen)
+{
+    <SlineConnectionDialog OnClose="() => _settingsOpen = false" OnChanged="LoadAsync" />
+}
+
+@code {
+    private const int MaxRows = 200;
+
+    private SlineConnectionView? _view;
+    private SyncInvoiceStoreResult? _result;
+    private SyncInvoiceStoreProgress? _progress;
+    private CancellationTokenSource? _cancellation;
+    private string? _error;
+    private bool _wasOpen;
+    private bool _running;
+    private bool _fromStart;
+    private bool _settingsOpen;
+    private bool _disposed;
+
+    [Parameter] public bool IsOpen { get; set; }
+
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>A run has ended; pages may have been saved, also when it was stopped or failed.</summary>
+    [Parameter] public EventCallback OnSynced { get; set; }
+
+    /// <summary>The "last synced" line, for the tooltip of the button that opens this dialog.</summary>
+    [Parameter] public EventCallback<string?> OnTooltipChanged { get; set; }
+
+    private bool Configured => _view is { ServerUrl: not null, HasKey: true };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen == _wasOpen)
+        {
+            return;
+        }
+
+        _wasOpen = IsOpen;
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        _result = null;
+        _fromStart = false;
+        _view = null;
+        await LoadAsync();
+
+        // Nothing to sync with yet: go straight to the connection.
+        _settingsOpen = _view is not null && !Configured;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _cancellation?.Cancel();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await GetHandler.HandleAsync(new GetSlineConnectionQuery());
+        if (_disposed)
+        {
+            return;
+        }
+
+        _view = result.IsSuccess ? result.Value : null;
+        _error = result.IsSuccess ? null : result.Error!.Message;
+        await OnTooltipChanged.InvokeAsync(Configured ? StoreSyncTexts.LastSyncedText(_view!.LastSyncedAt) : null);
+    }
+
+    private async Task StartAsync()
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        // The shell must not switch company or dataset under a running sync (it would close this tab).
+        using var busy = Shell.BeginBusy(Tab.Key);
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        _running = true;
+        _result = null;
+        _error = null;
+        _progress = null;
+        string? failure = null;
+        SyncInvoiceStoreResult? outcome = null;
+        try
+        {
+            // Progress<T> posts back to the renderer's thread.
+            var progress = new Progress<SyncInvoiceStoreProgress>(p =>
+            {
+                _progress = p;
+                if (!_disposed)
+                {
+                    _ = InvokeAsync(StateHasChanged);
+                }
+            });
+
+            var result = await SyncHandler.HandleAsync(new SyncInvoiceStoreCommand(_fromStart, progress), cancellation.Token);
+            if (result.IsSuccess)
+            {
+                outcome = result.Value;
+            }
+            else
+            {
+                failure = result.Error!.Message;
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            failure = SlineStoreTexts.Cancelled;
+        }
+        finally
+        {
+            _cancellation = null;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        // The result shows first: what follows only refreshes what is behind it.
+        _result = outcome;
+        _running = false;
+
+        // Pages were saved, so trying again goes on from them instead of reading everything once more.
+        _fromStart &= _progress is not { Pages: > 0 };
+        await LoadAsync();
+        _error = failure ?? _error;
+        await OnSynced.InvokeAsync();
+    }
+
+    private void Stop() => _cancellation?.Cancel();
+
+    private Task CloseAsync()
+    {
+        if (_running)
+        {
+            return Task.CompletedTask;
+        }
+
+        _settingsOpen = false;
+        return IsOpenChanged.InvokeAsync(false);
+    }
+
+    private RenderFragment More(int count) => __builder =>
+    {
+        if (count > MaxRows)
+        {
+            <div class="sb-muted">@string.Format(StoreSyncTexts.MoreRows, SbFormat.Count(count - MaxRows))</div>
+        }
+    };
+
+    private static RenderFragment Days(string title, IReadOnlyList<DateOnly> days) => __builder =>
+    {
+        if (days.Count > 0)
+        {
+            <div><b>@string.Format(title, SbFormat.Count(days.Count)):</b> @string.Join(", ", StoreSyncTexts.DayRanges(days))</div>
+        }
+    };
+}

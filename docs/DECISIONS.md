@@ -346,6 +346,8 @@ Chủ dự án duyệt kế hoạch 7 điểm; riêng điểm 4 mặc định ch
   đồng bộ trạng thái/quan hệ, **không** đụng số tiền, dòng hàng hay đối tượng.
 - **Loại hóa đơn máy tính tiền** suy từ ký hiệu (ký tự thứ 4 = `M`, quy ước của cổng) và lưu lại; không đưa vào khóa
   chống trùng (khóa vẫn là chiều + MST người bán + mẫu + ký hiệu + số; MST đơn vị ngầm định theo bộ dữ liệu).
+- **Giới hạn số ngày mỗi lần tra** (2026-12-24): cổng báo vượt giới hạn thì chia kỳ thành các đoạn và tra đủ từng đoạn. Một đoạn lỗi thì
+  ghi lỗi kèm ngày của đoạn rồi tra tiếp; chỉ dừng danh sách đó khi hết phiên đăng nhập hoặc người dùng đóng hộp thoại captcha.
 - **Menu "Quản lý hóa đơn":** một mục trên sidebar mở workspace với hai tab — "Lượt tải hóa đơn" (kỳ, thời điểm, kết quả, số lượng, lỗi) và "Hóa đơn chờ tải lại" (tải lại riêng, không tra danh sách).
 - **Hệ quả:** cần migration cho `EInvoiceFile.Kind`/`EInvoice.SourceKind`, bảng `portal_fetch_run` và một hộp thoại tải trong hộp thư. Phân tích và kế hoạch: `docs/handoff/tai-hoa-don-tu-cong-thue.md`.
 
@@ -477,3 +479,17 @@ Thiết kế:
 - **Tính giá:** thay đổi ở một kho thì tính lại mọi kho nối với nó bằng phiếu chuyển của mã hàng đó. Bình quân cuối kỳ: kho nguồn tính trước; các kho chuyển vòng quanh giải hệ phương trình rồi lặp đến khi làm tròn ổn định.
 - **Migration `AddStockTransfer`:** thêm hai cột trên, nới `ck_voucher_line_amount` và `ck_voucher_line_accounts` riêng cho dòng chuyển kho, `voucher_line.kind` rộng 20 ký tự, thêm bộ đánh số. Down dừng khi còn phiếu chuyển kho.
 - **Giới hạn:** hàng khách trả trong ngày được tính sau các phiếu chuyển của ngày đó; phiếu chưa có đối tượng, mục chi phí, bộ phận; chưa có bước hàng đang đi đường (TK 157, 151). Kho chuyển vòng quanh mà bị xuất hết có thể còn lệch làm tròn 1 đồng.
+
+## ADR-076 · Đọc kho hóa đơn SLINE bằng API key (2026-12-24)
+Chủ dự án duyệt: SlineBook lấy hóa đơn từ kho chung trên máy chủ SLINE; admin SLINE tạo API key rồi nhập vào SlineBook. Đặc tả: `docs/handoff/ket-noi-kho-hoa-don-sline.md`.
+
+- **Đường kết nối:** SlineBook chỉ gọi SLINE backend (`/api/slinebook/*`); SLINE kiểm tra key và MST rồi đọc `sline-sync` qua API nội bộ. Không đổi key lấy JWT, vì JWT của SLINE phải gắn với người dùng thật và dùng được ở các API khác. Đánh đổi: SLINE dừng thì không đồng bộ được.
+- **Key:** tiền tố `slb_`, chỉ đọc, chọn từng đơn vị, mặc định 365 ngày, tối đa 730 ngày; chỉ `SYSTEM.ADMIN` tạo; thu hồi có hiệu lực ở request kế tiếp.
+- **SlineBook:** chỉ đồng bộ khi bấm nút, chỉ nạp vào hộp thư hóa đơn, không tự lập chứng từ, không ghi ngược lên kho. Tải thẳng từ cổng thuế (ADR-062) giữ làm dự phòng.
+- **Kết nối trong SlineBook:** một kết nối cho mỗi người dùng Windows, `%APPDATA%\SlineBook\sline-connection.json`, key mã hóa DPAPI. Để trống key thì giữ key cũ, chỉ khi cùng giao thức, máy chủ và cổng.
+- **Chuyển đổi:** `status` của kho được ghi đè vào `tthai` trước khi đọc `detailJson` (tệp lưu vẫn là JSON nguyên bản). JSON không có dòng hàng mà `detailStatus` khác `Ok`, hoặc ghi hóa đơn khác, thì coi như thiếu chi tiết.
+- **Tệp:** JSON đã có không bị thay bằng JSON của kho. Kho lưu JSONB nên SHA luôn khác.
+- **Con trỏ:** mỗi trang lưu cùng `next_seq` trong một lần `SaveChanges`; `xmin` của `invoice_store_state` và của hóa đơn chặn hai người đồng bộ ghi đè nhau. `coverage` lỗi chỉ cảnh báo.
+- **MST:** gọi `changes` theo cách viết MST của kho (lấy từ `/me`, bỏ qua dấu `-`); con trỏ lưu theo MST của bộ dữ liệu.
+- **Nạp hóa đơn:** quy tắc nằm ở `EInvoiceImporter`, dùng chung cho tệp, tiện ích và kho; chỉ tải các hóa đơn cùng số hoặc có liên quan thay vì toàn bộ của người bán.
+- **Chưa làm:** giao diện.
