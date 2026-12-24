@@ -72,11 +72,12 @@
         <SbDataGrid @ref="_grid" TItem="EInvoiceListItem" Items="PageRows" ItemKey="x => x.Id" @bind-SelectedItem="_selected" OnRowDoubleClick="OpenAsync"
                     MultiSelect="true" CheckedKeysChanged="OnChecked" ShowRowCount="false" TableMinWidth="1410px">
             <TableFooter>
+                @{ var totals = EInvoiceTotals.Of(FilteredRows); }
                 <tr>
-                    <td colspan="4" class="sb-muted">@string.Format(EInvoicePageTexts.PageSummaryTotal, SbFormat.Count(FilteredCount))</td>
-                    <td class="num">@SbFormat.Number(FilteredRows.Sum(x => x.TotalBeforeTax), 2)</td>
-                    <td class="num sb-muted">@SbFormat.Number(FilteredRows.Sum(x => x.TotalTax), 2)</td>
-                    <td class="num">@SbFormat.Number(FilteredRows.Sum(x => x.TotalAmount), 2)</td>
+                    <td colspan="4" class="sb-muted">@EInvoicePageTexts.TotalLabel(FilteredCount, totals)</td>
+                    <td class="num">@SbFormat.Number(totals.BeforeTax, 2)</td>
+                    <td class="num sb-muted">@SbFormat.Number(totals.Tax, 2)</td>
+                    <td class="num">@SbFormat.Number(totals.Amount, 2)</td>
                     <td colspan="2"></td>
                     <td class="sb-grid-sticky-right"></td>
                 </tr>

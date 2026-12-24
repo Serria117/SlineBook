@@ -1,5 +1,7 @@
+using System.Globalization;
 using SlineBook.Application.EInvoices;
 using SlineBook.Domain.EInvoices;
+using SlineBook.UI.Components;
 
 namespace SlineBook.UI;
 
@@ -22,6 +24,26 @@ public static class EInvoicePageTexts
     public const string PendingCountSubtitle = "{0} chờ lập chứng từ";
     public const string NoTaxCode = "Không có MST";
     public const string PageSummaryTotal = "Tổng cộng ({0} hóa đơn)";
+    public const string TotalConverted = "đã quy đổi ngoại tệ";
+    public const string TotalWithoutRate = "chưa gồm {0} HĐ thiếu tỷ giá";
+
+    /// <summary>The label of the totals row, which says when it holds converted amounts or leaves invoices out.</summary>
+    public static string TotalLabel(int count, EInvoiceTotals totals)
+    {
+        var parts = new List<string> { string.Format(CultureInfo.InvariantCulture, PageSummaryTotal, SbFormat.Count(count)) };
+        if (totals.Converted > 0)
+        {
+            parts.Add(TotalConverted);
+        }
+
+        if (totals.WithoutRate > 0)
+        {
+            parts.Add(string.Format(CultureInfo.InvariantCulture, TotalWithoutRate, SbFormat.Count(totals.WithoutRate)));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     public const string RowsPerPage = "Số dòng";
     public const string InvoiceCount = "hóa đơn";
     public const string Empty = "Chưa có hóa đơn";

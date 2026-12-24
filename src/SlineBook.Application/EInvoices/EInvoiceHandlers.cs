@@ -83,7 +83,8 @@ public sealed record EInvoiceListItem(
     string? EnteredOnVouchers,
     string? LinkedVouchers,
     IReadOnlyList<EInvoiceLinkedVoucher>? Vouchers = null,
-    DateTimeOffset? StoreDeletedAt = null);
+    DateTimeOffset? StoreDeletedAt = null,
+    decimal ExchangeRate = 1m);
 
 /// <summary>A voucher made from or attached to an e-invoice.</summary>
 public sealed record EInvoiceLinkedVoucher(Guid Id, string Number, VoucherType Type);
@@ -139,7 +140,8 @@ public sealed class ListEInvoicesHandler(IDatasetDbContextFactory dbFactory, Aut
                 entered.GetValueOrDefault(x.Id),
                 linked.TryGetValue(x.Id, out var vouchers) ? string.Join(", ", vouchers.Select(v => v.Number)) : null,
                 linked.GetValueOrDefault(x.Id),
-                x.StoreDeletedAt))
+                x.StoreDeletedAt,
+                x.ExchangeRate))
             .ToList());
     }
 
