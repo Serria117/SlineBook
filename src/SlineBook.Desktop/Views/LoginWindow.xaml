@@ -276,28 +276,18 @@
               </StackPanel>
             </Border>
 
-            <!-- Top Brand & Features -->
-            <StackPanel VerticalAlignment="Center">
-              <Border Width="48" Height="48" CornerRadius="10" Background="{StaticResource SbAccent}" HorizontalAlignment="Left" Margin="0,0,0,14">
-                <Image Source="{StaticResource SbLogoMark}" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <!-- Top Brand: logo and product name -->
+            <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,12,0,0">
+              <Border Width="56" Height="56" CornerRadius="12" Background="{StaticResource SbAccent}" HorizontalAlignment="Center">
+                <Image Source="{StaticResource SbLogoMark}" Height="35" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
-              <TextBlock Text="{x:Static d:UiText.AppName}" Foreground="White" FontSize="21" FontWeight="Bold" />
-              <TextBlock Text="{x:Static d:UiText.AppTagline}" Foreground="{StaticResource SbTitleBarMuted}"
-                         FontSize="13" TextWrapping="Wrap" Margin="0,6,0,22" />
-
-              <StackPanel Margin="0,0,0,10" Orientation="Horizontal">
-                <Path Data="M 0,4 L 3.5,7.5 L 10,1" Stroke="{StaticResource SbOnline}" StrokeThickness="1.8" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBlock Text="{x:Static d:UiText.FeatureMultiCompany}" Foreground="{StaticResource SbTitleBarText}" FontSize="12.5" TextWrapping="Wrap" Width="236" />
-              </StackPanel>
-              <StackPanel Margin="0,0,0,10" Orientation="Horizontal">
-                <Path Data="M 0,4 L 3.5,7.5 L 10,1" Stroke="{StaticResource SbOnline}" StrokeThickness="1.8" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBlock Text="{x:Static d:UiText.FeatureRegimes}" Foreground="{StaticResource SbTitleBarText}" FontSize="12.5" TextWrapping="Wrap" Width="236" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <Path Data="M 0,4 L 3.5,7.5 L 10,1" Stroke="{StaticResource SbOnline}" StrokeThickness="1.8" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBlock Text="{x:Static d:UiText.FeatureSecurity}" Foreground="{StaticResource SbTitleBarText}" FontSize="12.5" TextWrapping="Wrap" Width="236" />
-              </StackPanel>
+              <TextBlock Text="{x:Static d:UiText.AppName}" Foreground="White" FontSize="22" FontWeight="Bold"
+                         HorizontalAlignment="Center" Margin="0,12,0,0" />
             </StackPanel>
+
+            <!-- Illustration fills the space between the brand and the server card -->
+            <Image Source="{StaticResource SbLoginIllustration}" Stretch="Uniform"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,12,0,16" IsHitTestVisible="False" />
           </DockPanel>
         </Border>
 

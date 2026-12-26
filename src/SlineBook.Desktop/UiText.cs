@@ -3,7 +3,7 @@ namespace SlineBook.Desktop;
 /// <summary>Vietnamese texts of the WPF windows, kept in one place for easy editing.</summary>
 public static class UiText
 {
-    public const string AppName = "SLINE Kế toán";
+    public const string AppName = "SLINE BOOK";
     public const string LoginTitle = "Đăng nhập";
     public const string Version = "Phiên bản 0.1";
     public const string ServerLabel = "Máy chủ dữ liệu";
@@ -96,7 +96,7 @@ public static class UiText
     public const string CloseAllTabs = "Đóng tất cả tab";
     public const string Exit = "Thoát";
     public const string About = "Giới thiệu SlineBook";
-    public const string AboutText = "SlineBook – phần mềm kế toán cho doanh nghiệp vừa và nhỏ.\nPhiên bản 0.1 (đợt 1).";
+    public const string AboutText = "SLINE BOOK – phần mềm kế toán cho doanh nghiệp vừa và nhỏ.\nPhiên bản 0.1 (đợt 1).";
     public const string SearchPlaceholder = "Tìm chức năng…  (Ctrl+K)";
     public const string SearchNoResult = "Không tìm thấy chức năng phù hợp.";
     public const string FiscalYearPrefix = "Năm";
@@ -159,11 +159,7 @@ public static class UiText
     public const string ConfirmOverwriteFromTaxCode = "Đã có tên hoặc địa chỉ doanh nghiệp. Bạn có muốn ghi đè bằng dữ liệu tra cứu từ MST không?";
 
     // Login & workspace selector redesign
-    public const string AppTagline = "Phần mềm kế toán cho doanh nghiệp Việt Nam";
     public const string LoginSubtitle = "Đăng nhập để truy cập và làm việc với dữ liệu kế toán.";
-    public const string FeatureMultiCompany = "Quản lý nhiều doanh nghiệp & bộ dữ liệu độc lập";
-    public const string FeatureRegimes = "Hỗ trợ đầy đủ chế độ kế toán TT133, TT200, TT99";
-    public const string FeatureSecurity = "Kết nối PostgreSQL an toàn, bảo mật cục bộ";
     public const string ChangeServer = "Đổi máy chủ";
     public const string SigningIn = "Đang đăng nhập…";
     public const string OpeningDataset = "Đang mở dữ liệu…";

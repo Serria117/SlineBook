@@ -1,0 +1,362 @@
+<!-- Vector artwork. LoginIllustration: an invoice sheet posting into a ledger, with report columns. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DrawingImage x:Key="SbLoginIllustration">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Geometry="M130,100 L-12,182">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M152.5,113 L10.5,195">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M175,126 L33,208">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M197.5,139 L55.5,221">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M220.1,152 L78,234">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M242.6,165 L100.6,247">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M265.1,178 L123.1,260">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M287.6,191 L145.6,273">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M310.1,204 L168.1,286">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M332.6,217 L190.6,299">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M130,100 L332.6,217">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M106.6,113.5 L309.3,230.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M83.2,127 L285.9,244">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M59.9,140.5 L262.5,257.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M36.5,154 L239.1,271">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M13.1,167.5 L215.7,284.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M-10.3,181 L192.4,298">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#296E9BDC" Thickness="0.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#730A1628" Geometry="M128.3,119 L301.5,219 Q310.1,224 301.5,229 L194.1,291 Q185.4,296 176.8,291 L3.6,191 Q-5.1,186 3.6,181 L110.9,119 Q119.6,114 128.3,119 Z" />
+        <GeometryDrawing Brush="#1B4A94" Geometry="M7,181 L190.6,287 L190.6,281 L7,175 Z" />
+        <GeometryDrawing Brush="#173F80" Geometry="M313.6,216 L190.6,287 L190.6,281 L313.6,210 Z" />
+        <GeometryDrawing Brush="#2F6FD0" Geometry="M130,104 L313.6,210 L190.6,281 L7,175 Z" />
+        <GeometryDrawing Brush="#B9CDEA" Geometry="M17.4,175 L103.2,224.5 L103.2,216.5 L17.4,167 Z" />
+        <GeometryDrawing Brush="#D3E0F3" Geometry="M215.7,159.5 L103.2,224.5 L103.2,216.5 L215.7,151.5 Z" />
+        <GeometryDrawing Brush="#F4F8FE" Geometry="M130,102 L215.7,151.5 L103.2,216.5 L17.4,167 Z" />
+        <GeometryDrawing Brush="#C6D6EE" Geometry="M104.9,225.5 L190.6,275 L190.6,267 L104.9,217.5 Z" />
+        <GeometryDrawing Brush="#A9C0E2" Geometry="M303.2,210 L190.6,275 L190.6,267 L303.2,202 Z" />
+        <GeometryDrawing Brush="#FFFFFF" Geometry="M217.5,152.5 L303.2,202 L190.6,267 L104.9,217.5 Z" />
+        <GeometryDrawing Geometry="M17.4,172.3 L103.2,221.8">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC8FACD6" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M104.9,222.8 L190.6,272.3">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC8FACD6" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M303.2,207.3 L190.6,272.3">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC7F9ECC" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M17.4,169.6 L103.2,219.1">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC8FACD6" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M104.9,220.1 L190.6,269.6">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC8FACD6" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M303.2,204.6 L190.6,269.6">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CC7F9ECC" Thickness="0.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#8CC9D9F0" Geometry="M206.2,146 L215.7,151.5 L103.2,216.5 L93.6,211 Z" />
+        <GeometryDrawing Brush="#B2D9E5F6" Geometry="M217.5,152.5 L223.5,156 L110.9,221 L104.9,217.5 Z" />
+        <GeometryDrawing Geometry="M123.1,116 L149.1,131">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M169.8,143 L185.4,152">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#2FB673" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M111.8,122.5 L146.5,142.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M158.6,149.5 L174.2,158.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M100.6,129 L135.2,149">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M147.3,156 L162.9,165">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M89.3,135.5 L115.3,150.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M136.1,162.5 L151.7,171.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M78,142 L112.7,162">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M124.8,169 L140.4,178">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#2FB673" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M66.8,148.5 L101.4,168.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M113.5,175.5 L129.1,184.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M55.5,155 L81.5,170">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M102.3,182 L117.9,191">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M44.3,161.5 L78.9,181.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M91,188.5 L106.6,197.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#5E8FD8" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M33,168 L67.6,188">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#9DB7DD" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M79.8,195 L95.4,204">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#2FB673" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M216.6,164 L285.9,204">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M204.5,171 L273.8,211">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M192.4,178 L261.6,218">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M180.2,185 L249.5,225">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M168.1,192 L237.4,232">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M156,199 L225.3,239">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M143.9,206 L213.1,246">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M131.7,213 L201,253">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M119.6,220 L188.9,260">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#DCE6F4" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#599DB7DD" Geometry="M225.3,189 L253,205 L258.2,216 L230.5,200 Z" />
+        <GeometryDrawing Brush="#36BE7C" Geometry="M220.1,186 L246,201 L246,109 L220.1,94 Z" />
+        <GeometryDrawing Brush="#239A61" Geometry="M261.6,192 L246,201 L246,109 L261.6,100 Z" />
+        <GeometryDrawing Brush="#7BE3AE" Geometry="M235.7,85 L261.6,100 L246,109 L220.1,94 Z" />
+        <GeometryDrawing Brush="#599DB7DD" Geometry="M200.1,203.5 L227.9,219.5 L233.1,230.5 L205.3,214.5 Z" />
+        <GeometryDrawing Brush="#3A7BDD" Geometry="M194.9,200.5 L220.9,215.5 L220.9,149.5 L194.9,134.5 Z" />
+        <GeometryDrawing Brush="#245CB4" Geometry="M236.5,206.5 L220.9,215.5 L220.9,149.5 L236.5,140.5 Z" />
+        <GeometryDrawing Brush="#7DB0F7" Geometry="M210.5,125.5 L236.5,140.5 L220.9,149.5 L194.9,134.5 Z" />
+        <GeometryDrawing Brush="#599DB7DD" Geometry="M175,218 L202.7,234 L207.9,245 L180.2,229 Z" />
+        <GeometryDrawing Brush="#3A7BDD" Geometry="M169.8,215 L195.8,230 L195.8,184 L169.8,169 Z" />
+        <GeometryDrawing Brush="#245CB4" Geometry="M211.4,221 L195.8,230 L195.8,184 L211.4,175 Z" />
+        <GeometryDrawing Brush="#7DB0F7" Geometry="M185.4,160 L211.4,175 L195.8,184 L169.8,169 Z" />
+        <GeometryDrawing Brush="#599DB7DD" Geometry="M149.9,232.5 L177.6,248.5 L182.8,259.5 L155.1,243.5 Z" />
+        <GeometryDrawing Brush="#3A7BDD" Geometry="M144.7,229.5 L170.7,244.5 L170.7,218.5 L144.7,203.5 Z" />
+        <GeometryDrawing Brush="#245CB4" Geometry="M186.3,235.5 L170.7,244.5 L170.7,218.5 L186.3,209.5 Z" />
+        <GeometryDrawing Brush="#7DB0F7" Geometry="M160.3,194.5 L186.3,209.5 L170.7,218.5 L144.7,203.5 Z" />
+        <GeometryDrawing Brush="#3CC47C" Geometry="M111.8,209.2 L117,212.2 L106.6,218.2 L101.4,215.2 Z" />
+        <GeometryDrawing Brush="#2BA567" Geometry="M101.4,215.2 L106.6,218.2 L106.6,240.5 L104,235 L101.4,237.5 Z" />
+        <GeometryDrawing Geometry="M39.9,163 L39.9,110">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#73A9CBFF" Thickness="0.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M102.3,199 L102.3,146">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#73A9CBFF" Thickness="0.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M187.2,150 L187.2,97">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#73A9CBFF" Thickness="0.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#BF1A4FA3" Geometry="M130.9,63.5 L188,96.5 Q194.1,100 188,103.5 L108.3,149.5 Q102.3,153 96.2,149.5 L39.1,116.5 Q33,113 39.1,109.5 L118.7,63.5 Q124.8,60 130.9,63.5 Z" />
+        <GeometryDrawing Brush="#F04C8BEA" Geometry="M130.9,60.5 L188,93.5 Q194.1,97 188,100.5 L108.3,146.5 Q102.3,150 96.2,146.5 L39.1,113.5 Q33,110 39.1,106.5 L118.7,60.5 Q124.8,57 130.9,60.5 Z">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#F0A9CBFF" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M122.2,69.5 L149.1,85">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFFFFF" Thickness="3.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M112.7,75 L130.9,85.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CFE1FF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M96.2,84.5 L124.8,101">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CFE1FF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M135.2,107 L146.5,113.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M86.7,90 L115.3,106.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CFE1FF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M125.7,112.5 L136.9,119">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M77.2,95.5 L105.8,112">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#CFE1FF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M116.1,118 L127.4,124.5">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M67.6,101 L117.9,130">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#A9CBFF" Thickness="0.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#3CC47C" Geometry="M104,134 C99.2,136.8 91.5,136.8 86.7,134 C81.9,131.2 81.9,126.8 86.7,124 C91.5,121.2 99.2,121.2 104,124 C108.8,126.8 108.8,131.2 104,134 Z" />
+        <GeometryDrawing Geometry="M90.3,129 L93.8,132 L100.4,126">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+</ResourceDictionary>
