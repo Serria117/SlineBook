@@ -58,4 +58,18 @@
   <CornerRadius x:Key="SbRadiusCard">10</CornerRadius>
   <!-- Inter 4.1 (SIL OFL 1.1) is embedded as a WPF resource (Fonts/*.ttf); Segoe UI is the fallback. -->
   <FontFamily x:Key="SbFont">pack://application:,,,/SlineBook;component/Fonts/#Inter, Segoe UI</FontFamily>
+
+  <!-- Brand mark (same artwork as Assets/SlineBook.ico): two halves, the second rotated 180 degrees. -->
+  <DrawingImage x:Key="SbLogoMark">
+    <DrawingImage.Drawing>
+      <GeometryDrawing Brush="White">
+        <GeometryDrawing.Geometry>
+          <GeometryGroup FillRule="Nonzero">
+            <PathGeometry Figures="M297,65 L232,138 H220 V108 H132 A49.5,49.5 0 0 0 132,207 H163 L211,249 H132 A92,92 0 0 1 132,65 Z" />
+            <PathGeometry Figures="M45,341 L110,268 H122 V298 H210 A49.5,49.5 0 0 0 210,199 H179 L131,157 H210 A92,92 0 0 1 210,341 Z" />
+          </GeometryGroup>
+        </GeometryDrawing.Geometry>
+      </GeometryDrawing>
+    </DrawingImage.Drawing>
+  </DrawingImage>
 </ResourceDictionary>

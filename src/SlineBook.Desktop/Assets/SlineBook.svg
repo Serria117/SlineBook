@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="SlineBook">
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B66BC"/>
+      <stop offset="1" stop-color="#1A427F"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="46"/></clipPath>
+    <path id="half" d="M297 65 L232 138 H220 V108 H132 A49.5 49.5 0 0 0 132 207 H163 L211 249 H132 A92 92 0 0 1 132 65 Z"/>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#cover)"/>
+    <rect width="40" height="256" fill="#0A1C3E" fill-opacity=".30"/>
+    <rect x="40" width="3" height="256" fill="#FFF" fill-opacity=".22"/>
+  </g>
+  <g fill="#FFF" transform="translate(145 128) scale(0.5725) translate(-171 -203)">
+    <use href="#half"/>
+    <use href="#half" transform="rotate(180 171 203)"/>
+  </g>
+</svg>
