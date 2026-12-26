@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:t="clr-namespace:SlineBook.Desktop.Themes">
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="Tokens.xaml" />
   </ResourceDictionary.MergedDictionaries>
@@ -9,6 +10,8 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{StaticResource SbText}" />
     <Setter Property="Background" Value="{StaticResource SbBg}" />
+    <Setter Property="UseLayoutRounding" Value="True" />
+    <Setter Property="t:DpiTextFormatting.IsEnabled" Value="True" />
   </Style>
 
   <Style TargetType="TextBlock" x:Key="SbLabel">

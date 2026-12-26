@@ -498,3 +498,8 @@ Chủ dự án duyệt: SlineBook lấy hóa đơn từ kho chung trên máy ch�
 Ứng dụng khai báo PerMonitorV2 (dự phòng PerMonitor) trong `src/SlineBook.Desktop/app.manifest`. Trước đó không có manifest nên ứng dụng chạy ở chế độ System DPI aware: chuyển cửa sổ sang màn hình có tỷ lệ khác (200% sang 175%) thì Windows co giãn ảnh bitmap, chữ bị nhòe.
 
 Hệ quả: WPF và WebView2 vẽ lại theo DPI của từng màn hình; code dùng tọa độ pixel Win32 phải quy đổi theo DPI hiện tại của cửa sổ.
+
+## ADR-078 · Chế độ dựng chữ theo tỷ lệ màn hình (2026-12-26)
+Cửa sổ WPF dùng `TextFormattingMode.Display` khi tỷ lệ màn hình dưới 150%, từ 150% trở lên giữ `Ideal`; đổi lại khi cửa sổ sang màn hình khác (`Themes/DpiTextFormatting.cs`, bật trong style `SbWindow` cùng `UseLayoutRounding`). Lý do: chữ Inter nhỏ (11–12.5) bị mềm ở 100% với chế độ `Ideal` mặc định.
+
+Hệ quả: ở chế độ `Display` bề rộng chữ thay đổi nhẹ; nội dung trong tab WebView2 không bị ảnh hưởng.
