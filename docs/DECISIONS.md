@@ -503,3 +503,8 @@ Hệ quả: WPF và WebView2 vẽ lại theo DPI của từng màn hình; code d
 Cửa sổ WPF dùng `TextFormattingMode.Display` khi tỷ lệ màn hình dưới 150%, từ 150% trở lên giữ `Ideal`; đổi lại khi cửa sổ sang màn hình khác (`Themes/DpiTextFormatting.cs`, bật trong style `SbWindow` cùng `UseLayoutRounding`). Lý do: chữ Inter nhỏ (11–12.5) bị mềm ở 100% với chế độ `Ideal` mặc định.
 
 Hệ quả: ở chế độ `Display` bề rộng chữ thay đổi nhẹ; nội dung trong tab WebView2 không bị ảnh hưởng.
+
+## ADR-079 · Bo góc cửa sổ qua DWM (2026-12-26)
+Cửa sổ WPF xin Windows bo góc bằng `DwmSetWindowAttribute` (`DWMWA_WINDOW_CORNER_PREFERENCE` = `DWMWCP_ROUND`), khai trong `Themes/RoundedCorners.cs` và bật trong style `SbWindow`. Lý do: `WindowChrome` với `GlassFrameThickness=0` khiến Windows để góc vuông; không đổi giá trị này vì nút caption của hệ thống sẽ hiện ra.
+
+Hệ quả: Windows 11 tự để góc vuông khi cửa sổ phóng to, Windows 10 giữ góc vuông. Đã xét Mica nhưng tạm chưa làm vì thanh tiêu đề sẽ mất màu navy và khung cửa sổ phải làm lại.

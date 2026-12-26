@@ -12,6 +12,7 @@
     <Setter Property="Background" Value="{StaticResource SbBg}" />
     <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="t:DpiTextFormatting.IsEnabled" Value="True" />
+    <Setter Property="t:RoundedCorners.IsEnabled" Value="True" />
   </Style>
 
   <Style TargetType="TextBlock" x:Key="SbLabel">
