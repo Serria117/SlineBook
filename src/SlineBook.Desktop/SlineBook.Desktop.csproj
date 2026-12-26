@@ -8,6 +8,7 @@
     <RootNamespace>SlineBook.Desktop</RootNamespace>
     <AssemblyName>SlineBook</AssemblyName>
     <ApplicationIcon>Assets\SlineBook.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />

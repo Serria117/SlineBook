@@ -493,3 +493,8 @@ Chủ dự án duyệt: SlineBook lấy hóa đơn từ kho chung trên máy ch�
 - **MST:** gọi `changes` theo cách viết MST của kho (lấy từ `/me`, bỏ qua dấu `-`); con trỏ lưu theo MST của bộ dữ liệu.
 - **Nạp hóa đơn:** quy tắc nằm ở `EInvoiceImporter`, dùng chung cho tệp, tiện ích và kho; chỉ tải các hóa đơn cùng số hoặc có liên quan thay vì toàn bộ của người bán.
 - **Chưa làm:** giao diện.
+
+## ADR-077 · DPI theo từng màn hình (PerMonitorV2) (2026-12-26)
+Ứng dụng khai báo PerMonitorV2 (dự phòng PerMonitor) trong `src/SlineBook.Desktop/app.manifest`. Trước đó không có manifest nên ứng dụng chạy ở chế độ System DPI aware: chuyển cửa sổ sang màn hình có tỷ lệ khác (200% sang 175%) thì Windows co giãn ảnh bitmap, chữ bị nhòe.
+
+Hệ quả: WPF và WebView2 vẽ lại theo DPI của từng màn hình; code dùng tọa độ pixel Win32 phải quy đổi theo DPI hiện tại của cửa sổ.
